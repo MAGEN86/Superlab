@@ -1,4 +1,4 @@
-import { AiError, fetchJson, isRasterDataUrl, parseDataUrl, type ImageRequest, type LiveProvider, type VideoRequest } from './types';
+import { AiError, fetchJson, isRasterDataUrl, TEXT_TIMEOUT_MS, parseDataUrl, type ImageRequest, type LiveProvider, type VideoRequest } from './types';
 
 const BASE = 'https://generativelanguage.googleapis.com/v1beta/models';
 
@@ -23,6 +23,9 @@ interface VeoOperation {
 export interface GeminiConfig {
   apiKey: string;
   textModel: string;
+  /** Backup text model used when the main one is overloaded / unavailable (e.g. a "-lite" model). */
+  textFallbackModel?: string;
+  /** Empty disables live images (e.g. no billing) → mock illustrations. */
   imageModel: string;
   /** Veo model for Image-to-Video; empty disables live video. */
   videoModel?: string;
@@ -42,20 +45,32 @@ export function createGeminiProvider(config: GeminiConfig): LiveProvider {
 
   return {
     name: 'gemini',
+    canGenerateImages: Boolean(config.imageModel),
 
     async generateJson(instructions, input) {
-      const data = await fetchJson<GeminiResponse>(`${BASE}/${config.textModel}:generateContent`, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: instructions }] },
-          contents: [{ role: 'user', parts: [{ text: input }] }],
-          generationConfig: { responseMimeType: 'application/json', temperature: 0.9 },
-        }),
-      });
-      const text = data.candidates?.[0]?.content?.parts?.map((p) => p.text ?? '').join('') ?? '';
-      if (!text) throw new AiError('Gemini returned no text');
-      return text;
+      const models = [config.textModel, config.textFallbackModel].filter((m): m is string => Boolean(m));
+      let lastError: unknown;
+      for (const model of [...new Set(models)]) {
+        try {
+          const data = await fetchJson<GeminiResponse>(`${BASE}/${model}:generateContent`, {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({
+              systemInstruction: { parts: [{ text: instructions }] },
+              contents: [{ role: 'user', parts: [{ text: input }] }],
+              generationConfig: { responseMimeType: 'application/json', temperature: 0.9 },
+            }),
+          }, TEXT_TIMEOUT_MS);
+          const text = data.candidates?.[0]?.content?.parts?.map((p) => p.text ?? '').join('') ?? '';
+          if (!text) throw new AiError('Gemini returned no text');
+          return text;
+        } catch (err) {
+          lastError = err;
+          // Only fall through to the backup model when the main one is busy / gone / slow / rate-limited.
+          if (!(err instanceof AiError) || ![404, 408, 429, 500, 502, 503, 504].includes(err.status ?? 0)) throw err;
+        }
+      }
+      throw lastError;
     },
 
     async generateImage(request: ImageRequest) {

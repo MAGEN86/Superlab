@@ -47,15 +47,18 @@ export function getLiveProvider(): LiveProvider | null {
     case 'gemini':
       return createGeminiProvider({
         apiKey: env.VITE_GEMINI_API_KEY ?? '',
-        textModel: env.VITE_GEMINI_TEXT_MODEL || 'gemini-2.5-flash',
-        imageModel: env.VITE_GEMINI_IMAGE_MODEL || 'imagen-4.0-generate-001',
-        videoModel: env.VITE_GEMINI_VIDEO_MODEL || 'veo-3.0-generate-001',
+        textModel: env.VITE_GEMINI_TEXT_MODEL || 'gemini-3.5-flash-lite',
+        textFallbackModel: env.VITE_GEMINI_TEXT_FALLBACK_MODEL ?? 'gemini-3.8-flash',
+        // An explicitly empty value disables live images (free tier has no image quota) → mock art.
+        imageModel: env.VITE_GEMINI_IMAGE_MODEL ?? 'gemini-3.1-flash-image',
+        // An explicitly empty value disables live video (e.g. no billing) → client-side fallback movie.
+        videoModel: env.VITE_GEMINI_VIDEO_MODEL ?? 'veo-3.0-generate-001',
       });
     case 'openai':
       return createOpenAiProvider({
         apiKey: env.VITE_OPENAI_API_KEY ?? '',
         textModel: env.VITE_OPENAI_TEXT_MODEL || 'gpt-4o-mini',
-        imageModel: env.VITE_OPENAI_IMAGE_MODEL || 'gpt-image-1',
+        imageModel: env.VITE_OPENAI_IMAGE_MODEL ?? 'gpt-image-1',
       });
     default:
       return null;
@@ -121,7 +124,7 @@ export async function generateHero(rawDraft: HeroDraft, options: GenerateHeroOpt
 
   const characterBible = buildCharacterBible(draft, enhancement);
 
-  if (provider) {
+  if (provider?.canGenerateImages) {
     try {
       const raw = await provider.generateImage({
         prompt: buildHeroImagePrompt(characterBible),

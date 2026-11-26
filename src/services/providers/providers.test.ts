@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createGeminiProvider } from './gemini';
 import { createOpenAiProvider } from './openai';
-import { AiError } from './types';
+import { AiError, RETRY_DELAYS_MS, TEXT_TIMEOUT_MS } from './types';
 
 const jsonResponse = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -38,6 +38,59 @@ describe('Gemini provider', () => {
     expect(out).toBe('data:image/png;base64,WFla');
     const parts = JSON.parse(fetchMock.mock.calls[0][1].body).contents[0].parts;
     expect(parts[1].inlineData).toEqual({ mimeType: 'image/jpeg', data: 'UkVG' });
+  });
+
+  it('retries a temporarily overloaded model (503) and then succeeds', async () => {
+    vi.useFakeTimers();
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse({ error: 'high demand' }, 503))
+      .mockResolvedValueOnce(jsonResponse({ candidates: [{ content: { parts: [{ text: '{"ok":1}' }] } }] }));
+    vi.stubGlobal('fetch', fetchMock);
+    const pending = gemini().generateJson('r', 'i');
+    await vi.advanceTimersByTimeAsync(RETRY_DELAYS_MS[0]);
+    await expect(pending).resolves.toBe('{"ok":1}');
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    vi.useRealTimers();
+  });
+
+  it('falls back to the backup text model when the main one is gone (404)', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse({ error: 'no longer available' }, 404))
+      .mockResolvedValueOnce(jsonResponse({ candidates: [{ content: { parts: [{ text: '{"lite":1}' }] } }] }));
+    vi.stubGlobal('fetch', fetchMock);
+    const provider = createGeminiProvider({ apiKey: 'k', textModel: 'main-model', textFallbackModel: 'lite-model', imageModel: '' });
+    await expect(provider.generateJson('r', 'i')).resolves.toBe('{"lite":1}');
+    expect(fetchMock.mock.calls[1][0]).toContain('/lite-model:generateContent');
+    expect(provider.canGenerateImages).toBe(false);
+  });
+
+  it('moves on to the backup model when the main one hangs (timeout)', async () => {
+    vi.useFakeTimers();
+    const hanging = (_url: string, init: RequestInit) =>
+      new Promise<Response>((_, reject) =>
+        init.signal?.addEventListener('abort', () => reject(Object.assign(new Error('aborted'), { name: 'AbortError' }))),
+      );
+    const fetchMock = vi
+      .fn()
+      .mockImplementationOnce(hanging)
+      .mockResolvedValueOnce(jsonResponse({ candidates: [{ content: { parts: [{ text: '{"backup":1}' }] } }] }));
+    vi.stubGlobal('fetch', fetchMock);
+    const provider = createGeminiProvider({ apiKey: 'k', textModel: 'slow', textFallbackModel: 'fast', imageModel: '' });
+    const pending = provider.generateJson('r', 'i');
+    await vi.advanceTimersByTimeAsync(TEXT_TIMEOUT_MS);
+    await expect(pending).resolves.toBe('{"backup":1}');
+    expect(fetchMock.mock.calls[1][0]).toContain('/fast:generateContent');
+    vi.useRealTimers();
+  });
+
+  it('does not fall back on auth errors', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ error: 'bad key' }, 403));
+    vi.stubGlobal('fetch', fetchMock);
+    const provider = createGeminiProvider({ apiKey: 'k', textModel: 'main', textFallbackModel: 'lite', imageModel: '' });
+    await expect(provider.generateJson('r', 'i')).rejects.toBeInstanceOf(AiError);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it('throws AiError on HTTP errors', async () => {

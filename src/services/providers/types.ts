@@ -19,6 +19,8 @@ export interface VideoRequest {
 /** Transport layer for one AI vendor. Higher-level logic (prompts, validation) lives in services/. */
 export interface LiveProvider {
   name: 'gemini' | 'openai';
+  /** False when live images are switched off (e.g. no billing) – callers use mock art without trying. */
+  canGenerateImages: boolean;
   /** Returns the model's raw JSON text for the given instructions + user input. */
   generateJson(instructions: string, input: string): Promise<string>;
   /** Returns a data: URL image. */
@@ -42,9 +44,29 @@ export class AiError extends Error {
 }
 
 const DEFAULT_TIMEOUT_MS = 90_000;
+/** Text calls should be quick – a child is waiting. A hang moves on to the backup model. */
+export const TEXT_TIMEOUT_MS = 30_000;
+/** Temporary server-side errors worth retrying ("model is overloaded" = 503). */
+const RETRY_STATUSES = new Set([500, 502, 503, 504]);
+export const RETRY_DELAYS_MS = [1200, 3000];
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** fetchJson with automatic retries on transient 5xx errors. */
+export async function fetchJson<T>(url: string, init: RequestInit, timeoutMs = DEFAULT_TIMEOUT_MS, retryDelays = RETRY_DELAYS_MS): Promise<T> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await fetchJsonOnce<T>(url, init, timeoutMs);
+    } catch (err) {
+      const retryable = err instanceof AiError && RETRY_STATUSES.has(err.status ?? 0);
+      if (!retryable || attempt >= retryDelays.length) throw err;
+      await sleep(retryDelays[attempt]);
+    }
+  }
+}
 
 /** fetch + JSON + timeout + readable errors (never leaks the API key into messages). */
-export async function fetchJson<T>(url: string, init: RequestInit, timeoutMs = DEFAULT_TIMEOUT_MS): Promise<T> {
+async function fetchJsonOnce<T>(url: string, init: RequestInit, timeoutMs: number): Promise<T> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
@@ -56,6 +78,7 @@ export async function fetchJson<T>(url: string, init: RequestInit, timeoutMs = D
     return (await res.json()) as T;
   } catch (err) {
     if (err instanceof AiError) throw err;
+    if (err instanceof Error && err.name === 'AbortError') throw new AiError('AI request timed out', 408);
     throw new AiError(err instanceof Error ? err.message : 'AI request failed');
   } finally {
     clearTimeout(timer);

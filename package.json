@@ -10,7 +10,8 @@
     "lint": "eslint .",
     "test": "vitest run",
     "test:watch": "vitest",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "check:ai": "node --env-file=.env.local scripts/check-ai.mjs"
   },
   "dependencies": {
     "framer-motion": "^14.14.0",

@@ -81,7 +81,7 @@ describe('generateHero – Live Mode', () => {
 
   it('uses the provider text + image and sends an English-only prompt', async () => {
     const generateImage = vi.fn<LiveProvider['generateImage']>().mockResolvedValue('data:image/png;base64,AAAA');
-    const provider: LiveProvider = { name: 'gemini', generateJson: vi.fn().mockResolvedValue(liveJson), generateImage };
+    const provider: LiveProvider = { name: 'gemini', canGenerateImages: true, generateJson: vi.fn().mockResolvedValue(liveJson), generateImage };
 
     const hero = await generateHero(kikiDraft(), { provider });
     expect(hero.isMock).toBe(false);
@@ -96,9 +96,20 @@ describe('generateHero – Live Mode', () => {
     expect(request.aspectRatio).toBe('1:1');
   });
 
+  it('uses live text with mock art when live images are switched off (no billing) – no error', async () => {
+    const generateImage = vi.fn();
+    const provider: LiveProvider = { name: 'gemini', canGenerateImages: false, generateJson: vi.fn().mockResolvedValue(liveJson), generateImage };
+    const hero = await generateHero(kikiDraft(), { provider });
+    expect(generateImage).not.toHaveBeenCalled();
+    expect(hero.description).toBe('קיקי הוא תוכי-אייל שעף מהר!');
+    expect(hero.imageUrl.startsWith('data:image/svg+xml')).toBe(true);
+    expect(hero.isMock).toBe(false);
+  });
+
   it('falls back to mock pieces when the API fails (never breaks)', async () => {
     const provider: LiveProvider = {
       name: 'openai',
+      canGenerateImages: true,
       generateJson: vi.fn().mockRejectedValue(new Error('401')),
       generateImage: vi.fn().mockRejectedValue(new Error('500')),
     };

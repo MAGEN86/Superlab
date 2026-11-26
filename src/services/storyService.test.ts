@@ -72,6 +72,7 @@ describe('generateStory – Live Mode', () => {
     const generateImage = vi.fn<LiveProvider['generateImage']>().mockResolvedValue('data:image/png;base64,UEFHRQ==');
     const provider: LiveProvider = {
       name: 'gemini',
+      canGenerateImages: true,
       generateJson: vi.fn().mockResolvedValue(
         JSON.stringify({
           title: 'קיקי והגלידה',
@@ -97,6 +98,7 @@ describe('generateStory – Live Mode', () => {
     const hero = await makeHero();
     const provider: LiveProvider = {
       name: 'openai',
+      canGenerateImages: true,
       generateJson: vi.fn().mockRejectedValue(new Error('down')),
       generateImage: vi.fn().mockResolvedValueOnce('data:image/png;base64,T0s=').mockRejectedValue(new Error('500')),
     };

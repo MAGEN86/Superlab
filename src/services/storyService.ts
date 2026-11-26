@@ -97,7 +97,7 @@ export async function generateStory(hero: Hero, rawSettings: StorySettings, opti
   for (const [i, page] of plan.pages.entries()) {
     const imagePrompt = buildScenePrompt(hero.characterBible, page.scene);
     let imageUrl: string | null = null;
-    if (provider) {
+    if (provider?.canGenerateImages) {
       try {
         const raw = await provider.generateImage({
           prompt: imagePrompt,

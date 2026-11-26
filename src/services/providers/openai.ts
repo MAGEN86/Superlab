@@ -1,4 +1,4 @@
-import { AiError, fetchJson, parseDataUrl, type ImageRequest, type LiveProvider } from './types';
+import { AiError, fetchJson, parseDataUrl, TEXT_TIMEOUT_MS, type ImageRequest, type LiveProvider } from './types';
 
 const BASE = 'https://api.openai.com/v1';
 
@@ -37,6 +37,7 @@ export function createOpenAiProvider(config: OpenAiConfig): LiveProvider {
 
   return {
     name: 'openai',
+    canGenerateImages: Boolean(config.imageModel),
 
     async generateJson(instructions, input) {
       const data = await fetchJson<ChatResponse>(`${BASE}/chat/completions`, {
@@ -51,7 +52,7 @@ export function createOpenAiProvider(config: OpenAiConfig): LiveProvider {
             { role: 'user', content: input },
           ],
         }),
-      });
+      }, TEXT_TIMEOUT_MS);
       const text = data.choices?.[0]?.message?.content;
       if (!text) throw new AiError('OpenAI returned no text');
       return text;

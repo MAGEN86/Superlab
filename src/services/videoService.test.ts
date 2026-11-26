@@ -20,7 +20,7 @@ describe('generateVideo', () => {
   it('uses Image-to-Video with a consistent, English-only 16:9 prompt', async () => {
     const hero = { ...(await makeHero()), imageUrl: 'data:image/jpeg;base64,SEVSTw==' };
     const generateVideoMock = vi.fn<NonNullable<LiveProvider['generateVideo']>>().mockResolvedValue('blob:video-1');
-    const provider: LiveProvider = { name: 'gemini', generateJson: vi.fn(), generateImage: vi.fn(), generateVideo: generateVideoMock };
+    const provider: LiveProvider = { name: 'gemini', canGenerateImages: true, generateJson: vi.fn(), generateImage: vi.fn(), generateVideo: generateVideoMock };
 
     const clip = await generateVideo(hero, { action: 'victory-dance', mood: 'funny' }, { provider });
     expect(clip.isFallback).toBe(false);
@@ -34,9 +34,9 @@ describe('generateVideo', () => {
 
   it('falls back when the Video API fails or the provider has no video support', async () => {
     const hero = await makeHero();
-    const failing: LiveProvider = { name: 'gemini', generateJson: vi.fn(), generateImage: vi.fn(), generateVideo: vi.fn().mockRejectedValue(new Error('quota')) };
+    const failing: LiveProvider = { name: 'gemini', canGenerateImages: true, generateJson: vi.fn(), generateImage: vi.fn(), generateVideo: vi.fn().mockRejectedValue(new Error('quota')) };
     expect((await generateVideo(hero, { action: 'fly', mood: 'calm' }, { provider: failing })).isFallback).toBe(true);
-    const noVideo: LiveProvider = { name: 'openai', generateJson: vi.fn(), generateImage: vi.fn() };
+    const noVideo: LiveProvider = { name: 'openai', canGenerateImages: true, generateJson: vi.fn(), generateImage: vi.fn() };
     expect((await generateVideo(hero, { action: 'fly', mood: 'calm' }, { provider: noVideo, mockDelayMs: 0 })).isFallback).toBe(true);
   });
 });
