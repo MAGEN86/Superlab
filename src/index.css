@@ -1,0 +1,78 @@
+@import 'tailwindcss';
+
+/* ===== Design tokens (Tailwind v4 @theme) ===== */
+@theme {
+  --font-sans: 'Rubik', 'Varela Round', system-ui, sans-serif;
+  --font-display: 'Varela Round', 'Rubik', system-ui, sans-serif;
+
+  --color-lab-purple: #7c3aed;
+  --color-lab-pink: #ec4899;
+  --color-lab-yellow: #facc15;
+  --color-lab-orange: #fb923c;
+  --color-lab-green: #22c55e;
+  --color-lab-sky: #38bdf8;
+  --color-lab-ink: #1e1b4b;
+  --color-lab-cream: #fff7ed;
+
+  --shadow-soft: 0 10px 30px -10px rgb(30 27 75 / 0.25);
+  --shadow-pop: 0 6px 0 0 rgb(30 27 75 / 0.85);
+  --shadow-pop-sm: 0 3px 0 0 rgb(30 27 75 / 0.85);
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    min-height: 100%;
+  }
+
+  body {
+    @apply font-sans text-lab-ink antialiased;
+    background:
+      radial-gradient(circle at 15% 10%, rgb(250 204 21 / 0.35), transparent 40%),
+      radial-gradient(circle at 85% 20%, rgb(236 72 153 / 0.25), transparent 45%),
+      radial-gradient(circle at 50% 100%, rgb(56 189 248 / 0.3), transparent 50%),
+      var(--color-lab-cream);
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  button {
+    cursor: pointer;
+  }
+}
+
+@layer components {
+  /* Big 3D "press" button: shadow drops on :active to feel physical */
+  .btn-3d {
+    @apply inline-flex min-h-[52px] items-center justify-center gap-2 rounded-2xl border-[3px] border-lab-ink px-5 py-2 text-lg font-bold
+      shadow-pop transition-[transform,box-shadow] duration-100 select-none
+      active:translate-y-[6px] active:shadow-none
+      disabled:cursor-not-allowed disabled:opacity-50 disabled:active:translate-y-0 disabled:active:shadow-pop;
+  }
+
+  .card-comic {
+    @apply rounded-3xl border-[3px] border-lab-ink bg-white shadow-soft;
+  }
+
+  .input-kid {
+    @apply min-h-[52px] w-full rounded-2xl border-[3px] border-lab-ink/70 bg-white px-4 text-lg
+      placeholder:text-lab-ink/40 focus:border-lab-purple focus:ring-4 focus:ring-lab-purple/25 focus:outline-none;
+  }
+
+  /* Horizontal carousel without a visible scrollbar */
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

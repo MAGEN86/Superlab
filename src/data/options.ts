@@ -1,0 +1,102 @@
+import type { AnimalChoice, ArtStyle, FusionLayout } from '../types/hero';
+
+/** Preset animals for the carousel. `nameEn` feeds the English CharacterBible. */
+export const ANIMALS: readonly Required<AnimalChoice>[] = [
+  { id: 'lion', nameHe: 'אריה', nameEn: 'lion', emoji: '🦁' },
+  { id: 'eagle', nameHe: 'נשר', nameEn: 'eagle', emoji: '🦅' },
+  { id: 'parrot', nameHe: 'תוכי', nameEn: 'parrot', emoji: '🦜' },
+  { id: 'deer', nameHe: 'אייל', nameEn: 'deer', emoji: '🦌' },
+  { id: 'rabbit', nameHe: 'ארנב', nameEn: 'rabbit', emoji: '🐰' },
+  { id: 'horse', nameHe: 'סוס', nameEn: 'horse', emoji: '🐴' },
+  { id: 'octopus', nameHe: 'תמנון', nameEn: 'octopus', emoji: '🐙' },
+  { id: 'shark', nameHe: 'כריש', nameEn: 'shark', emoji: '🦈' },
+  { id: 'turtle', nameHe: 'צב', nameEn: 'turtle', emoji: '🐢' },
+  { id: 'kangaroo', nameHe: 'קנגורו', nameEn: 'kangaroo', emoji: '🦘' },
+  { id: 'dragon', nameHe: 'דרקון', nameEn: 'dragon', emoji: '🐉' },
+  { id: 'crocodile', nameHe: 'תנין', nameEn: 'crocodile', emoji: '🐊' },
+  { id: 'elephant', nameHe: 'פיל', nameEn: 'elephant', emoji: '🐘' },
+  { id: 'giraffe', nameHe: "ג'ירפה", nameEn: 'giraffe', emoji: '🦒' },
+  { id: 'tiger', nameHe: 'נמר', nameEn: 'tiger', emoji: '🐯' },
+  { id: 'wolf', nameHe: 'זאב', nameEn: 'wolf', emoji: '🐺' },
+  { id: 'panda', nameHe: 'פנדה', nameEn: 'panda', emoji: '🐼' },
+  { id: 'owl', nameHe: 'ינשוף', nameEn: 'owl', emoji: '🦉' },
+  { id: 'dolphin', nameHe: 'דולפין', nameEn: 'dolphin', emoji: '🐬' },
+  { id: 'monkey', nameHe: 'קוף', nameEn: 'monkey', emoji: '🐵' },
+  { id: 'penguin', nameHe: 'פינגווין', nameEn: 'penguin', emoji: '🐧' },
+  { id: 'bee', nameHe: 'דבורה', nameEn: 'bee', emoji: '🐝' },
+  { id: 'cat', nameHe: 'חתול', nameEn: 'cat', emoji: '🐱' },
+  { id: 'unicorn', nameHe: 'חד-קרן', nameEn: 'unicorn', emoji: '🦄' },
+];
+
+export interface LabeledOption {
+  id: string;
+  labelHe: string;
+  labelEn: string;
+  emoji: string;
+}
+
+export const POWERS: readonly LabeledOption[] = [
+  { id: 'flight', labelHe: 'תעופה', labelEn: 'flying', emoji: '🕊️' },
+  { id: 'laser-eyes', labelHe: 'לייזר מהעיניים', labelEn: 'glowing laser-beam eyes', emoji: '👀' },
+  { id: 'super-strength', labelHe: 'סופר חוזק', labelEn: 'super strength', emoji: '💪' },
+  { id: 'invisible', labelHe: 'בלתי נראה', labelEn: 'turning invisible', emoji: '👻' },
+  { id: 'fire-water', labelHe: 'שליטה באש ומים', labelEn: 'swirling fire and water magic', emoji: '🔥' },
+  { id: 'super-speed', labelHe: 'מהירות על', labelEn: 'super speed with lightning trails', emoji: '⚡' },
+  { id: 'hypno-dance', labelHe: 'ריקוד מהפנט', labelEn: 'a hypnotizing magic dance', emoji: '🕺' },
+];
+
+export const OUTFIT: readonly LabeledOption[] = [
+  { id: 'cape', labelHe: 'גלימה', labelEn: 'a flowing superhero cape', emoji: '🦸' },
+  { id: 'mask', labelHe: 'מסכה', labelEn: 'a hero eye mask', emoji: '🎭' },
+  { id: 'armor', labelHe: 'שריון', labelEn: 'shiny lightweight armor', emoji: '🛡️' },
+  { id: 'goggles', labelHe: 'משקפי טייס', labelEn: 'glowing pilot / night-vision goggles', emoji: '🥽' },
+  { id: 'magic-sword', labelHe: 'חרב קסומה', labelEn: 'a glowing magic sword', emoji: '🗡️' },
+  { id: 'club', labelHe: 'נבוט', labelEn: 'a chunky cartoon wooden club', emoji: '🪵' },
+  { id: 'belt', labelHe: 'חגורה עם סמל', labelEn: 'a hero belt with an emblem buckle', emoji: '🎖️' },
+];
+
+export interface ColorOption {
+  hex: string;
+  nameHe: string;
+  nameEn: string;
+}
+
+export const COLORS: readonly ColorOption[] = [
+  { hex: '#ef4444', nameHe: 'אדום', nameEn: 'red' },
+  { hex: '#f97316', nameHe: 'כתום', nameEn: 'orange' },
+  { hex: '#facc15', nameHe: 'צהוב', nameEn: 'golden yellow' },
+  { hex: '#22c55e', nameHe: 'ירוק', nameEn: 'green' },
+  { hex: '#38bdf8', nameHe: 'תכלת', nameEn: 'sky blue' },
+  { hex: '#2563eb', nameHe: 'כחול', nameEn: 'royal blue' },
+  { hex: '#7c3aed', nameHe: 'סגול', nameEn: 'purple' },
+  { hex: '#ec4899', nameHe: 'ורוד', nameEn: 'pink' },
+  { hex: '#1f2937', nameHe: 'שחור', nameEn: 'black' },
+  { hex: '#e5e7eb', nameHe: 'כסוף', nameEn: 'silver' },
+];
+
+export const MAX_COLORS = 3;
+
+export const ART_STYLES: readonly { id: ArtStyle; labelHe: string; emoji: string; hintHe: string }[] = [
+  { id: 'comic', labelHe: 'קומיקס', emoji: '🎨', hintHe: 'צבעוני ומצויר' },
+  { id: 'pixar', labelHe: 'סרט מצויר', emoji: '🧸', hintHe: 'תלת-ממד רך וחמוד' },
+  { id: 'epic', labelHe: 'אפי', emoji: '⚡', hintHe: 'כמו בסרט גיבורים' },
+];
+
+export const FUSION_LAYOUTS: readonly { id: FusionLayout; emoji: string }[] = [
+  { id: 'top-bottom', emoji: '⬆️' },
+  { id: 'bottom-top', emoji: '⬇️' },
+  { id: 'free', emoji: '🌀' },
+];
+
+export const PERSONALITY_IDEAS = ['אוהב לרקוד 💃', 'קצת שובב 😜', 'אמיץ מאוד 🦁', 'מצחיק את כולם 🤣', 'חכם וסקרן 🤓'];
+
+export const LOADING_MESSAGES = [
+  '🧪 מערבבים את החיות במעבדה...',
+  '🧵 תופרים את הגלימה...',
+  '⚡ טוענים את כוחות-העל...',
+  '🎨 צובעים בצבעים הכי שמחים...',
+  '🦸 מלמדים את הגיבור לעמוד בפוזה...',
+];
+
+/** Fallback emoji for free-text animals. */
+export const CUSTOM_ANIMAL_EMOJI = '🐾';

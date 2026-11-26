@@ -1,0 +1,141 @@
+import { ARENAS, CUSTOM_ARENA, STORY_TONES } from '../../data/adventureOptions';
+import { POWERS } from '../../data/options';
+import type { Hero, StorySettings, StoryTone } from '../../types/hero';
+import type { SceneSpec } from '../promptBuilder';
+import { softenText } from '../safety';
+import type { StoryBeat } from './sceneImage';
+
+/**
+ * Mock Mode story writer: warm, funny Hebrew stories (ages 4–9) that use the exact hero name,
+ * animals and powers the child chose. Each page also gets an English scene for the illustrator.
+ */
+
+export interface StoryPlanPage {
+  beat: StoryBeat;
+  text: string;
+  scene: SceneSpec;
+}
+
+export interface StoryPlan {
+  title: string;
+  pages: StoryPlanPage[];
+  villainEmoji: string;
+  powerEmoji: string;
+}
+
+const POWER_ACTIONS: Record<string, { he: string; en: string }> = {
+  'תעופה': { he: 'הוא פרש כנפיים ונסק לשמיים בסיבוב מסחרר!', en: 'soaring into the sky in a happy loop' },
+  'לייזר מהעיניים': { he: 'קרני לייזר צבעוניות יצאו מהעיניים שלו וציירו קשת ענקית בשמיים!', en: 'shooting harmless rainbow laser beams from the eyes' },
+  'סופר חוזק': { he: 'הוא הרים את כל הבלגן באצבע אחת, וסידר הכול בשנייה!', en: 'lifting a huge pile of stuff with one finger' },
+  'בלתי נראה': { he: 'הוא נעלם – פוף! – והופיע פתאום מאחורי הנבל: "בּוּ! תפסתי אותך!"', en: 'popping out of invisibility with a playful surprise' },
+  'שליטה באש ומים': { he: 'הוא סובב מערבולת של אש ומים, והן יצרו יחד ענן נוצץ וורוד!', en: 'swirling a sparkly whirlpool of fire and water magic' },
+  'מהירות על': { he: 'הוא רץ סביב כולם כל כך מהר, שכולם התגלגלו מצחוק מהרוח!', en: 'zooming around in a blur with lightning trails' },
+  'ריקוד מהפנט': { he: 'הוא התחיל לרקוד ריקוד מהפנט, ותוך שנייה כולם רקדו איתו!', en: 'doing a hypnotizing dance that makes everyone dance along' },
+};
+
+const stripEmoji = (text: string) => text.replace(/\p{Extended_Pictographic}|️/gu, '').trim();
+
+function arenaInfo(settings: StorySettings) {
+  const preset = ARENAS.find((a) => a.id === settings.arena);
+  if (preset) return preset;
+  const custom = stripEmoji(softenText(settings.customArena ?? '')) || 'ארץ הקסמים';
+  return {
+    placeHe: `ב${custom.replace(/^ב/, '')}`,
+    settingEn: CUSTOM_ARENA.settingEn,
+    villainHe: 'שובב קטן שבלבל את כולם',
+    villainEn: CUSTOM_ARENA.villainEn,
+    villainEmoji: CUSTOM_ARENA.villainEmoji,
+  };
+}
+
+export function beatsFor(count: number): StoryBeat[] {
+  if (count <= 3) return ['intro', 'power', 'ending'];
+  if (count === 4) return ['intro', 'challenge', 'power', 'ending'];
+  return ['intro', 'challenge', 'try', 'power', 'ending'];
+}
+
+const INTRO: Record<StoryTone, (n: string, a: string, b: string, place: string) => string> = {
+  funny: (n, a, b, place) => `יום אחד ${place}, ${n} – חצי ${a} וחצי ${b} – התעורר עם שיהוקים של גיבור-על. "היק! היום יהיה יום מיוחד!" הוא צחק.`,
+  adventurous: (n, a, b, place) => `${place}, הרחק הרחק מכאן, חי גיבור-על אמיץ בשם ${n}. יש לו לב של ${a} ורגליים של ${b}, והוא תמיד מוכן להרפתקה!`,
+  bedtime: (n, a, b, place) => `${place}, כשהשמש התחילה לשקוע לאט לאט, ${n} – החבר הכי טוב של כולם, חצי ${a} וחצי ${b} – ישב ונשם עמוק. היה יום רגוע ונעים.`,
+};
+
+const CHALLENGE: Record<StoryTone, (n: string, v: string) => string> = {
+  funny: (n, v) => `פתאום – בום! הופיע ${v}! כולם הסתכלו על ${n}. "אל דאגה," הוא אמר וסידר את הגלימה, "אני כבר מטפל בזה!"`,
+  adventurous: (n, v) => `אבל אז נשמע רעש גדול: הופיע ${v}! ${n} הידק את החגורה ואמר: "זו משימה בשבילי!"`,
+  bedtime: (n, v) => `ואז, בשקט בשקט, הגיע ${v}. "אוי," לחש ${n}, "בוא נראה איך אפשר לעזור."`,
+};
+
+const TRY: Record<StoryTone, (n: string) => string> = {
+  funny: (n) => `${n} ניסה לעצור אותו עם תנועת קרטה מגניבה, אבל החליק על קליפת בננה – בּוּם! כולם צחקו, וגם ${n} צחק הכי חזק.`,
+  adventurous: (n) => `${n} ניסה פעם אחת ועוד פעם, אבל זה לא הצליח. "גיבורים אמיתיים לא מוותרים!" אמר ונשם עמוק.`,
+  bedtime: (n) => `${n} ניסה לדבר בעדינות, אבל כולם היו עייפים ומבולבלים. "צריך רעיון קטן ורך," חשב ${n}.`,
+};
+
+const ENDING: Record<StoryTone, (n: string) => string> = {
+  funny: (n) => `הנבל הבין שהרבה יותר כיף להיות חברים, וכולם עשו מסיבת ריקודים ענקית. ${n} רקד הכי מצחיק! הסוף! 🎉`,
+  adventurous: (n) => `המשימה הצליחה! כולם הריעו ל${n}, והוא כבר הסתכל לאופק וחיכה להרפתקה הבאה. 🚀`,
+  bedtime: (n) => `כשהכול נרגע, ${n} חזר הביתה, התכרבל בגלימה הרכה ועצם עיניים. לילה טוב, גיבור קטן. 🌙`,
+};
+
+const TITLES: Record<StoryTone, (n: string) => string> = {
+  funny: (n) => `${n} והיום הכי מצחיק בעולם`,
+  adventurous: (n) => `ההרפתקה הגדולה של ${n}`,
+  bedtime: (n) => `לילה טוב, ${n}`,
+};
+
+const ENDING_SCENE: Record<StoryTone, string> = {
+  funny: 'dancing at a joyful party with new friends and confetti',
+  adventurous: 'celebrating victory while cheering friends wave',
+  bedtime: 'cuddled up asleep in a soft cape under twinkling stars',
+};
+
+export function mockStoryPlan(hero: Hero, settings: StorySettings): StoryPlan {
+  const tone = settings.tone;
+  const arena = arenaInfo(settings);
+  const toneInfo = STORY_TONES.find((t) => t.id === tone)!;
+  const customVillain = stripEmoji(softenText(settings.villain ?? ''));
+  const villainHe = customVillain || arena.villainHe;
+  const villainEn = customVillain ? 'goofy cartoon troublemaker' : arena.villainEn;
+
+  const firstPower = hero.powers[0];
+  const preset = firstPower ? POWER_ACTIONS[firstPower] : undefined;
+  const power = preset ?? {
+    he: firstPower ? `הוא השתמש בכוח-העל המיוחד שלו – ${firstPower}! ✨` : 'הוא השתמש בכוח-העל הסודי שלו: לב אמיץ וחיוך ענק!',
+    en: 'using a glowing secret super-power',
+  };
+  const powerEmoji = POWERS.find((p) => p.labelHe === firstPower)?.emoji ?? '✨';
+
+  const [a, b] = hero.animals.map((x) => x.nameHe);
+  const n = hero.name;
+  const base = { setting: arena.settingEn, mood: toneInfo.moodEn };
+
+  const pageFor = (beat: StoryBeat): StoryPlanPage => {
+    switch (beat) {
+      case 'intro':
+        return { beat, text: INTRO[tone](n, a, b, arena.placeHe), scene: { ...base, action: 'standing proudly and waving hello' } };
+      case 'challenge':
+        return { beat, text: CHALLENGE[tone](n, villainHe), scene: { ...base, action: `looking surprised as a ${villainEn} appears` } };
+      case 'try':
+        return { beat, text: TRY[tone](n), scene: { ...base, action: 'slipping on a banana peel in a funny slapstick moment' } };
+      case 'power': {
+        const lead = settings.pageCount === 3 ? `פתאום הופיע ${villainHe}! ` : '';
+        return {
+          beat,
+          text: `${lead}אז ${n} נזכר בכוח-העל שלו. ${power.he}`,
+          scene: { ...base, action: `${power.en}, cheerfully outsmarting a ${villainEn}` },
+        };
+      }
+      case 'ending':
+      default:
+        return { beat: 'ending', text: ENDING[tone](n), scene: { ...base, action: ENDING_SCENE[tone] } };
+    }
+  };
+
+  return {
+    title: TITLES[tone](n),
+    pages: beatsFor(settings.pageCount).map(pageFor),
+    villainEmoji: customVillain ? CUSTOM_ARENA.villainEmoji : arena.villainEmoji,
+    powerEmoji,
+  };
+}

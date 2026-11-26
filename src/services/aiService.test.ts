@@ -1,0 +1,122 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { kikiDraft } from '../test/fixtures';
+import { activeProvider, generateHero, isMockMode, softenDraft } from './aiService';
+import { blendNames, fixFinalLetters } from './mock/heroTexts';
+import type { LiveProvider } from './providers/types';
+import { containsHebrew } from './safety';
+import { saveSettings } from './storage';
+
+const noKeys = () => {
+  vi.stubEnv('VITE_AI_PROVIDER', '');
+  vi.stubEnv('VITE_GEMINI_API_KEY', '');
+  vi.stubEnv('VITE_OPENAI_API_KEY', '');
+};
+
+afterEach(() => vi.unstubAllEnvs());
+
+describe('provider selection', () => {
+  it('uses Mock Mode when no API keys exist', () => {
+    noKeys();
+    expect(activeProvider()).toBe('mock');
+    expect(isMockMode()).toBe(true);
+  });
+
+  it('picks Gemini / OpenAI by key and respects VITE_AI_PROVIDER', () => {
+    noKeys();
+    vi.stubEnv('VITE_GEMINI_API_KEY', 'test-key');
+    expect(activeProvider()).toBe('gemini');
+    vi.stubEnv('VITE_AI_PROVIDER', 'mock');
+    expect(activeProvider()).toBe('mock');
+    vi.stubEnv('VITE_AI_PROVIDER', 'openai');
+    expect(activeProvider()).toBe('mock'); // wanted openai but no openai key
+    vi.stubEnv('VITE_OPENAI_API_KEY', 'test-key');
+    expect(activeProvider()).toBe('openai');
+  });
+
+  it('parent demo-mode switch forces Mock Mode even with keys', () => {
+    noKeys();
+    vi.stubEnv('VITE_GEMINI_API_KEY', 'test-key');
+    saveSettings({ demoMode: true });
+    expect(isMockMode()).toBe(true);
+  });
+});
+
+describe('generateHero – Mock Mode', () => {
+  it('produces a complete hero with a valid SVG and an English bible', async () => {
+    const hero = await generateHero(kikiDraft({ name: '' }), { mockDelayMs: 0, provider: null });
+    expect(hero.name.length).toBeGreaterThan(0);
+    expect(hero.imageUrl.startsWith('data:image/svg+xml')).toBe(true);
+    expect(decodeURIComponent(hero.imageUrl)).toContain('</svg>');
+    expect(hero.characterBible.visualSummary).toMatch(/parrot.*deer/);
+    expect(containsHebrew(hero.characterBible.visualSummary)).toBe(false);
+    expect(hero.description).toContain('תוכי');
+    expect(hero.isMock).toBe(true);
+  });
+
+  it('is deterministic per variant and changes with a new variant', async () => {
+    const a = await generateHero(kikiDraft(), { mockDelayMs: 0, provider: null, variant: 1 });
+    const b = await generateHero(kikiDraft(), { mockDelayMs: 0, provider: null, variant: 1 });
+    const c = await generateHero(kikiDraft(), { mockDelayMs: 0, provider: null, variant: 2 });
+    expect(a.description).toBe(b.description);
+    expect(a.imageUrl).toBe(b.imageUrl);
+    expect([c.description, c.imageUrl]).not.toEqual([a.description, a.imageUrl]);
+  });
+
+  it('softens what the child typed', async () => {
+    const hero = await generateHero(kikiDraft({ outfit: ['אקדח'] }), { mockDelayMs: 0, provider: null });
+    expect(hero.outfit).toEqual(['רובה מים']);
+    expect(softenDraft(kikiDraft({ personality: 'רוצח זומבים' })).personality).not.toContain('רוצח');
+  });
+});
+
+describe('generateHero – Live Mode', () => {
+  const liveJson = JSON.stringify({
+    animalsEn: ['parrot', 'deer'],
+    powersEn: ['flying', 'laser eyes', 'fire and water'],
+    outfitEn: ['goggles', 'sword', 'belt'],
+    personalityEn: 'playful trickster',
+    descriptionHe: 'קיקי הוא תוכי-אייל שעף מהר!',
+    stats: { strength: 3, speed: 5, wisdom: 3, humor: 5 },
+  });
+
+  it('uses the provider text + image and sends an English-only prompt', async () => {
+    const generateImage = vi.fn<LiveProvider['generateImage']>().mockResolvedValue('data:image/png;base64,AAAA');
+    const provider: LiveProvider = { name: 'gemini', generateJson: vi.fn().mockResolvedValue(liveJson), generateImage };
+
+    const hero = await generateHero(kikiDraft(), { provider });
+    expect(hero.isMock).toBe(false);
+    expect(hero.description).toBe('קיקי הוא תוכי-אייל שעף מהר!');
+    expect(hero.stats.speed).toBe(5);
+    expect(hero.imageUrl).toBe('data:image/png;base64,AAAA');
+    expect(hero.characterBible.personality).toBe('playful trickster');
+
+    const request = generateImage.mock.calls[0][0];
+    expect(containsHebrew(request.prompt)).toBe(false);
+    expect(request.prompt).toContain(hero.characterBible.visualSummary);
+    expect(request.aspectRatio).toBe('1:1');
+  });
+
+  it('falls back to mock pieces when the API fails (never breaks)', async () => {
+    const provider: LiveProvider = {
+      name: 'openai',
+      generateJson: vi.fn().mockRejectedValue(new Error('401')),
+      generateImage: vi.fn().mockRejectedValue(new Error('500')),
+    };
+    const hero = await generateHero(kikiDraft(), { provider });
+    expect(hero.isMock).toBe(true);
+    expect(hero.imageUrl.startsWith('data:image/svg+xml')).toBe(true);
+    expect(hero.description.length).toBeGreaterThan(10);
+    expect(hero.characterBible.visualSummary).toContain('parrot');
+  });
+});
+
+describe('hebrew name helpers', () => {
+  it('fixes final letters', () => {
+    expect(fixFinalLetters('שלומ')).toBe('שלום');
+    expect(fixFinalLetters('ךלב')).toBe('כלב');
+  });
+
+  it('blends two animal names', () => {
+    expect(blendNames('תוכי', 'אייל')).toBe('תויל');
+  });
+});

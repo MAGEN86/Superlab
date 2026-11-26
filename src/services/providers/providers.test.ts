@@ -1,0 +1,76 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createGeminiProvider } from './gemini';
+import { createOpenAiProvider } from './openai';
+import { AiError } from './types';
+
+const jsonResponse = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe('Gemini provider', () => {
+  const gemini = (imageModel = 'imagen-4.0-generate-001') =>
+    createGeminiProvider({ apiKey: 'secret-key', textModel: 'gemini-test', imageModel });
+
+  it('requests JSON text with the key in a header, not the URL', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ candidates: [{ content: { parts: [{ text: '{"a":1}' }] } }] }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(gemini().generateJson('rules', 'input')).resolves.toBe('{"a":1}');
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe('https://generativelanguage.googleapis.com/v1beta/models/gemini-test:generateContent');
+    expect(url).not.toContain('secret-key');
+    expect(init.headers['x-goog-api-key']).toBe('secret-key');
+    expect(JSON.parse(init.body).generationConfig.responseMimeType).toBe('application/json');
+  });
+
+  it('Imagen: returns a data URL from :predict', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse({ predictions: [{ bytesBase64Encoded: 'QUJD', mimeType: 'image/png' }] })));
+    await expect(gemini().generateImage({ prompt: 'hero', aspectRatio: '16:9' })).resolves.toBe('data:image/png;base64,QUJD');
+  });
+
+  it('Gemini image model: sends the reference image inline', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      jsonResponse({ candidates: [{ content: { parts: [{ inlineData: { mimeType: 'image/png', data: 'WFla' } }] } }] }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    const out = await gemini('gemini-2.5-flash-image').generateImage({ prompt: 'scene', referenceImage: 'data:image/jpeg;base64,UkVG' });
+    expect(out).toBe('data:image/png;base64,WFla');
+    const parts = JSON.parse(fetchMock.mock.calls[0][1].body).contents[0].parts;
+    expect(parts[1].inlineData).toEqual({ mimeType: 'image/jpeg', data: 'UkVG' });
+  });
+
+  it('throws AiError on HTTP errors', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse({ error: 'bad key' }, 401)));
+    await expect(gemini().generateJson('r', 'i')).rejects.toBeInstanceOf(AiError);
+  });
+});
+
+describe('OpenAI provider', () => {
+  const openai = createOpenAiProvider({ apiKey: 'sk-test', textModel: 'gpt-test', imageModel: 'gpt-image-test' });
+
+  it('uses JSON mode and bearer auth', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ choices: [{ message: { content: '{"ok":true}' } }] }));
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(openai.generateJson('rules', 'input')).resolves.toBe('{"ok":true}');
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe('https://api.openai.com/v1/chat/completions');
+    expect(init.headers.Authorization).toBe('Bearer sk-test');
+    expect(JSON.parse(init.body).response_format).toEqual({ type: 'json_object' });
+  });
+
+  it('generates 16:9 images at a landscape size', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ data: [{ b64_json: 'SU1H' }] }));
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(openai.generateImage({ prompt: 'scene', aspectRatio: '16:9' })).resolves.toBe('data:image/png;base64,SU1H');
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body).size).toBe('1536x1024');
+  });
+
+  it('uses /images/edits when a reference image is given', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ data: [{ b64_json: 'SU1H' }] }));
+    vi.stubGlobal('fetch', fetchMock);
+    await openai.generateImage({ prompt: 'scene', referenceImage: 'data:image/png;base64,QUJD' });
+    expect(fetchMock.mock.calls[0][0]).toBe('https://api.openai.com/v1/images/edits');
+    expect(fetchMock.mock.calls[0][1].body).toBeInstanceOf(FormData);
+  });
+});

@@ -1,0 +1,171 @@
+import { ANIMALS, COLORS, OUTFIT, POWERS } from '../data/options';
+import type { AnimalChoice, ArtStyle, CharacterBible, HeroDraft } from '../types/hero';
+import { containsHebrew, sanitizePrompt, softenText } from './safety';
+import { translateAnimal, translatePhrase } from './translate';
+
+/**
+ * Hebrew Creator choices → English CharacterBible (see .claude/skills/ai-character-consistency).
+ * Never put raw Hebrew into image/video prompts.
+ */
+
+/** Exact anchor from the ai-character-consistency skill. */
+export const PIXAR_STYLE_ANCHOR =
+  '3D Pixar-style animated movie character, vibrant saturated colors, expressive friendly face, heroic dynamic pose, soft studio lighting, kid-friendly, high detail, clean uncluttered composition';
+
+export const STYLE_ANCHORS: Record<ArtStyle, string> = {
+  comic:
+    'bold-outline colorful comic book cartoon illustration, vibrant saturated rainbow colors, glowing neon city background with sparkles, expressive friendly face, heroic dynamic pose, kid-friendly, high detail, clean uncluttered composition',
+  pixar: PIXAR_STYLE_ANCHOR,
+  epic: 'cinematic semi-realistic superhero movie poster art, bright warm golden-hour lighting, vibrant colors, expressive friendly face, heroic dynamic pose, kid-friendly, high detail, clean uncluttered composition',
+};
+
+export const NEGATIVE_PROMPT =
+  'blood, gore, injury, scary, horror, creepy, dark gloomy mood, burning ruins, destroyed city, realistic weapons violence, death, text, letters, watermark, extra limbs, deformed anatomy';
+
+export const FALLBACK_ANIMAL = 'magical fantasy creature';
+export const FALLBACK_POWER = 'a secret sparkly super-power';
+export const FALLBACK_GEAR = 'a fun custom gadget';
+export const DEFAULT_PERSONALITY = 'cheerful, brave and a little goofy';
+
+const WINGED = new Set(['eagle', 'parrot', 'owl', 'dragon', 'bee', 'butterfly', 'bat', 'bird', 'dove', 'peacock', 'flamingo']);
+
+/**
+ * English translations of the child's free-text items, produced by the Live text model.
+ * Arrays are index-aligned with the draft (animals / powers / outfit).
+ */
+export interface HeroTranslations {
+  animalsEn?: [string, string];
+  powersEn?: string[];
+  outfitEn?: string[];
+  personalityEn?: string;
+}
+
+/** Use a translation only if it is non-empty English. */
+function usable(text: string | undefined): string | undefined {
+  const t = text?.trim();
+  return t && !containsHebrew(t) ? softenText(t) : undefined;
+}
+
+/** English animal name: preset → live translation → offline dictionary → neutral fallback. */
+export function animalEn(animal: AnimalChoice, translated?: string): string {
+  return (
+    animal.nameEn ??
+    ANIMALS.find((a) => a.id === animal.id)?.nameEn ??
+    usable(translated) ??
+    translateAnimal(softenText(animal.nameHe)) ??
+    FALLBACK_ANIMAL
+  );
+}
+
+function itemsEn(
+  labelsHe: string[],
+  options: readonly { labelHe: string; labelEn: string }[],
+  translated: string[] | undefined,
+  fallback: string,
+): string[] {
+  const out = labelsHe.map(
+    (label, i) =>
+      options.find((o) => o.labelHe === label)?.labelEn ??
+      usable(translated?.[i]) ??
+      translatePhrase(softenText(label)) ??
+      fallback,
+  );
+  return [...new Set(out)];
+}
+
+function joinList(items: string[]): string {
+  if (items.length <= 1) return items[0] ?? '';
+  return `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`;
+}
+
+export function colorNamesEn(hexes: string[]): string[] {
+  const names = hexes.map((hex) => COLORS.find((c) => c.hex === hex)?.nameEn ?? 'bright');
+  return names.length ? names : ['bright red', 'royal blue', 'golden yellow'];
+}
+
+const PERSONALITY_MAP: [RegExp, string][] = [
+  [/לרקוד|ריקוד|רוקד/, 'loves to dance'],
+  [/שובב/, 'a little mischievous'],
+  [/אמיץ/, 'very brave'],
+  [/מצחיק|צחוק/, 'makes everyone laugh'],
+  [/חכם|סקרן/, 'smart and curious'],
+  [/ביישן/, 'a bit shy but kind'],
+  [/עצלן|ישנוני/, 'sleepy and relaxed'],
+  [/רעב|אוכל/, 'always hungry for snacks'],
+];
+
+export function personalityEn(hebrew: string | undefined, translated?: string): string {
+  const live = usable(translated);
+  if (live) return live;
+  if (!hebrew?.trim()) return DEFAULT_PERSONALITY;
+  const hits = PERSONALITY_MAP.filter(([re]) => re.test(hebrew)).map(([, en]) => en);
+  return hits.length ? `cheerful, ${hits.join(', ')}` : DEFAULT_PERSONALITY;
+}
+
+export function buildVisualSummary(draft: HeroDraft, t: HeroTranslations = {}): string {
+  const first = animalEn(draft.animals[0], t.animalsEn?.[0]);
+  const second = animalEn(draft.animals[1], t.animalsEn?.[1]);
+
+  if (draft.fusionLayout === 'free') {
+    return `A heroic cartoon hybrid creature that playfully blends a ${first} and a ${second} into one body, mixing the most recognizable features of both animals. It keeps exactly the same body plan, proportions and face in every scene.`;
+  }
+  const [top, bottom] = draft.fusionLayout === 'bottom-top' ? [second, first] : [first, second];
+  const wings = WINGED.has(top) ? ', big colorful wings' : '';
+  return `A heroic cartoon hybrid with the head, arms${wings} and upper torso of a ${top}, joined centaur-style onto the athletic four-legged lower body of a ${bottom}. The ${top} face is friendly and expressive, and the creature keeps exactly the same body plan in every scene.`;
+}
+
+export function buildCostumeAndGear(draft: HeroDraft, t: HeroTranslations = {}): string {
+  const gear = itemsEn(draft.outfit, OUTFIT, t.outfitEn, FALLBACK_GEAR);
+  const powers = itemsEn(draft.powers, POWERS, t.powersEn, FALLBACK_POWER);
+  const parts = [
+    gear.length ? `wearing ${joinList(gear)}` : 'wearing a sleek superhero suit',
+    `in a ${joinList(colorNamesEn(draft.colors))} color scheme`,
+    'with a round golden star emblem on the chest',
+  ];
+  const powerText = powers.length ? ` Shows off ${joinList(powers)} with glowing cartoon magic effects.` : '';
+  return `${parts.join(', ')}.${powerText}`;
+}
+
+export function buildCharacterBible(draft: HeroDraft, t: HeroTranslations = {}): CharacterBible {
+  return {
+    visualSummary: sanitizePrompt(buildVisualSummary(draft, t)),
+    costumeAndGear: sanitizePrompt(buildCostumeAndGear(draft, t)),
+    artStyle: STYLE_ANCHORS[draft.artStyle],
+    colorPalette: colorNamesEn(draft.colors),
+    personality: sanitizePrompt(personalityEn(draft.personality, t.personalityEn)),
+    negativePrompt: NEGATIVE_PROMPT,
+  };
+}
+
+/* ---------------- Prompts (bible injected verbatim + only the new scene) ---------------- */
+
+/** Hero portrait prompt. */
+export function buildHeroImagePrompt(bible: CharacterBible): string {
+  return sanitizePrompt(
+    `${bible.visualSummary} ${bible.costumeAndGear} Personality: ${bible.personality}. Full body hero portrait, centered, facing the viewer. ${bible.artStyle}.`,
+  );
+}
+
+export interface SceneSpec {
+  /** English action, e.g. "flying over the rooftops". */
+  action: string;
+  /** English setting, e.g. "a colorful futuristic city at sunset". */
+  setting: string;
+  /** English mood, e.g. "joyful and exciting". */
+  mood?: string;
+}
+
+/** Story page / scene prompt: same hero description every time, only the scene changes. */
+export function buildScenePrompt(bible: CharacterBible, scene: SceneSpec): string {
+  const mood = scene.mood ? `, ${scene.mood} mood` : '';
+  return sanitizePrompt(
+    `${bible.visualSummary} ${bible.costumeAndGear} Scene: the hero is ${scene.action} in ${scene.setting}${mood}. Same character design as the reference image. ${bible.artStyle}.`,
+  );
+}
+
+/** Image-to-video prompt (16:9, ~10s, action → close-up hero shot, like the Sample videos). */
+export function buildVideoPrompt(bible: CharacterBible, scene: SceneSpec): string {
+  return sanitizePrompt(
+    `${buildScenePrompt(bible, scene)} Short 10-second 16:9 animated clip, smooth dynamic camera motion, playful cartoon action with sparkles, ending on a heroic close-up of the hero smiling.`,
+  );
+}

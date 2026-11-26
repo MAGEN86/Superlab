@@ -1,0 +1,154 @@
+import type { Hero, HeroDraft } from '../types/hero';
+import { enhanceHero, type HeroEnhancement } from './heroEnhancer';
+import { compressImage } from './imageUtils';
+import { heroArtInput } from './mock/heroArt';
+import { renderHeroImage } from './mock/heroImage';
+import { mockDescription, mockStats, suggestName } from './mock/heroTexts';
+import { buildCharacterBible, buildHeroImagePrompt } from './promptBuilder';
+import { createGeminiProvider } from './providers/gemini';
+import { createOpenAiProvider } from './providers/openai';
+import type { LiveProvider } from './providers/types';
+import { hashString, newId } from './random';
+import { softenList, softenText } from './safety';
+import { loadSettings } from './storage';
+
+/**
+ * Public AI API used by components.
+ * Live Mode (Gemini / OpenAI) when keys exist and demo mode is off; otherwise Mock Mode.
+ * Live failures fall back step-by-step to Mock output, so the app never breaks.
+ */
+
+export type AiProvider = 'gemini' | 'openai' | 'mock';
+
+export function activeProvider(): AiProvider {
+  const env = import.meta.env;
+  if (loadSettings().demoMode) return 'mock';
+  const wanted = env.VITE_AI_PROVIDER;
+  if (wanted === 'mock') return 'mock';
+  if (wanted === 'gemini') return env.VITE_GEMINI_API_KEY ? 'gemini' : 'mock';
+  if (wanted === 'openai') return env.VITE_OPENAI_API_KEY ? 'openai' : 'mock';
+  if (env.VITE_GEMINI_API_KEY) return 'gemini';
+  if (env.VITE_OPENAI_API_KEY) return 'openai';
+  return 'mock';
+}
+
+export function isMockMode(): boolean {
+  return activeProvider() === 'mock';
+}
+
+/** True when keys are configured (used by parent settings to explain what the toggle does). */
+export function hasApiKeys(): boolean {
+  return Boolean(import.meta.env.VITE_GEMINI_API_KEY || import.meta.env.VITE_OPENAI_API_KEY);
+}
+
+export function getLiveProvider(): LiveProvider | null {
+  const env = import.meta.env;
+  switch (activeProvider()) {
+    case 'gemini':
+      return createGeminiProvider({
+        apiKey: env.VITE_GEMINI_API_KEY ?? '',
+        textModel: env.VITE_GEMINI_TEXT_MODEL || 'gemini-2.5-flash',
+        imageModel: env.VITE_GEMINI_IMAGE_MODEL || 'imagen-4.0-generate-001',
+        videoModel: env.VITE_GEMINI_VIDEO_MODEL || 'veo-3.0-generate-001',
+      });
+    case 'openai':
+      return createOpenAiProvider({
+        apiKey: env.VITE_OPENAI_API_KEY ?? '',
+        textModel: env.VITE_OPENAI_TEXT_MODEL || 'gpt-4o-mini',
+        imageModel: env.VITE_OPENAI_IMAGE_MODEL || 'gpt-image-1',
+      });
+    default:
+      return null;
+  }
+}
+
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** Stable seed for a draft + variant, so "צור מחדש" changes the result but reloads don't. */
+export function draftSeed(draft: HeroDraft, variant: number): number {
+  return hashString(JSON.stringify([draft.animals.map((a) => a.nameHe), draft.name, draft.powers, draft.outfit, variant]));
+}
+
+/** Kid-safety pass over everything the child typed. */
+export function softenDraft(draft: HeroDraft): HeroDraft {
+  return {
+    ...draft,
+    animals: [
+      { ...draft.animals[0], nameHe: softenText(draft.animals[0].nameHe) },
+      { ...draft.animals[1], nameHe: softenText(draft.animals[1].nameHe) },
+    ],
+    name: softenText(draft.name),
+    powers: softenList(draft.powers),
+    outfit: softenList(draft.outfit),
+    personality: draft.personality ? softenText(draft.personality) : undefined,
+  };
+}
+
+function mockImage(draft: HeroDraft, seed: number): string {
+  return renderHeroImage(heroArtInput(draft, seed));
+}
+
+export interface GenerateHeroOptions {
+  /** Keep the same id when regenerating an existing hero. */
+  id?: string;
+  variant?: number;
+  /** Artificial delay so the fun loading animation is visible in Mock Mode. */
+  mockDelayMs?: number;
+  /** Override the provider (tests). `null` forces Mock Mode. Defaults to the configured provider. */
+  provider?: LiveProvider | null;
+}
+
+export async function generateHero(rawDraft: HeroDraft, options: GenerateHeroOptions = {}): Promise<Hero> {
+  const variant = options.variant ?? 0;
+  const softened = softenDraft(rawDraft);
+  const seed = draftSeed(softened, variant);
+  const draft: HeroDraft = { ...softened, name: softened.name.trim() || suggestName(softened.animals, seed) };
+  const provider = options.provider === undefined ? getLiveProvider() : options.provider;
+
+  let enhancement: HeroEnhancement = {};
+  let imageUrl: string | null = null;
+  let usedMock = !provider;
+
+  if (provider) {
+    try {
+      enhancement = await enhanceHero(provider, draft);
+    } catch {
+      usedMock = true;
+    }
+  } else {
+    await wait(options.mockDelayMs ?? 2400);
+  }
+
+  const characterBible = buildCharacterBible(draft, enhancement);
+
+  if (provider) {
+    try {
+      const raw = await provider.generateImage({
+        prompt: buildHeroImagePrompt(characterBible),
+        negativePrompt: characterBible.negativePrompt,
+        aspectRatio: '1:1',
+      });
+      imageUrl = await compressImage(raw);
+    } catch {
+      usedMock = true;
+    }
+  }
+
+  const now = new Date().toISOString();
+  return {
+    ...draft,
+    id: options.id ?? newId(),
+    description: enhancement.descriptionHe ?? mockDescription(draft, seed),
+    stats: enhancement.stats ?? mockStats(draft, seed),
+    imageUrl: imageUrl ?? mockImage(draft, seed),
+    characterBible,
+    variant,
+    isMock: usedMock || !enhancement.descriptionHe,
+    createdAt: now,
+    updatedAt: now,
+  };
+}
+
+export function suggestHeroName(draft: HeroDraft, attempt: number): string {
+  return suggestName(draft.animals, hashString(`${draft.animals[0].nameHe}|${draft.animals[1].nameHe}|${attempt}`));
+}

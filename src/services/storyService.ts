@@ -1,0 +1,141 @@
+import type { Hero, Story, StoryPage, StorySettings } from '../types/hero';
+import { getLiveProvider } from './aiService';
+import { compressImage } from './imageUtils';
+import { heroArtInput } from './mock/heroArt';
+import { renderSceneImage } from './mock/sceneImage';
+import { mockStoryPlan, type StoryPlan } from './mock/storyTexts';
+import { buildScenePrompt } from './promptBuilder';
+import { isRasterDataUrl, type LiveProvider } from './providers/types';
+import { hashString, newId } from './random';
+import { containsHebrew, softenText } from './safety';
+
+/**
+ * Illustrated story generation.
+ * Live: one text call writes the Hebrew pages + English scene actions, then each page image is
+ * generated from the hero's CharacterBible (verbatim) + the page scene, with the hero image as reference.
+ * Every page falls back independently to the Mock text / SVG scene.
+ */
+
+export const STORY_INSTRUCTIONS = `You write short illustrated picture-book stories in Hebrew for children aged 4-9.
+You receive JSON describing the hero (name, animals, powers, personality), the setting, an optional villain/challenge,
+the tone (funny / adventurous / bedtime) and the exact number of pages.
+Return ONLY JSON: { "title": string (Hebrew), "pages": [ { "text": string (Hebrew, 2-3 short sentences),
+"action": string (English, what the hero is doing in the illustration, 6-14 words) } ] } with exactly the requested number of pages.
+Rules: use the hero's name and animals; give the story a beginning, a playful challenge, the hero using a power, and a happy ending.
+Villains are goofy and end up as friends. No violence, no blood, no fear, no death. Bedtime tone = calm and cozy ending with sleep.
+"action" must be English only, kid-safe and visual.`;
+
+export interface StoryOptions {
+  provider?: LiveProvider | null;
+  mockDelayMs?: number;
+  /** Progress for the loading screen: pages illustrated so far. */
+  onProgress?: (done: number, total: number) => void;
+}
+
+/** Merges untrusted model JSON into the mock plan page-by-page (invalid pages keep the mock version). */
+export function parseStoryPlan(raw: string, fallback: StoryPlan): StoryPlan {
+  let data: { title?: unknown; pages?: unknown };
+  try {
+    data = JSON.parse(raw.replace(/^```(?:json)?\s*|\s*```$/g, ''));
+  } catch {
+    return fallback;
+  }
+  const pages = Array.isArray(data.pages) ? data.pages : [];
+  const title = typeof data.title === 'string' && containsHebrew(data.title) ? softenText(data.title.trim()) : fallback.title;
+
+  return {
+    ...fallback,
+    title,
+    pages: fallback.pages.map((mockPage, i) => {
+      const page = pages[i] as { text?: unknown; action?: unknown } | undefined;
+      const text = typeof page?.text === 'string' && containsHebrew(page.text) ? softenText(page.text.trim()) : null;
+      const action = typeof page?.action === 'string' && page.action.trim() && !containsHebrew(page.action) ? softenText(page.action.trim()) : null;
+      return {
+        ...mockPage,
+        text: text ?? mockPage.text,
+        scene: action ? { ...mockPage.scene, action } : mockPage.scene,
+      };
+    }),
+  };
+}
+
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+export async function generateStory(hero: Hero, rawSettings: StorySettings, options: StoryOptions = {}): Promise<Story> {
+  const settings: StorySettings = {
+    ...rawSettings,
+    customArena: rawSettings.customArena ? softenText(rawSettings.customArena) : undefined,
+    villain: rawSettings.villain ? softenText(rawSettings.villain) : undefined,
+  };
+  const provider = options.provider === undefined ? getLiveProvider() : options.provider;
+  const seed = hashString(`${hero.id}|${JSON.stringify(settings)}|${Date.now()}`);
+  const mockPlan = mockStoryPlan(hero, settings);
+
+  let plan = mockPlan;
+  let usedMock = !provider;
+  if (provider) {
+    try {
+      const input = JSON.stringify({
+        hero: { name: hero.name, animals: hero.animals.map((a) => a.nameHe), powers: hero.powers, personality: hero.personality ?? '' },
+        setting: mockPlan.pages[0].scene.setting,
+        arena: settings.arena === 'custom' ? settings.customArena : settings.arena,
+        villain: settings.villain ?? '',
+        tone: settings.tone,
+        pageCount: settings.pageCount,
+      });
+      plan = parseStoryPlan(await provider.generateJson(STORY_INSTRUCTIONS, input), mockPlan);
+      if (plan === mockPlan) usedMock = true;
+    } catch {
+      usedMock = true;
+    }
+  } else {
+    await wait(options.mockDelayMs ?? 2600);
+  }
+
+  const art = heroArtInput(hero, hero.variant);
+  const pages: StoryPage[] = [];
+  for (const [i, page] of plan.pages.entries()) {
+    const imagePrompt = buildScenePrompt(hero.characterBible, page.scene);
+    let imageUrl: string | null = null;
+    if (provider) {
+      try {
+        const raw = await provider.generateImage({
+          prompt: imagePrompt,
+          negativePrompt: hero.characterBible.negativePrompt,
+          aspectRatio: '16:9',
+          referenceImage: isRasterDataUrl(hero.imageUrl) ? hero.imageUrl : undefined,
+        });
+        imageUrl = await compressImage(raw, 900);
+      } catch {
+        usedMock = true;
+      }
+    }
+    pages.push({
+      pageNumber: i + 1,
+      text: page.text,
+      imagePrompt,
+      imageUrl:
+        imageUrl ??
+        renderSceneImage({
+          arena: settings.arena,
+          tone: settings.tone,
+          beat: page.beat,
+          hero: art,
+          villainEmoji: plan.villainEmoji,
+          powerEmoji: plan.powerEmoji,
+          seed: seed + i,
+        }),
+    });
+    options.onProgress?.(i + 1, plan.pages.length);
+  }
+
+  return {
+    id: newId(),
+    heroId: hero.id,
+    title: plan.title,
+    settings,
+    pages,
+    isMock: usedMock,
+    createdAt: new Date().toISOString(),
+  };
+}

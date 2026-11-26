@@ -1,0 +1,149 @@
+/**
+ * Core domain types for "מעבדת גיבורי-העל".
+ * UI text is Hebrew; AI-facing fields (CharacterBible, prompts) are English.
+ */
+
+/** ISO-8601 timestamp string, e.g. "2026-11-26T14:00:00.000Z". */
+export type ISODateString = string;
+
+/** One of the two animals fused into a hero. `id` is a preset key or "custom". */
+export interface AnimalChoice {
+  id: string;
+  /** Hebrew display name, e.g. "אריה". */
+  nameHe: string;
+  /** English name for prompts. Missing for free-text animals (translated later by the AI layer). */
+  nameEn?: string;
+  emoji: string;
+}
+
+/** Image art style – chosen by the child, default "comic". */
+export type ArtStyle = 'comic' | 'pixar' | 'epic';
+
+/**
+ * How the two animals are fused.
+ * - top-bottom: animal 1 = head/arms/wings/upper torso, animal 2 = four-legged lower body (centaur-like)
+ * - bottom-top: swapped
+ * - free: the AI decides
+ */
+export type FusionLayout = 'top-bottom' | 'bottom-top' | 'free';
+
+/** 1–5 star ratings shown on the hero card. */
+export type StarRating = 1 | 2 | 3 | 4 | 5;
+
+export interface PowerStats {
+  strength: StarRating;
+  speed: StarRating;
+  wisdom: StarRating;
+  humor: StarRating;
+}
+
+/** Everything the child picked in the Creator screen (Hebrew, raw input). */
+export interface HeroDraft {
+  animals: [AnimalChoice, AnimalChoice];
+  fusionLayout: FusionLayout;
+  artStyle: ArtStyle;
+  name: string;
+  /** Super-powers: preset labels + free text, Hebrew. */
+  powers: string[];
+  /** Outfit, accessories and gear, Hebrew. */
+  outfit: string[];
+  /** Main costume colors as hex strings, e.g. ["#7c3aed", "#facc15"]. */
+  colors: string[];
+  /** Optional personality trait, e.g. "אוהב לרקוד". */
+  personality?: string;
+}
+
+/**
+ * Stable English visual description of the hero (see the ai-character-consistency skill).
+ * Generated once from the HeroDraft and injected verbatim into every image / video prompt.
+ */
+export interface CharacterBible {
+  /** 2–3 English sentences: exact animal-fusion anatomy, including the body layout. */
+  visualSummary: string;
+  /** Exact outfit, colors, emblem and accessories. */
+  costumeAndGear: string;
+  /** Fixed art-style anchor sentence appended to every prompt. */
+  artStyle: string;
+  /** English color names in priority order. */
+  colorPalette: string[];
+  /** Personality and expression cues, e.g. "cheerful, a bit mischievous". */
+  personality: string;
+  /** Things the image model must avoid (scary, violent, text, etc.). */
+  negativePrompt: string;
+}
+
+export interface Hero extends HeroDraft {
+  id: string;
+  /** Short, funny Hebrew bio for the card. */
+  description: string;
+  stats: PowerStats;
+  /** Image URL: remote URL, data: URL, or inline SVG data URL in mock mode. */
+  imageUrl: string;
+  characterBible: CharacterBible;
+  /** Generation seed – "צור מחדש" bumps it to get a different result from the same draft. */
+  variant: number;
+  /** True when produced by the mock engine (no real AI). */
+  isMock: boolean;
+  createdAt: ISODateString;
+  updatedAt: ISODateString;
+}
+
+/* ===================== Stories ===================== */
+
+export type StoryArenaId = 'future-city' | 'magic-jungle' | 'space' | 'underwater' | 'custom';
+export type StoryTone = 'funny' | 'adventurous' | 'bedtime';
+
+export interface StorySettings {
+  arena: StoryArenaId;
+  /** Free-text arena in Hebrew when `arena === "custom"`. */
+  customArena?: string;
+  /** Optional villain / challenge, Hebrew. */
+  villain?: string;
+  tone: StoryTone;
+  /** Number of book pages, 3–5. */
+  pageCount: 3 | 4 | 5;
+}
+
+export interface StoryPage {
+  pageNumber: number;
+  /** Readable Hebrew text for the page (also used for TTS). */
+  text: string;
+  /** English scene prompt (built on top of the CharacterBible). */
+  imagePrompt: string;
+  imageUrl: string;
+}
+
+export interface Story {
+  id: string;
+  heroId: string;
+  /** Hebrew title. */
+  title: string;
+  settings: StorySettings;
+  pages: StoryPage[];
+  isMock: boolean;
+  createdAt: ISODateString;
+}
+
+/* ===================== Video ===================== */
+
+export type VideoActionId = 'fly' | 'victory-dance' | 'fight-villain' | 'custom';
+export type VideoMood = 'epic' | 'funny' | 'magical' | 'calm';
+
+export interface VideoSettings {
+  action: VideoActionId;
+  customAction?: string;
+  mood: VideoMood;
+}
+
+export interface VideoClip {
+  id: string;
+  heroId: string;
+  settings: VideoSettings;
+  /** Real video URL from an Image-to-Video API, if available. */
+  videoUrl?: string;
+  /** When true, the UI plays the client-side animated fallback instead. */
+  isFallback: boolean;
+  /** Hebrew captions shown during the fallback animation. */
+  captions: string[];
+  createdAt: ISODateString;
+}
