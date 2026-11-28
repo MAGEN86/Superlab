@@ -1,6 +1,12 @@
 import { act, renderHook } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { speakableText, useSpeech } from './useSpeech';
+
+const speech = vi.hoisted(() => ({
+  liveSpeechAvailable: vi.fn(() => false),
+  synthesizeSpeech: vi.fn<(text: string, options?: unknown) => Promise<string | null>>(),
+}));
+vi.mock('../services/speechService', () => speech);
 
 class FakeUtterance {
   text: string;
@@ -15,6 +21,43 @@ class FakeUtterance {
   }
 }
 
+class FakeAudio {
+  static last: FakeAudio | null = null;
+  src: string;
+  paused = true;
+  onended: (() => void) | null = null;
+  onerror: (() => void) | null = null;
+  constructor(src: string) {
+    this.src = src;
+    FakeAudio.last = this;
+  }
+  play() {
+    this.paused = false;
+    return Promise.resolve();
+  }
+  pause() {
+    this.paused = true;
+  }
+}
+
+const fakeSynth = (voices: { lang: string; name: string }[] = []) => {
+  const spoken: FakeUtterance[] = [];
+  const synth = {
+    speak: vi.fn((u: FakeUtterance) => spoken.push(u)),
+    cancel: vi.fn(),
+    getVoices: () => voices,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  };
+  vi.stubGlobal('speechSynthesis', synth);
+  vi.stubGlobal('SpeechSynthesisUtterance', FakeUtterance);
+  return { synth, spoken };
+};
+
+beforeEach(() => {
+  speech.liveSpeechAvailable.mockReturnValue(false);
+  speech.synthesizeSpeech.mockReset();
+});
 afterEach(() => vi.unstubAllGlobals());
 
 describe('speakableText', () => {
@@ -23,29 +66,20 @@ describe('speakableText', () => {
   });
 });
 
-describe('useSpeech', () => {
+describe('useSpeech – device voice', () => {
   it('reports unsupported browsers', () => {
     const { result } = renderHook(() => useSpeech());
     expect(result.current.supported).toBe(false);
   });
 
-  it('speaks Hebrew (he-IL) and stops', () => {
-    const spoken: FakeUtterance[] = [];
-    const synth = {
-      speak: vi.fn((u: FakeUtterance) => spoken.push(u)),
-      cancel: vi.fn(),
-      getVoices: () => [{ lang: 'he-IL', name: 'Hebrew' }],
-      addEventListener: vi.fn(),
-      removeEventListener: vi.fn(),
-    };
-    vi.stubGlobal('speechSynthesis', synth);
-    vi.stubGlobal('SpeechSynthesisUtterance', FakeUtterance);
-
+  it('speaks Hebrew (he-IL) and stops', async () => {
+    const { synth, spoken } = fakeSynth([{ lang: 'he-IL', name: 'Hebrew' }]);
     const { result } = renderHook(() => useSpeech());
     expect(result.current.supported).toBe(true);
+    expect(result.current.mode).toBe('device');
     expect(result.current.hasHebrewVoice).toBe(true);
 
-    act(() => result.current.speak('שלום 👋'));
+    await act(() => result.current.speak('שלום 👋'));
     expect(spoken[0].lang).toBe('he-IL');
     expect(spoken[0].text).toBe('שלום');
     expect(result.current.speaking).toBe(true);
@@ -55,5 +89,61 @@ describe('useSpeech', () => {
 
     act(() => result.current.stop());
     expect(synth.cancel).toHaveBeenCalled();
+  });
+});
+
+describe('useSpeech – AI voice', () => {
+  it('uses the AI voice with the story tone, and stops it', async () => {
+    speech.liveSpeechAvailable.mockReturnValue(true);
+    speech.synthesizeSpeech.mockResolvedValue('blob:ai-voice');
+    vi.stubGlobal('Audio', FakeAudio);
+
+    const { result } = renderHook(() => useSpeech({ tone: 'bedtime' }));
+    expect(result.current.mode).toBe('ai');
+    expect(result.current.supported).toBe(true);
+
+    await act(() => result.current.speak('לילה טוב 🌙'));
+    expect(speech.synthesizeSpeech).toHaveBeenCalledWith('לילה טוב', { tone: 'bedtime', voice: undefined });
+    expect(FakeAudio.last?.src).toBe('blob:ai-voice');
+    expect(result.current.speaking).toBe(true);
+    expect(result.current.loading).toBe(false);
+
+    act(() => result.current.stop());
+    expect(FakeAudio.last?.paused).toBe(true);
+    expect(result.current.speaking).toBe(false);
+  });
+
+  it('falls back to the device voice when the AI voice fails', async () => {
+    speech.liveSpeechAvailable.mockReturnValue(true);
+    speech.synthesizeSpeech.mockRejectedValue(new Error('quota'));
+    const { spoken } = fakeSynth();
+
+    const { result } = renderHook(() => useSpeech());
+    await act(() => result.current.speak('שלום'));
+    expect(spoken).toHaveLength(1);
+    expect(spoken[0].text).toBe('שלום');
+    expect(result.current.loading).toBe(false);
+  });
+
+  it('ignores a slow AI response after the child moved on', async () => {
+    speech.liveSpeechAvailable.mockReturnValue(true);
+    let resolve: (url: string) => void = () => {};
+    speech.synthesizeSpeech.mockReturnValue(new Promise((r) => (resolve = r)));
+    vi.stubGlobal('Audio', FakeAudio);
+    FakeAudio.last = null;
+
+    const { result } = renderHook(() => useSpeech());
+    let pending: Promise<void> = Promise.resolve();
+    act(() => {
+      pending = result.current.speak('עמוד 1');
+    });
+    expect(result.current.loading).toBe(true);
+    act(() => result.current.stop());
+    await act(async () => {
+      resolve('blob:late');
+      await pending;
+    });
+    expect(FakeAudio.last).toBeNull();
+    expect(result.current.speaking).toBe(false);
   });
 });

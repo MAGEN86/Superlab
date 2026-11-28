@@ -1,7 +1,9 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { Trash2 } from 'lucide-react';
 import { useState } from 'react';
+import { downloadHeroImage } from '../../services/download';
 import type { Hero } from '../../types/hero';
+import { DownloadButton } from '../ui/DownloadButton';
 import { Button3D } from '../ui/Button3D';
 
 interface GalleryProps {
@@ -62,8 +64,9 @@ export function Gallery({ heroes, onOpen, onAdventure, onDelete, onCreate }: Gal
               </p>
               <div className="flex gap-2">
                 <Button3D variant="pink" onClick={() => onAdventure(hero)} className="flex-1">
-                  🗺️ להרפתקה
+                  📖 סיפור
                 </Button3D>
+                <DownloadButton label="הורדה" compact onDownload={() => downloadHeroImage(hero)} />
                 {confirmId === hero.id ? (
                   <Button3D
                     variant="orange"

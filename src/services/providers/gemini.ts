@@ -1,4 +1,4 @@
-import { AiError, fetchJson, isRasterDataUrl, TEXT_TIMEOUT_MS, parseDataUrl, type ImageRequest, type LiveProvider, type VideoRequest } from './types';
+import { AiError, fetchJson, isRasterDataUrl, TEXT_TIMEOUT_MS, parseDataUrl, type ImageRequest, type LiveProvider, type SpeechRequest, type VideoRequest } from './types';
 
 const BASE = 'https://generativelanguage.googleapis.com/v1beta/models';
 
@@ -27,6 +27,8 @@ export interface GeminiConfig {
   textFallbackModel?: string;
   /** Empty disables live images (e.g. no billing) → mock illustrations. */
   imageModel: string;
+  /** Gemini TTS model ("…-tts"); empty disables AI voice → device voice. */
+  ttsModel?: string;
   /** Veo model for Image-to-Video; empty disables live video. */
   videoModel?: string;
   /** Poll interval for Veo long-running jobs (ms). */
@@ -109,8 +111,56 @@ export function createGeminiProvider(config: GeminiConfig): LiveProvider {
       return `data:${prediction.mimeType ?? 'image/png'};base64,${prediction.bytesBase64Encoded}`;
     },
 
+    ...(config.ttsModel ? { generateSpeech: (request: SpeechRequest) => generateGeminiSpeech(config, headers, request) } : {}),
     ...(config.videoModel ? { generateVideo: (request: VideoRequest) => generateVeoVideo(config, headers, request) } : {}),
   };
+}
+
+/** Wraps raw 16-bit mono PCM (audio/L16) in a WAV header so <audio> can play it. */
+export function pcmToWav(pcm: Uint8Array, sampleRate: number): Uint8Array<ArrayBuffer> {
+  const out = new Uint8Array(44 + pcm.length);
+  const view = new DataView(out.buffer);
+  const text = (offset: number, value: string) => [...value].forEach((c, i) => view.setUint8(offset + i, c.charCodeAt(0)));
+  text(0, 'RIFF');
+  view.setUint32(4, 36 + pcm.length, true);
+  text(8, 'WAVE');
+  text(12, 'fmt ');
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true);
+  view.setUint32(24, sampleRate, true);
+  view.setUint32(28, sampleRate * 2, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  text(36, 'data');
+  view.setUint32(40, pcm.length, true);
+  out.set(pcm, 44);
+  return out;
+}
+
+/** Gemini TTS: style goes in front as "Say …: text" (verified not to be read aloud). */
+async function generateGeminiSpeech(config: GeminiConfig, headers: Record<string, string>, request: SpeechRequest): Promise<string> {
+  const prompt = request.style ? `${request.style}: ${request.text}` : request.text;
+  const data = await fetchJson<GeminiResponse>(
+    `${BASE}/${config.ttsModel}:generateContent`,
+    {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        contents: [{ role: 'user', parts: [{ text: prompt }] }],
+        generationConfig: {
+          responseModalities: ['AUDIO'],
+          speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: request.voice } } },
+        },
+      }),
+    },
+    TEXT_TIMEOUT_MS,
+  );
+  const audio = data.candidates?.[0]?.content?.parts?.find((p) => p.inlineData)?.inlineData;
+  if (!audio) throw new AiError('Gemini returned no audio');
+  const bytes = Uint8Array.from(atob(audio.data), (c) => c.charCodeAt(0));
+  const wav = /wav/i.test(audio.mimeType) ? bytes : pcmToWav(bytes, Number(/rate=(\d+)/.exec(audio.mimeType)?.[1] ?? 24000));
+  return URL.createObjectURL(new Blob([wav], { type: 'audio/wav' }));
 }
 
 /** Veo: start a long-running job, poll until done, then download the MP4 into an object URL. */

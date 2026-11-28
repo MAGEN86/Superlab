@@ -36,6 +36,7 @@ async function checkGemini() {
     ['טקסט (גיבוי)', env.VITE_GEMINI_TEXT_FALLBACK_MODEL, 'generateContent', /^gemini-.*flash-lite(?!.*image)/],
     ['תמונות', env.VITE_GEMINI_IMAGE_MODEL, null, /^(imagen-|gemini-.*image)/],
     ['סרטון', env.VITE_GEMINI_VIDEO_MODEL, 'predictLongRunning', /^veo-/],
+    ['קול הקראה', env.VITE_GEMINI_TTS_MODEL, 'generateContent', /tts/],
   ];
   for (const [label, model, method, pattern] of wanted) {
     if (!model) {

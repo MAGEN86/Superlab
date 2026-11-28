@@ -13,7 +13,7 @@ import { loadSettings, saveSettings, type AppSettings } from './services/storage
 import type { Hero, HeroDraft } from './types/hero';
 
 type View =
-  | { name: 'create'; draft?: HeroDraft }
+  | { name: 'create'; draft?: HeroDraft; heroId?: string }
   | { name: 'card'; hero: Hero }
   | { name: 'gallery' }
   | { name: 'adventure'; hero: Hero };
@@ -42,8 +42,10 @@ export default function App() {
     setLoadingEmojis([draft.animals[0].emoji, draft.animals[1].emoji]);
     try {
       const hero = await generateHero(draft, options);
+      // Heroes are saved automatically – no "save" button needed.
+      if (!save(hero)) setError('😬 אין מקום בגלריה. מחקו גיבור ישן ונסו שוב.');
+      else if (!isMockMode() && hero.isMock) setError('✨ חלק מהקסם לא עבד הפעם, אז השתמשנו בציור הדגמה. אפשר לנסות "ציור חדש".');
       setView({ name: 'card', hero });
-      if (!isMockMode() && hero.isMock) setError('✨ חלק מהקסם לא עבד הפעם, אז השתמשנו בציור הדגמה. אפשר לנסות "צור מחדש".');
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch {
       setError('😅 אופס! משהו השתבש במעבדה. נסו שוב.');
@@ -52,18 +54,15 @@ export default function App() {
     }
   };
 
-  const isSaved = (hero: Hero) => heroes.some((h) => h.id === hero.id && h.variant === hero.variant);
-
-  const saveCurrent = (hero: Hero) => {
-    if (!save(hero)) setError('😬 אין מקום בגלריה. מחקו גיבור ישן ונסו שוב.');
-  };
-
   const navButton = (target: 'create' | 'gallery', label: string, icon: ReactNode) => {
     const active = view.name === target;
     return (
       <button
         type="button"
-        onClick={() => setView(target === 'create' ? { name: 'create' } : { name: 'gallery' })}
+        onClick={() => {
+          setError(null);
+          setView(target === 'create' ? { name: 'create' } : { name: 'gallery' });
+        }}
         aria-current={active ? 'page' : undefined}
         className={`flex min-h-[52px] items-center gap-2 rounded-2xl border-[3px] border-lab-ink px-3 text-base font-bold shadow-pop-sm transition-transform active:translate-y-0.5 sm:px-4 sm:text-lg ${
           active ? 'bg-lab-yellow' : 'bg-white'
@@ -124,20 +123,19 @@ export default function App() {
         </AnimatePresence>
 
         {view.name === 'create' && (
-          <Creator key={view.draft ? 'edit' : 'new'} initial={view.draft} onLaunch={(draft) => runGeneration(draft)} />
+          <Creator
+            key={view.heroId ?? 'new'}
+            initial={view.draft}
+            onLaunch={(draft) => runGeneration(draft, view.heroId ? { id: view.heroId, variant: 0 } : undefined)}
+          />
         )}
 
         {view.name === 'card' && (
           <HeroCard
             hero={view.hero}
-            saved={isSaved(view.hero)}
-            onSave={() => saveCurrent(view.hero)}
+            onCreateStory={() => setView({ name: 'adventure', hero: view.hero })}
             onRegenerate={() => runGeneration(toDraft(view.hero), { id: view.hero.id, variant: view.hero.variant + 1 })}
-            onEdit={() => setView({ name: 'create', draft: toDraft(view.hero) })}
-            onContinue={() => {
-              if (!isSaved(view.hero)) saveCurrent(view.hero);
-              setView({ name: 'adventure', hero: view.hero });
-            }}
+            onEdit={() => setView({ name: 'create', draft: toDraft(view.hero), heroId: view.hero.id })}
           />
         )}
 

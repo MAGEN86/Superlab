@@ -1,15 +1,12 @@
-import { motion } from 'framer-motion';
-import { Dices, Rocket, Wand2 } from 'lucide-react';
+import { AnimatePresence, motion } from 'framer-motion';
+import { ArrowLeft, ArrowRight, Dices, Repeat2, Rocket, Wand2 } from 'lucide-react';
 import { useState } from 'react';
-import { ANIMALS, ART_STYLES, FUSION_LAYOUTS, OUTFIT, PERSONALITY_IDEAS, POWERS } from '../../data/options';
+import { ANIMALS, ART_STYLES, OUTFIT, PERSONALITY_IDEAS, POWERS } from '../../data/options';
 import { suggestHeroName } from '../../services/aiService';
 import type { AnimalChoice, ArtStyle, FusionLayout, HeroDraft } from '../../types/hero';
 import { Button3D } from '../ui/Button3D';
-import { Chip } from '../ui/Chip';
-import { Section } from '../ui/Section';
-import { AnimalPicker } from './AnimalPicker';
+import { AnimalGrid, type AnimalSlots } from './AnimalGrid';
 import { ColorPicker } from './ColorPicker';
-import { HeroPreview } from './HeroPreview';
 import { MultiChipPicker } from './MultiChipPicker';
 
 interface CreatorProps {
@@ -18,18 +15,17 @@ interface CreatorProps {
   onLaunch: (draft: HeroDraft) => void;
 }
 
-type AnimalSlots = [AnimalChoice | null, AnimalChoice | null];
+const STEPS = [
+  { emoji: '🧬', title: 'בחרו שתי חיות' },
+  { emoji: '⚡', title: 'איזה כוחות-על?' },
+  { emoji: '🦸', title: 'מה הגיבור לובש?' },
+  { emoji: '🏷️', title: 'שם וסגנון' },
+] as const;
 
-function layoutLabel(id: FusionLayout, a: AnimalChoice | null, b: AnimalChoice | null): string {
-  const first = a?.nameHe ?? 'חיה 1';
-  const second = b?.nameHe ?? 'חיה 2';
-  if (id === 'top-bottom') return `${first} למעלה, ${second} למטה`;
-  if (id === 'bottom-top') return `${second} למעלה, ${first} למטה`;
-  return 'מיזוג חופשי';
-}
-
-/** Hero creation screen: choices on the start (right) side, live preview on the end (left) side. */
+/** Step-by-step hero builder: one simple question per screen, big next / back buttons. */
 export function Creator({ initial, onLaunch }: CreatorProps) {
+  const [step, setStep] = useState(0);
+  const [direction, setDirection] = useState(1);
   const [animals, setAnimals] = useState<AnimalSlots>(initial?.animals ?? [null, null]);
   const [fusionLayout, setFusionLayout] = useState<FusionLayout>(initial?.fusionLayout ?? 'top-bottom');
   const [artStyle, setArtStyle] = useState<ArtStyle>(initial?.artStyle ?? 'comic');
@@ -38,13 +34,18 @@ export function Creator({ initial, onLaunch }: CreatorProps) {
   const [outfit, setOutfit] = useState<string[]>(initial?.outfit ?? []);
   const [colors, setColors] = useState<string[]>(initial?.colors ?? ['#ef4444', '#2563eb', '#facc15']);
   const [personality, setPersonality] = useState(initial?.personality ?? '');
+  const [showPersonality, setShowPersonality] = useState(Boolean(initial?.personality));
   const [nameAttempt, setNameAttempt] = useState(0);
 
   const [first, second] = animals;
   const ready = first !== null && second !== null;
+  const isLast = step === STEPS.length - 1;
 
-  const setSlot = (index: 0 | 1, animal: AnimalChoice | null) =>
-    setAnimals((prev) => (index === 0 ? [animal, prev[1]] : [prev[0], animal]));
+  const goTo = (next: number) => {
+    setDirection(next > step ? 1 : -1);
+    setStep(next);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
 
   const surpriseMe = () => {
     const i = Math.floor(Math.random() * ANIMALS.length);
@@ -79,149 +80,213 @@ export function Creator({ initial, onLaunch }: CreatorProps) {
     if (draft) onLaunch(draft);
   };
 
-  const launchButton = (
-    <Button3D variant="pink" size="lg" onClick={launch} disabled={!ready} className="w-full">
-      <Rocket className="size-7" aria-hidden />
-      שגרו את הגיבור! 🚀
-    </Button3D>
-  );
+  const layoutText = (a: AnimalChoice, b: AnimalChoice) =>
+    fusionLayout === 'free'
+      ? `🌀 ${a.nameHe} ו${b.nameHe} מעורבבים`
+      : fusionLayout === 'top-bottom'
+        ? `⬆️ ראש של ${a.nameHe} · ⬇️ גוף של ${b.nameHe}`
+        : `⬆️ ראש של ${b.nameHe} · ⬇️ גוף של ${a.nameHe}`;
 
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] lg:items-start">
-      {/* Choices – first in DOM = right side in RTL */}
-      <div className="flex flex-col gap-5">
-        <Section emoji="🧬" title="שילוב שתי חיות" hint="חובה לבחור שתיים">
-          <AnimalPicker slotLabel="חיה ראשונה" slotEmoji="1️⃣" value={first} otherId={second?.id} onChange={(a) => setSlot(0, a)} />
-          <AnimalPicker slotLabel="חיה שנייה" slotEmoji="2️⃣" value={second} otherId={first?.id} onChange={(a) => setSlot(1, a)} />
-          <Button3D variant="sky" onClick={surpriseMe} className="self-start">
-            <Dices className="size-6" aria-hidden />
-            הפתע אותי! 🎲
-          </Button3D>
-        </Section>
-
-        <Section emoji="🧩" title="איך לחבר אותן?" hint="מי למעלה ומי למטה">
-          <div className="flex flex-wrap gap-3">
-            {FUSION_LAYOUTS.map((l) => (
-              <Chip
-                key={l.id}
-                emoji={l.emoji}
-                label={layoutLabel(l.id, first, second)}
-                selected={fusionLayout === l.id}
-                onToggle={() => setFusionLayout(l.id)}
-              />
-            ))}
-          </div>
-        </Section>
-
-        <Section emoji="🏷️" title="שם הגיבור">
-          <div className="flex flex-col gap-3 sm:flex-row">
-            <input
-              className="input-kid"
-              placeholder="איך קוראים לגיבור?"
-              value={name}
-              maxLength={24}
-              onChange={(e) => setName(e.target.value)}
-              aria-label="שם הגיבור"
-            />
-            <Button3D variant="purple" onClick={suggest} disabled={!ready} className="shrink-0">
-              <Wand2 className="size-6" aria-hidden />
-              הצע לי שם
-            </Button3D>
-          </div>
-        </Section>
-
-        <Section emoji="⚡" title="כוחות-על" hint="אפשר לבחור כמה">
-          <MultiChipPicker
-            options={POWERS}
-            selected={powers}
-            onChange={setPowers}
-            addPlaceholder="המצאתם כוח חדש? כתבו כאן..."
-            customEmoji="🌟"
-          />
-        </Section>
-
-        <Section emoji="🦸" title="לבוש, אביזרים ונשקים" hint="אפשר לבחור כמה">
-          <MultiChipPicker
-            options={OUTFIT}
-            selected={outfit}
-            onChange={setOutfit}
-            addPlaceholder="עוד אביזר? כתבו כאן..."
-            customEmoji="🎁"
-          />
-          <div className="flex flex-col gap-2">
-            <p className="flex items-center gap-2 text-lg font-bold">
-              <span className="text-2xl" aria-hidden>
-                🎨
-              </span>
-              צבעי התלבושת (עד 3)
-            </p>
-            <ColorPicker selected={colors} onChange={setColors} />
-          </div>
-        </Section>
-
-        <Section emoji="🖌️" title="סגנון הציור">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            {ART_STYLES.map((s) => (
-              <motion.button
-                key={s.id}
+    <div className="mx-auto flex max-w-4xl flex-col gap-5">
+      {/* Progress: tap a done step to go back */}
+      <ol className="flex items-center justify-center gap-2 sm:gap-4" aria-label="שלבי היצירה">
+        {STEPS.map((s, i) => {
+          const done = i < step;
+          const current = i === step;
+          return (
+            <li key={s.title} className="flex items-center gap-2 sm:gap-4">
+              <button
                 type="button"
-                aria-pressed={artStyle === s.id}
-                onClick={() => setArtStyle(s.id)}
-                whileTap={{ scale: 0.95 }}
-                className={`flex min-h-[72px] flex-col items-center justify-center rounded-2xl border-[3px] p-2 font-bold shadow-pop-sm ${
-                  artStyle === s.id ? 'border-lab-ink bg-lab-purple text-white ring-4 ring-lab-yellow' : 'border-lab-ink/60 bg-white'
+                onClick={() => (done || (i > step && ready) ? goTo(i) : undefined)}
+                disabled={!done && !(i > step && ready)}
+                aria-current={current ? 'step' : undefined}
+                aria-label={`שלב ${i + 1}: ${s.title}`}
+                className={`flex size-12 items-center justify-center rounded-full border-[3px] text-2xl transition-all sm:size-14 ${
+                  current ? 'scale-110 border-lab-ink bg-lab-yellow shadow-pop-sm' : done ? 'border-lab-ink bg-lab-green' : 'border-lab-ink/20 bg-white opacity-60'
                 }`}
               >
-                <span className="text-3xl" aria-hidden>
-                  {s.emoji}
-                </span>
-                <span className="text-lg">{s.labelHe}</span>
-                <span className="text-sm opacity-80">{s.hintHe}</span>
-              </motion.button>
-            ))}
-          </div>
-        </Section>
-
-        <Section emoji="😄" title="אופי מיוחד" hint="לא חובה">
-          <input
-            className="input-kid"
-            placeholder="למשל: אוהב לרקוד, קצת שובב..."
-            value={personality}
-            maxLength={40}
-            onChange={(e) => setPersonality(e.target.value)}
-            aria-label="אופי מיוחד"
-          />
-          <div className="flex flex-wrap gap-2">
-            {PERSONALITY_IDEAS.map((idea) => (
-              <button
-                key={idea}
-                type="button"
-                onClick={() => setPersonality(idea)}
-                className="min-h-[48px] rounded-full border-2 border-lab-ink/40 bg-lab-cream px-4 text-base font-bold hover:bg-lab-yellow"
-              >
-                {idea}
+                <span aria-hidden>{done ? '✅' : s.emoji}</span>
               </button>
-            ))}
-          </div>
-        </Section>
+              {i < STEPS.length - 1 && <span className={`h-1 w-4 rounded-full sm:w-10 ${done ? 'bg-lab-green' : 'bg-lab-ink/15'}`} aria-hidden />}
+            </li>
+          );
+        })}
+      </ol>
 
-        <div className="lg:hidden">{launchButton}</div>
+      <section className="card-comic overflow-hidden p-4 sm:p-6">
+        <h2 className="font-display mb-5 text-center text-3xl font-black sm:text-4xl">
+          <span aria-hidden>{STEPS[step].emoji}</span> {STEPS[step].title}
+        </h2>
+
+        <AnimatePresence mode="wait" custom={direction} initial={false}>
+          <motion.div
+            key={step}
+            custom={direction}
+            initial={{ x: direction > 0 ? -60 : 60, opacity: 0 }}
+            animate={{ x: 0, opacity: 1 }}
+            exit={{ x: direction > 0 ? 60 : -60, opacity: 0 }}
+            transition={{ type: 'spring', stiffness: 300, damping: 28 }}
+            className="flex flex-col gap-5"
+          >
+            {step === 0 && (
+              <>
+                <AnimalGrid value={animals} onChange={setAnimals} />
+                <div className="flex flex-wrap items-center justify-center gap-3">
+                  <Button3D variant="sky" onClick={surpriseMe}>
+                    <Dices className="size-6" aria-hidden />
+                    הפתע אותי! 🎲
+                  </Button3D>
+                </div>
+                {ready && (
+                  <div className="flex flex-col items-center gap-3 rounded-2xl bg-lab-cream p-4">
+                    <p className="text-center text-lg font-bold">{layoutText(first, second)}</p>
+                    <div className="flex flex-wrap justify-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setFusionLayout((l) => (l === 'top-bottom' ? 'bottom-top' : 'top-bottom'))}
+                        className="btn-3d bg-white text-base"
+                      >
+                        <Repeat2 className="size-5" aria-hidden />
+                        להחליף למעלה ולמטה
+                      </button>
+                      <button
+                        type="button"
+                        aria-pressed={fusionLayout === 'free'}
+                        onClick={() => setFusionLayout((l) => (l === 'free' ? 'top-bottom' : 'free'))}
+                        className={`btn-3d text-base ${fusionLayout === 'free' ? 'bg-lab-purple text-white' : 'bg-white'}`}
+                      >
+                        🌀 לערבב חופשי
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </>
+            )}
+
+            {step === 1 && (
+              <>
+                <p className="text-center text-lg text-lab-ink/70">אפשר לבחור כמה שרוצים 💪</p>
+                <MultiChipPicker
+                  options={POWERS}
+                  selected={powers}
+                  onChange={setPowers}
+                  addPlaceholder="איזה כוח המצאתם?"
+                  customEmoji="🌟"
+                />
+              </>
+            )}
+
+            {step === 2 && (
+              <>
+                <MultiChipPicker
+                  options={OUTFIT}
+                  selected={outfit}
+                  onChange={setOutfit}
+                  addPlaceholder="איזה אביזר עוד?"
+                  customEmoji="🎁"
+                />
+                <div className="flex flex-col items-center gap-3 border-t-2 border-dashed border-lab-ink/15 pt-5">
+                  <p className="text-lg font-bold">🎨 צבעי התלבושת (עד 3)</p>
+                  <ColorPicker selected={colors} onChange={setColors} />
+                </div>
+              </>
+            )}
+
+            {step === 3 && (
+              <>
+                <div className="mx-auto flex w-full max-w-xl flex-col gap-3 sm:flex-row">
+                  <input
+                    className="input-kid text-center text-xl"
+                    placeholder="איך קוראים לגיבור?"
+                    value={name}
+                    maxLength={24}
+                    onChange={(e) => setName(e.target.value)}
+                    aria-label="שם הגיבור"
+                  />
+                  <Button3D variant="purple" onClick={suggest} className="shrink-0">
+                    <Wand2 className="size-6" aria-hidden />
+                    הצע לי שם
+                  </Button3D>
+                </div>
+
+                <div className="grid grid-cols-3 gap-2 sm:gap-3">
+                  {ART_STYLES.map((s) => (
+                    <motion.button
+                      key={s.id}
+                      type="button"
+                      aria-pressed={artStyle === s.id}
+                      onClick={() => setArtStyle(s.id)}
+                      whileTap={{ scale: 0.95 }}
+                      className={`flex min-h-[96px] flex-col items-center justify-center rounded-2xl border-[3px] p-2 font-bold ${
+                        artStyle === s.id ? 'border-lab-ink bg-lab-purple text-white ring-4 ring-lab-yellow' : 'border-lab-ink/30 bg-white'
+                      }`}
+                    >
+                      <span className="text-4xl" aria-hidden>
+                        {s.emoji}
+                      </span>
+                      <span className="text-lg">{s.labelHe}</span>
+                      <span className="hidden text-sm opacity-80 sm:block">{s.hintHe}</span>
+                    </motion.button>
+                  ))}
+                </div>
+
+                {showPersonality ? (
+                  <div className="flex flex-col items-center gap-3">
+                    <input
+                      className="input-kid max-w-xl"
+                      placeholder="למשל: אוהב לרקוד, קצת שובב..."
+                      value={personality}
+                      maxLength={40}
+                      onChange={(e) => setPersonality(e.target.value)}
+                      aria-label="אופי מיוחד"
+                    />
+                    <div className="flex flex-wrap justify-center gap-2">
+                      {PERSONALITY_IDEAS.map((idea) => (
+                        <button
+                          key={idea}
+                          type="button"
+                          onClick={() => setPersonality(idea)}
+                          className="min-h-[48px] rounded-full border-2 border-lab-ink/30 bg-lab-cream px-4 text-base font-bold hover:bg-lab-yellow"
+                        >
+                          {idea}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ) : (
+                  <button type="button" onClick={() => setShowPersonality(true)} className="mx-auto min-h-[48px] text-lg font-bold text-lab-purple underline">
+                    😄 להוסיף אופי מיוחד? (לא חובה)
+                  </button>
+                )}
+              </>
+            )}
+          </motion.div>
+        </AnimatePresence>
+      </section>
+
+      {/* Navigation – "back" on the right, "next" on the left (RTL) */}
+      <div className="flex items-center justify-between gap-3">
+        {step > 0 ? (
+          <Button3D variant="white" onClick={() => goTo(step - 1)}>
+            <ArrowRight className="size-6" aria-hidden />
+            הקודם
+          </Button3D>
+        ) : (
+          <span />
+        )}
+        {isLast ? (
+          <Button3D variant="pink" size="lg" onClick={launch} disabled={!ready}>
+            <Rocket className="size-7" aria-hidden />
+            שגרו את הגיבור! 🚀
+          </Button3D>
+        ) : (
+          <Button3D variant="yellow" size="lg" onClick={() => goTo(step + 1)} disabled={step === 0 && !ready}>
+            {step === 0 && !ready ? 'בחרו שתי חיות' : 'הבא'}
+            <ArrowLeft className="size-7" aria-hidden />
+          </Button3D>
+        )}
       </div>
-
-      {/* Preview – first on small screens so it's always visible, sticky on the end (left) side on desktop */}
-      <aside className="card-comic order-first flex flex-col gap-4 p-4 sm:p-6 lg:sticky lg:top-24 lg:order-none">
-        <h2 className="font-display text-center text-xl font-black sm:text-2xl">🔬 הגיבור במעבדה</h2>
-        <HeroPreview
-          animals={animals}
-          fusionLayout={fusionLayout}
-          artStyle={artStyle}
-          name={name}
-          powers={powers}
-          outfit={outfit}
-          colors={colors}
-        />
-        <div className="hidden lg:block">{launchButton}</div>
-      </aside>
     </div>
   );
 }

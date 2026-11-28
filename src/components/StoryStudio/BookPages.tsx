@@ -1,0 +1,107 @@
+import type { ReactNode } from 'react';
+import type { Hero, Story, StoryPage } from '../../types/hero';
+
+/** The individual paper pages of the picture book. All are full-size boxes inside a page slot. */
+
+function Paper({ children, className = '', side }: { children: ReactNode; className?: string; side?: 'left' | 'right' }) {
+  // Soft shadow toward the spine makes the open book look real.
+  const spine =
+    side === 'left'
+      ? 'linear-gradient(to left, rgb(30 27 75 / 0.18), transparent 12%)'
+      : side === 'right'
+        ? 'linear-gradient(to right, rgb(30 27 75 / 0.18), transparent 12%)'
+        : undefined;
+  return (
+    <div className={`@container relative flex h-full w-full flex-col overflow-hidden bg-[#fffaf0] ${className}`} style={{ backgroundImage: spine }}>
+      {children}
+    </div>
+  );
+}
+
+export function CoverPage({ story, hero }: { story: Story; hero: Hero }) {
+  return (
+    <div className="@container flex h-full w-full flex-col items-center justify-center gap-[4cqw] bg-gradient-to-br from-lab-purple via-[#6d28d9] to-lab-pink p-[6cqw] text-center text-white">
+      <span className="rounded-full bg-white/20 px-4 py-1 text-[max(0.75rem,3.5cqw)] font-bold">📚 ספר מאויר</span>
+      <h2 className="font-display text-[max(1.25rem,8cqw)] leading-tight font-black drop-shadow">{story.title}</h2>
+      <img src={hero.imageUrl} alt="" draggable={false} className="aspect-square w-[42cqw] rounded-full border-4 border-white object-cover shadow-xl" />
+      <p className="text-[max(0.9rem,4.5cqw)] font-bold opacity-90">גיבור הסיפור: {hero.name}</p>
+    </div>
+  );
+}
+
+export function TitlePage({ hero }: { hero: Hero }) {
+  return (
+    <Paper side="left" className="items-center justify-center gap-3 p-6 text-center">
+      <p className="text-[12cqw]" aria-hidden>
+        {hero.animals[0].emoji}➕{hero.animals[1].emoji}
+      </p>
+      <p className="font-display text-[max(1.2rem,7cqw)] font-black">{hero.name}</p>
+      <p className="text-lg text-lab-ink/70">
+        חצי {hero.animals[0].nameHe}, חצי {hero.animals[1].nameHe}
+      </p>
+      <p className="mt-4 text-base text-lab-ink/50">✨ נוצר במעבדת גיבורי-העל ✨</p>
+    </Paper>
+  );
+}
+
+export function TextPage({ page, total, side }: { page: StoryPage; total: number; side?: 'left' | 'right' }) {
+  return (
+    <Paper side={side} className="justify-between p-5 sm:p-8">
+      <p className="font-display overflow-y-auto text-[max(1.05rem,5.2cqw)] leading-[1.9]">{page.text}</p>
+      <p className="text-center text-sm font-bold text-lab-ink/40">
+        {page.pageNumber} / {total}
+      </p>
+    </Paper>
+  );
+}
+
+export function ImagePage({ page, side }: { page: StoryPage; side?: 'left' | 'right' }) {
+  return (
+    <Paper side={side} className="items-center justify-center p-3 sm:p-5">
+      <img
+        src={page.imageUrl}
+        alt={`איור לעמוד ${page.pageNumber}`}
+        draggable={false}
+        className="max-h-full w-full rounded-xl border-[3px] border-lab-ink/80 object-contain shadow-md"
+      />
+    </Paper>
+  );
+}
+
+/** Phone view: illustration on top, text below, on one page. */
+export function SinglePage({ page, total }: { page: StoryPage; total: number }) {
+  return (
+    <Paper className="gap-3 p-3">
+      <img
+        src={page.imageUrl}
+        alt={`איור לעמוד ${page.pageNumber}`}
+        draggable={false}
+        className="aspect-video w-full rounded-xl border-[3px] border-lab-ink/80 object-cover"
+      />
+      <p className="font-display flex-1 overflow-y-auto px-1 text-[max(1.05rem,5.5cqw)] leading-[1.8]">{page.text}</p>
+      <p className="text-center text-sm font-bold text-lab-ink/40">
+        {page.pageNumber} / {total}
+      </p>
+    </Paper>
+  );
+}
+
+export function EndPage({ hero, side }: { hero: Hero; side?: 'left' | 'right' }) {
+  return (
+    <Paper side={side} className="items-center justify-center gap-4 p-6 text-center">
+      <p className="font-display text-[14cqw] font-black text-lab-purple">הסוף</p>
+      <p className="text-5xl" aria-hidden>
+        🎉
+      </p>
+      <p className="text-xl font-bold">כל הכבוד, {hero.name}!</p>
+    </Paper>
+  );
+}
+
+export function BackPage({ hero, side }: { hero: Hero; side?: 'left' | 'right' }) {
+  return (
+    <Paper side={side} className="items-center justify-center p-6">
+      <img src={hero.imageUrl} alt="" draggable={false} className="aspect-square w-2/3 max-w-[260px] rounded-3xl border-[3px] border-lab-ink object-cover shadow-soft" />
+    </Paper>
+  );
+}

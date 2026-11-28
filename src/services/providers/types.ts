@@ -16,6 +16,15 @@ export interface VideoRequest {
   onProgress?: (message: string) => void;
 }
 
+export interface SpeechRequest {
+  /** Text to read aloud (Hebrew). */
+  text: string;
+  /** Prebuilt voice name, e.g. "Kore". */
+  voice: string;
+  /** English delivery style, e.g. "Say cheerfully, like a playful storyteller for kids". Not read aloud. */
+  style?: string;
+}
+
 /** Transport layer for one AI vendor. Higher-level logic (prompts, validation) lives in services/. */
 export interface LiveProvider {
   name: 'gemini' | 'openai';
@@ -25,6 +34,8 @@ export interface LiveProvider {
   generateJson(instructions: string, input: string): Promise<string>;
   /** Returns a data: URL image. */
   generateImage(request: ImageRequest): Promise<string>;
+  /** Optional AI text-to-speech. Returns a playable object URL (audio/wav). Absent → device voice. */
+  generateSpeech?(request: SpeechRequest): Promise<string>;
   /** Optional Image-to-Video. Returns a playable URL (object URL). Absent → client-side fallback movie. */
   generateVideo?(request: VideoRequest): Promise<string>;
 }

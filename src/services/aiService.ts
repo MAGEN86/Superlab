@@ -51,6 +51,8 @@ export function getLiveProvider(): LiveProvider | null {
         textFallbackModel: env.VITE_GEMINI_TEXT_FALLBACK_MODEL ?? 'gemini-3.8-flash',
         // An explicitly empty value disables live images (free tier has no image quota) → mock art.
         imageModel: env.VITE_GEMINI_IMAGE_MODEL ?? 'gemini-3.1-flash-image',
+        // Empty disables the AI voice → device speechSynthesis.
+        ttsModel: env.VITE_GEMINI_TTS_MODEL ?? 'gemini-3.8-flash-lite-tts',
         // An explicitly empty value disables live video (e.g. no billing) → client-side fallback movie.
         videoModel: env.VITE_GEMINI_VIDEO_MODEL ?? 'veo-3.0-generate-001',
       });

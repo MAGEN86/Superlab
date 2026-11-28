@@ -1,14 +1,12 @@
-import { AnimatePresence } from 'framer-motion';
+import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowRight, BookOpen } from 'lucide-react';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { ARENAS, CUSTOM_ARENA, PAGE_COUNTS, STORY_LOADING_MESSAGES, STORY_TONES, VILLAIN_IDEAS } from '../../data/adventureOptions';
 import { saveStory } from '../../services/storage';
 import { generateStory } from '../../services/storyService';
 import type { Hero, Story, StoryArenaId, StorySettings, StoryTone } from '../../types/hero';
 import { Button3D } from '../ui/Button3D';
-import { Chip } from '../ui/Chip';
 import { LabLoader } from '../ui/LabLoader';
-import { Section } from '../ui/Section';
 import { StoryBook } from './StoryBook';
 
 interface StoryStudioProps {
@@ -20,11 +18,41 @@ interface StoryStudioProps {
   onSaved?: (story: Story) => void;
 }
 
-/** Track A – illustrated story: pick arena, villain, tone and length → digital book with TTS. */
+function BigChoice({ selected, onClick, emoji, label }: { selected: boolean; onClick: () => void; emoji: string; label: string }) {
+  return (
+    <motion.button
+      type="button"
+      aria-pressed={selected}
+      onClick={onClick}
+      whileTap={{ scale: 0.95 }}
+      transition={{ type: 'spring', stiffness: 300, damping: 20 }}
+      className={`flex min-h-[96px] flex-col items-center justify-center gap-1 rounded-2xl border-[3px] p-2 text-center text-base font-bold sm:text-lg ${
+        selected ? 'border-lab-ink bg-lab-purple text-white ring-4 ring-lab-yellow' : 'border-lab-ink/20 bg-white hover:border-lab-ink/50'
+      }`}
+    >
+      <span className="text-4xl leading-none" aria-hidden>
+        {emoji}
+      </span>
+      {label}
+    </motion.button>
+  );
+}
+
+function Question({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="flex flex-col gap-3">
+      <h3 className="font-display text-center text-2xl font-black">{title}</h3>
+      {children}
+    </section>
+  );
+}
+
+/** Story builder: three quick picture questions → a picture book with page turns. */
 export function StoryStudio({ hero, initialStory, onBack, onSaved }: StoryStudioProps) {
   const [arena, setArena] = useState<StoryArenaId>('future-city');
   const [customArena, setCustomArena] = useState('');
   const [villain, setVillain] = useState('');
+  const [showVillain, setShowVillain] = useState(false);
   const [tone, setTone] = useState<StoryTone>('funny');
   const [pageCount, setPageCount] = useState<StorySettings['pageCount']>(4);
   const [story, setStory] = useState<Story | null>(initialStory ?? null);
@@ -53,93 +81,111 @@ export function StoryStudio({ hero, initialStory, onBack, onSaved }: StoryStudio
     }
   };
 
+  const backButton = (
+    <Button3D variant="white" onClick={onBack} className="self-start">
+      <ArrowRight className="size-6" aria-hidden />
+      חזרה
+    </Button3D>
+  );
+
   if (story) {
     return (
       <div className="flex flex-col gap-4">
-        <Button3D variant="white" onClick={onBack} className="self-start">
-          <ArrowRight className="size-6" aria-hidden />
-          חזרה להרפתקאות
-        </Button3D>
+        {backButton}
         {notice && <p className="rounded-2xl bg-lab-orange/30 p-3 text-center font-bold">{notice}</p>}
-        <StoryBook story={story} heroName={hero.name} onNewStory={() => setStory(null)} onBack={onBack} />
+        <StoryBook story={story} hero={hero} onNewStory={() => setStory(null)} onBack={onBack} />
       </div>
     );
   }
 
   return (
-    <div className="mx-auto flex max-w-4xl flex-col gap-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="font-display text-3xl font-black">📖 סיפור מאויר של {hero.name}</h2>
-        <Button3D variant="white" onClick={onBack}>
-          <ArrowRight className="size-6" aria-hidden />
-          חזרה
-        </Button3D>
-      </div>
+    <div className="mx-auto flex max-w-3xl flex-col gap-5">
+      {backButton}
+      <div className="card-comic flex flex-col gap-7 p-4 sm:p-6">
+        <h2 className="font-display text-center text-3xl font-black sm:text-4xl">📖 סיפור חדש על {hero.name}</h2>
+        {notice && <p className="rounded-2xl bg-lab-orange/30 p-3 text-center font-bold">{notice}</p>}
 
-      {notice && <p className="rounded-2xl bg-lab-orange/30 p-3 text-center font-bold">{notice}</p>}
+        <Question title="🌍 איפה זה קורה?">
+          <div className="grid grid-cols-3 gap-2 sm:grid-cols-5 sm:gap-3">
+            {ARENAS.map((a) => (
+              <BigChoice key={a.id} selected={arena === a.id} onClick={() => setArena(a.id)} emoji={a.emoji} label={a.labelHe} />
+            ))}
+            <BigChoice selected={arena === 'custom'} onClick={() => setArena('custom')} emoji={CUSTOM_ARENA.emoji} label="מקום אחר" />
+          </div>
+          {arena === 'custom' && (
+            <input
+              className="input-kid"
+              placeholder="למשל: ארץ הממתקים, בית ספר של קוסמים..."
+              value={customArena}
+              maxLength={40}
+              onChange={(e) => setCustomArena(e.target.value)}
+              aria-label="מקום אחר"
+              autoFocus
+            />
+          )}
+        </Question>
 
-      <Section emoji="🌍" title="איפה מתרחש הסיפור?">
-        <div className="flex flex-wrap gap-3">
-          {ARENAS.map((a) => (
-            <Chip key={a.id} emoji={a.emoji} label={a.labelHe} selected={arena === a.id} onToggle={() => setArena(a.id)} />
-          ))}
-          <Chip emoji={CUSTOM_ARENA.emoji} label="מקום אחר" selected={arena === 'custom'} onToggle={() => setArena('custom')} />
-        </div>
-        {arena === 'custom' && (
-          <input
-            className="input-kid"
-            placeholder="למשל: ארץ הממתקים, בית ספר של קוסמים..."
-            value={customArena}
-            maxLength={40}
-            onChange={(e) => setCustomArena(e.target.value)}
-            aria-label="מקום אחר"
-            autoFocus
-          />
+        <Question title="🎭 איזה סיפור?">
+          <div className="grid grid-cols-3 gap-2 sm:gap-3">
+            {STORY_TONES.map((t) => (
+              <BigChoice key={t.id} selected={tone === t.id} onClick={() => setTone(t.id)} emoji={t.emoji} label={t.labelHe} />
+            ))}
+          </div>
+        </Question>
+
+        <Question title="📄 כמה ארוך?">
+          <div className="flex justify-center gap-3">
+            {PAGE_COUNTS.map((n) => (
+              <button
+                key={n}
+                type="button"
+                aria-pressed={pageCount === n}
+                onClick={() => setPageCount(n)}
+                className={`flex size-16 flex-col items-center justify-center rounded-2xl border-[3px] text-2xl font-black ${
+                  pageCount === n ? 'border-lab-ink bg-lab-yellow shadow-pop-sm' : 'border-lab-ink/20 bg-white'
+                }`}
+              >
+                {n}
+                <span className="text-xs font-bold">עמודים</span>
+              </button>
+            ))}
+          </div>
+        </Question>
+
+        {showVillain ? (
+          <Question title="😜 מי עושה בלגן?">
+            <input
+              className="input-kid"
+              placeholder="נבל או אתגר (לא חובה)"
+              value={villain}
+              maxLength={40}
+              onChange={(e) => setVillain(e.target.value)}
+              aria-label="נבל או אתגר"
+              autoFocus
+            />
+            <div className="flex flex-wrap justify-center gap-2">
+              {VILLAIN_IDEAS.map((idea) => (
+                <button
+                  key={idea}
+                  type="button"
+                  onClick={() => setVillain(idea)}
+                  className="min-h-[48px] rounded-full border-2 border-lab-ink/30 bg-lab-cream px-4 text-base font-bold hover:bg-lab-yellow"
+                >
+                  {idea}
+                </button>
+              ))}
+            </div>
+          </Question>
+        ) : (
+          <button type="button" onClick={() => setShowVillain(true)} className="mx-auto min-h-[48px] text-lg font-bold text-lab-purple underline">
+            😜 להוסיף נבל? (לא חובה)
+          </button>
         )}
-      </Section>
-
-      <Section emoji="😜" title="נבל או אתגר" hint="לא חובה">
-        <input
-          className="input-kid"
-          placeholder="מי עושה בלגן בסיפור?"
-          value={villain}
-          maxLength={40}
-          onChange={(e) => setVillain(e.target.value)}
-          aria-label="נבל או אתגר"
-        />
-        <div className="flex flex-wrap gap-2">
-          {VILLAIN_IDEAS.map((idea) => (
-            <button
-              key={idea}
-              type="button"
-              onClick={() => setVillain(idea)}
-              className="min-h-[48px] rounded-full border-2 border-lab-ink/40 bg-lab-cream px-4 text-base font-bold hover:bg-lab-yellow"
-            >
-              {idea}
-            </button>
-          ))}
-        </div>
-      </Section>
-
-      <Section emoji="🎭" title="איזה סוג סיפור?">
-        <div className="flex flex-wrap gap-3">
-          {STORY_TONES.map((t) => (
-            <Chip key={t.id} emoji={t.emoji} label={t.labelHe} selected={tone === t.id} onToggle={() => setTone(t.id)} />
-          ))}
-        </div>
-      </Section>
-
-      <Section emoji="📄" title="כמה עמודים?">
-        <div className="flex flex-wrap gap-3">
-          {PAGE_COUNTS.map((n) => (
-            <Chip key={n} emoji="📄" label={`${n} עמודים`} selected={pageCount === n} onToggle={() => setPageCount(n)} />
-          ))}
-        </div>
-      </Section>
+      </div>
 
       <Button3D variant="pink" size="lg" onClick={create} disabled={!canCreate} className="w-full">
         <BookOpen className="size-7" aria-hidden />
-        צרו את הסיפור! 📖
+        צרו את הספר! 📖
       </Button3D>
 
       <AnimatePresence>

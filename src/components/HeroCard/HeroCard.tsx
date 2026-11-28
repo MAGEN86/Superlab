@@ -1,25 +1,29 @@
 import { motion } from 'framer-motion';
-import { ArrowLeft, Check, Pencil, RefreshCw, Save } from 'lucide-react';
+import { BookOpen, Pencil, RefreshCw } from 'lucide-react';
 import { OUTFIT, POWERS } from '../../data/options';
+import { downloadHeroImage } from '../../services/download';
 import type { Hero } from '../../types/hero';
 import { Button3D } from '../ui/Button3D';
+import { DownloadButton } from '../ui/DownloadButton';
 import { StarRating } from '../ui/StarRating';
 
 interface HeroCardProps {
   hero: Hero;
-  saved: boolean;
-  onSave: () => void;
+  onCreateStory: () => void;
   onRegenerate: () => void;
   onEdit: () => void;
-  onContinue: () => void;
 }
 
 const emojiOf = (label: string, list: readonly { labelHe: string; emoji: string }[], fallback: string) =>
   list.find((o) => o.labelHe === label)?.emoji ?? fallback;
 
-/** Collectible hero card: image + Hebrew name banner, fusion, funny bio, 1–5 star stats and actions. */
-export function HeroCard({ hero, saved, onSave, onRegenerate, onEdit, onContinue }: HeroCardProps) {
+/** Collectible hero card. Heroes are saved automatically; one big "next" action + small extras. */
+export function HeroCard({ hero, onCreateStory, onRegenerate, onEdit }: HeroCardProps) {
   const [a, b] = hero.animals;
+  const tags = [
+    ...hero.powers.map((p) => ({ key: `p-${p}`, text: `${emojiOf(p, POWERS, '🌟')} ${p}`, cls: 'bg-lab-purple text-white' })),
+    ...hero.outfit.map((o) => ({ key: `o-${o}`, text: `${emojiOf(o, OUTFIT, '🎁')} ${o}`, cls: 'bg-lab-sky' })),
+  ];
 
   return (
     <motion.article
@@ -43,66 +47,49 @@ export function HeroCard({ hero, saved, onSave, onRegenerate, onEdit, onContinue
         >
           {hero.name}
         </motion.h2>
-        {hero.isMock && (
-          <span className="absolute top-3 end-3 rounded-full bg-white/90 px-3 py-1 text-sm font-bold">🎭 הדגמה</span>
-        )}
+        <span className="absolute top-3 start-3 rounded-full bg-white/90 px-3 py-1 text-sm font-bold">✅ נשמר בגלריה</span>
       </div>
 
       <div className="flex flex-col gap-4 pt-4 lg:pt-0">
-        <div className="flex flex-wrap items-center gap-2 text-xl font-bold">
-          <span className="rounded-2xl bg-white px-3 py-1 shadow-pop-sm">
-            {a.emoji} {a.nameHe}
-          </span>
-          <span className="text-2xl" aria-hidden>
-            ➕
-          </span>
-          <span className="rounded-2xl bg-white px-3 py-1 shadow-pop-sm">
-            {b.emoji} {b.nameHe}
-          </span>
-        </div>
+        <p className="text-center text-xl font-bold lg:text-start">
+          {a.emoji} {a.nameHe} <span aria-hidden>➕</span> {b.emoji} {b.nameHe}
+        </p>
 
         <p className="text-lg leading-relaxed sm:text-xl">{hero.description}</p>
 
-        <div className="flex flex-col gap-2 rounded-2xl border-[3px] border-lab-ink/20 bg-white p-4">
+        <div className="flex flex-col gap-2 rounded-2xl border-[3px] border-lab-ink/15 bg-white p-4">
           <StarRating emoji="💪" label="חוזק" value={hero.stats.strength} />
           <StarRating emoji="⚡" label="מהירות" value={hero.stats.speed} />
           <StarRating emoji="🧠" label="חוכמה" value={hero.stats.wisdom} />
           <StarRating emoji="😂" label="הומור" value={hero.stats.humor} />
         </div>
 
-        {(hero.powers.length > 0 || hero.outfit.length > 0) && (
+        {tags.length > 0 && (
           <ul className="flex flex-wrap gap-2" aria-label="כוחות ואביזרים">
-            {hero.powers.map((p) => (
-              <li key={`p-${p}`} className="rounded-full bg-lab-purple px-3 py-1 text-base font-bold text-white">
-                {emojiOf(p, POWERS, '🌟')} {p}
-              </li>
-            ))}
-            {hero.outfit.map((o) => (
-              <li key={`o-${o}`} className="rounded-full bg-lab-sky px-3 py-1 text-base font-bold">
-                {emojiOf(o, OUTFIT, '🎁')} {o}
+            {tags.map((t) => (
+              <li key={t.key} className={`rounded-full px-3 py-1 text-base font-bold ${t.cls}`}>
+                {t.text}
               </li>
             ))}
           </ul>
         )}
 
-        <div className="mt-auto grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <Button3D variant={saved ? 'white' : 'green'} onClick={onSave} disabled={saved}>
-            {saved ? <Check className="size-6" aria-hidden /> : <Save className="size-6" aria-hidden />}
-            {saved ? 'נשמר בגלריה ✅' : 'שמור בגלריה 💾'}
+        <div className="mt-auto flex flex-col gap-3">
+          <Button3D variant="pink" size="lg" onClick={onCreateStory} className="w-full">
+            <BookOpen className="size-7" aria-hidden />
+            בואו ניצור סיפור! 📖
           </Button3D>
-          <Button3D variant="sky" onClick={onRegenerate}>
-            <RefreshCw className="size-6" aria-hidden />
-            צור מחדש 🔄
-          </Button3D>
-          <Button3D variant="white" onClick={onEdit}>
-            <Pencil className="size-6" aria-hidden />
-            לשנות בחירות ✏️
-          </Button3D>
-          <Button3D variant="pink" onClick={onContinue}>
-            🗺️ להרפתקה!
-            {/* "Next" points left in RTL */}
-            <ArrowLeft className="size-6" aria-hidden />
-          </Button3D>
+          <div className="grid grid-cols-3 gap-2">
+            <DownloadButton label="הורדה" onDownload={() => downloadHeroImage(hero)} className="px-2 text-base" />
+            <Button3D variant="white" onClick={onRegenerate} className="px-2 text-base">
+              <RefreshCw className="size-6" aria-hidden />
+              ציור חדש
+            </Button3D>
+            <Button3D variant="white" onClick={onEdit} className="px-2 text-base">
+              <Pencil className="size-6" aria-hidden />
+              לשנות
+            </Button3D>
+          </div>
         </div>
       </div>
     </motion.article>

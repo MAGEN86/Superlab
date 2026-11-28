@@ -1,7 +1,9 @@
 import { motion } from 'framer-motion';
-import { X } from 'lucide-react';
+import { Volume2, X } from 'lucide-react';
 import { useEffect } from 'react';
+import { useSpeech } from '../hooks/useSpeech';
 import { activeProvider, hasApiKeys } from '../services/aiService';
+import { liveSpeechAvailable, VOICES } from '../services/speechService';
 import type { AppSettings } from '../services/storage';
 
 interface ParentSettingsProps {
@@ -22,6 +24,8 @@ export function ParentSettings({ settings, onChange, onClose }: ParentSettingsPr
 
   const keys = hasApiKeys();
   const provider = activeProvider();
+  const aiVoice = liveSpeechAvailable();
+  const preview = useSpeech({ voice: settings.ttsVoice });
 
   return (
     <motion.div
@@ -74,6 +78,38 @@ export function ParentSettings({ settings, onChange, onClose }: ParentSettingsPr
         <p className="rounded-2xl bg-lab-cream p-3 text-base">
           <strong>מנוע פעיל:</strong> {PROVIDER_LABEL[provider]}
         </p>
+
+        {aiVoice && (
+          <fieldset className="flex flex-col gap-3">
+            <legend className="mb-2 text-lg font-bold">🔊 הקול של "הקרא לי"</legend>
+            <div className="grid grid-cols-2 gap-2">
+              {VOICES.map((v) => (
+                <button
+                  key={v.id}
+                  type="button"
+                  aria-pressed={settings.ttsVoice === v.id}
+                  onClick={() => {
+                    preview.stop();
+                    onChange({ ...settings, ttsVoice: v.id });
+                  }}
+                  className={`min-h-[52px] rounded-2xl border-[3px] px-2 text-start text-sm font-bold ${
+                    settings.ttsVoice === v.id ? 'border-lab-ink bg-lab-purple text-white ring-4 ring-lab-yellow' : 'border-lab-ink/30 bg-white'
+                  }`}
+                >
+                  <span aria-hidden>{v.emoji}</span> {v.labelHe}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={() => (preview.speaking || preview.loading ? preview.stop() : preview.speak('שלום! אני הקול שיקריא לכם את הסיפורים של הגיבורים.'))}
+              className="btn-3d bg-lab-sky text-base"
+            >
+              <Volume2 className="size-5" aria-hidden />
+              {preview.loading ? 'מכין קול... ⏳' : preview.speaking ? 'עצור ⏹️' : 'שמע דוגמה'}
+            </button>
+          </fieldset>
+        )}
         {!keys && (
           <div className="flex flex-col gap-1 text-sm text-lab-ink/70">
             <p>לא הוגדרו מפתחות API, ולכן האפליקציה רצה במצב הדגמה. כדי לחבר AI:</p>

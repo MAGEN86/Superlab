@@ -11,8 +11,9 @@ interface MultiChipPickerProps {
   customEmoji: string;
 }
 
-/** Multi-select chip grid (values are Hebrew labels) + free-text "add your own". */
+/** Multi-select chips (values are Hebrew labels). Free text is tucked behind a "משהו אחר" chip. */
 export function MultiChipPicker({ options, selected, onChange, addPlaceholder, customEmoji }: MultiChipPickerProps) {
+  const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState('');
   const presetLabels = options.map((o) => o.labelHe);
   const customItems = selected.filter((s) => !presetLabels.includes(s));
@@ -22,46 +23,53 @@ export function MultiChipPicker({ options, selected, onChange, addPlaceholder, c
 
   const add = () => {
     const text = draft.trim();
-    if (!text || selected.includes(text)) return;
-    onChange([...selected, text]);
+    if (text && !selected.includes(text)) onChange([...selected, text]);
     setDraft('');
+    setOpen(false);
   };
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap gap-3">
+      <div className="flex flex-wrap justify-center gap-3">
         {options.map((o) => (
           <Chip key={o.id} emoji={o.emoji} label={o.labelHe} selected={selected.includes(o.labelHe)} onToggle={() => toggle(o.labelHe)} />
         ))}
         {customItems.map((item) => (
           <Chip key={item} emoji={customEmoji} label={item} selected onToggle={() => toggle(item)} onRemove={() => toggle(item)} />
         ))}
+        {!open && (
+          <button
+            type="button"
+            onClick={() => setOpen(true)}
+            className="flex min-h-[52px] items-center gap-2 rounded-2xl border-[3px] border-dashed border-lab-ink/40 bg-white px-4 text-base font-bold hover:bg-lab-cream sm:text-lg"
+          >
+            <Plus className="size-5" strokeWidth={3} aria-hidden />
+            משהו אחר
+          </button>
+        )}
       </div>
-      <form
-        className="flex gap-2"
-        onSubmit={(e) => {
-          e.preventDefault();
-          add();
-        }}
-      >
-        <input
-          className="input-kid"
-          placeholder={addPlaceholder}
-          value={draft}
-          maxLength={30}
-          onChange={(e) => setDraft(e.target.value)}
-          aria-label={addPlaceholder}
-        />
-        <button
-          type="submit"
-          disabled={!draft.trim()}
-          className="btn-3d shrink-0 bg-lab-green px-4 text-white"
-          aria-label="הוסף"
+      {open && (
+        <form
+          className="mx-auto flex w-full max-w-lg gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            add();
+          }}
         >
-          <Plus className="size-6" strokeWidth={3} aria-hidden />
-          <span className="hidden sm:inline">הוסף</span>
-        </button>
-      </form>
+          <input
+            className="input-kid"
+            placeholder={addPlaceholder}
+            value={draft}
+            maxLength={30}
+            onChange={(e) => setDraft(e.target.value)}
+            aria-label={addPlaceholder}
+            autoFocus
+          />
+          <button type="submit" disabled={!draft.trim()} className="btn-3d shrink-0 bg-lab-green text-white">
+            הוסף
+          </button>
+        </form>
+      )}
     </div>
   );
 }

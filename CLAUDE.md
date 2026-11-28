@@ -34,6 +34,7 @@ Stop after **Milestone 1** and **Milestone 3**: give a short summary + 3–5 ite
 ## Folder structure
 ```
 src/
+  config/features.ts     Feature switches (video frozen)
   types/hero.ts          Core types: Hero, HeroDraft, CharacterBible, Story, StoryPage, VideoClip…
   services/
     storage.ts           localStorage helper (heroes, stories, settings) – the ONLY place touching localStorage
@@ -45,6 +46,8 @@ src/
     safety.ts            Kid-safety softening (Hebrew + English) and sanitizePrompt (no Hebrew to models)
     translate.ts         Offline Hebrew→English dictionary for free-text items in Mock Mode
     imageUtils.ts        Compresses AI images to small JPEG so heroes fit in localStorage
+    download.ts          Download hero image (SVG → PNG) and whole story as .zip (built-in zip writer, UTF-8 names)
+    speechService.ts     Gemini TTS for "הקרא לי" (tone styles in verified "Say …:" form, cache); device voice fallback
     random.ts            Seeded RNG / ids (mock output is deterministic per draft + variant)
     providers/           Transport only: gemini.ts, openai.ts, types.ts (LiveProvider, fetchJson, AiError)
     mock/                Mock engine: SVG hero images, funny Hebrew texts, sample stories
@@ -52,11 +55,13 @@ src/
   hooks/                 useHeroes (storage-backed state), useSpeech (he-IL TTS)
   components/
     ui/                  Shared kid-UI primitives (Button3D, Chip, StarRating, Loader…)
-    Creator/             Hero creation screen (choices right, preview left)
-    HeroCard/            Hero card with image, stats and actions
+    Creator/             4-step wizard (animals → powers → outfit → name & style); AnimalGrid with two slots.
+                         No live preview (emoji sketches looked bad) – keep it that way.
+    HeroCard/            Hero card: one big "בואו ניצור סיפור!" + small download / redraw / edit. Heroes auto-save.
     Gallery/             Saved heroes grid
-    StoryStudio/         Illustrated story builder + StoryBook viewer (RTL page turns, swipe, "הקרא לי")
-    VideoStudio/         Short video builder + FallbackMovie (16:9, 10s, Ken Burns, captions)
+    StoryStudio/         Story form (3 picture questions) + StoryBook: a real book – 2-page spread with 3D page
+                         turns around the spine (md+), single page on phones; BookPages = cover/text/image/end pages
+    VideoStudio/         Short video builder + FallbackMovie – FROZEN (FEATURES.video = false), code + tests kept
     AdventureHub.tsx     Stage-2 menu (story / video) + the hero's saved stories
     ParentSettings.tsx   Parent panel: demo-mode switch, active provider
   test/setup.ts          Vitest setup (jest-dom, cleanup, localStorage reset)
@@ -102,5 +107,6 @@ Tests live next to the code they test as `*.test.ts(x)`.
   soft shadows (`.card-comic`, `shadow-soft`), bright `lab-*` palette colors.
 - Every label/button gets an emoji or icon next to the text (accessible for pre-readers).
 - Minimum touch target ~48px. Fully responsive: desktop + iPad portrait & landscape + phone.
-  Creator split view: choices on the right (first in RTL flow), preview on the left; stacked on small screens.
+  Creator is a step-by-step wizard (one question per screen, big "הבא" / "הקודם"), no live preview.
+  Keep screens uncluttered: free-text / optional fields hide behind a "➕ משהו אחר" / "(לא חובה)" button.
 - Icon-only buttons need `aria-label` in Hebrew. Decorative icons get `aria-hidden`.

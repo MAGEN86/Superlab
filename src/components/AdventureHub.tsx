@@ -1,10 +1,13 @@
 import { motion } from 'framer-motion';
 import { ArrowRight, Trash2 } from 'lucide-react';
 import { useState } from 'react';
+import { FEATURES } from '../config/features';
+import { downloadStoryZip } from '../services/download';
 import { deleteStory, loadStories } from '../services/storage';
 import type { Hero, Story } from '../types/hero';
 import { StoryStudio } from './StoryStudio/StoryStudio';
 import { Button3D } from './ui/Button3D';
+import { DownloadButton } from './ui/DownloadButton';
 import { VideoStudio } from './VideoStudio/VideoStudio';
 
 interface AdventureHubProps {
@@ -14,95 +17,111 @@ interface AdventureHubProps {
 
 type Mode = { name: 'menu' } | { name: 'story'; story?: Story } | { name: 'video' };
 
-/** Stage 2: choose an illustrated story or a short video for the hero; reopen saved stories. */
+/** The hero's stories: start a new picture book or reopen a saved one. (Video is frozen – see FEATURES.) */
 export function AdventureHub({ hero, onBack }: AdventureHubProps) {
-  const [mode, setMode] = useState<Mode>({ name: 'menu' });
   const [stories, setStories] = useState<Story[]>(() => loadStories(hero.id));
+  // No saved stories yet → go straight to "new story" (one less screen).
+  const [mode, setMode] = useState<Mode>(() => (stories.length === 0 ? { name: 'story' } : { name: 'menu' }));
+  const [confirmId, setConfirmId] = useState<string | null>(null);
   const refresh = () => setStories(loadStories(hero.id));
   const backToMenu = () => {
-    refresh();
-    setMode({ name: 'menu' });
+    const list = loadStories(hero.id);
+    setStories(list);
+    if (list.length === 0) onBack();
+    else setMode({ name: 'menu' });
   };
 
   if (mode.name === 'story') {
     return <StoryStudio key={mode.story?.id ?? 'new'} hero={hero} initialStory={mode.story} onBack={backToMenu} onSaved={refresh} />;
   }
-  if (mode.name === 'video') {
+  if (mode.name === 'video' && FEATURES.video) {
     return <VideoStudio hero={hero} onBack={backToMenu} />;
   }
 
-  const tracks = [
-    { emoji: '📖', title: 'סיפור מאויר', text: 'ספר קטן עם ציורים והקראה', color: 'bg-lab-sky', onClick: () => setMode({ name: 'story' }) },
-    { emoji: '🎬', title: 'סרטון קצר', text: 'הגיבור עף, רוקד ומנצח!', color: 'bg-lab-pink text-white', onClick: () => setMode({ name: 'video' }) },
-  ];
-
   return (
-    <div className="mx-auto flex max-w-4xl flex-col gap-6">
+    <div className="mx-auto flex max-w-3xl flex-col gap-5">
+      <Button3D variant="white" onClick={onBack} className="self-start">
+        <ArrowRight className="size-6" aria-hidden />
+        חזרה לגיבור
+      </Button3D>
+
       <div className="card-comic flex flex-col items-center gap-4 p-5 text-center sm:flex-row sm:text-start">
-        <img src={hero.imageUrl} alt="" className="size-28 rounded-2xl border-[3px] border-lab-ink object-cover sm:size-32" />
-        <div>
-          <h2 className="font-display text-3xl font-black">🗺️ ההרפתקה של {hero.name}</h2>
-          <p className="text-lg">מה נעשה עם הגיבור?</p>
+        <img src={hero.imageUrl} alt="" className="size-24 rounded-2xl border-[3px] border-lab-ink object-cover sm:size-28" />
+        <div className="flex-1">
+          <h2 className="font-display text-3xl font-black">📚 הספרים של {hero.name}</h2>
         </div>
       </div>
 
-      <div className="grid gap-5 sm:grid-cols-2">
-        {tracks.map((t) => (
+      <div className={`grid gap-4 ${FEATURES.video ? 'sm:grid-cols-2' : ''}`}>
+        <motion.button
+          type="button"
+          onClick={() => setMode({ name: 'story' })}
+          whileHover={{ scale: 1.02 }}
+          whileTap={{ scale: 0.96 }}
+          transition={{ type: 'spring', stiffness: 300, damping: 20 }}
+          className="flex min-h-[120px] items-center justify-center gap-4 rounded-3xl border-[3px] border-lab-ink bg-lab-sky p-5 shadow-pop"
+        >
+          <span className="text-6xl" aria-hidden>
+            📖
+          </span>
+          <span className="font-display text-3xl font-black">ספר חדש!</span>
+        </motion.button>
+        {FEATURES.video && (
           <motion.button
-            key={t.title}
             type="button"
-            onClick={t.onClick}
-            whileHover={{ scale: 1.03, rotate: -1 }}
-            whileTap={{ scale: 0.95 }}
-            transition={{ type: 'spring', stiffness: 300, damping: 20 }}
-            className={`flex min-h-[200px] flex-col items-center justify-center gap-2 rounded-3xl border-[3px] border-lab-ink p-6 text-center shadow-pop ${t.color}`}
+            onClick={() => setMode({ name: 'video' })}
+            whileTap={{ scale: 0.96 }}
+            className="flex min-h-[120px] items-center justify-center gap-4 rounded-3xl border-[3px] border-lab-ink bg-lab-pink p-5 text-white shadow-pop"
           >
-            <span className="text-7xl" aria-hidden>
-              {t.emoji}
+            <span className="text-6xl" aria-hidden>
+              🎬
             </span>
-            <span className="font-display text-3xl font-black">{t.title}</span>
-            <span className="text-lg font-bold opacity-90">{t.text}</span>
+            <span className="font-display text-3xl font-black">סרטון קצר</span>
           </motion.button>
-        ))}
+        )}
       </div>
 
       {stories.length > 0 && (
-        <section className="card-comic flex flex-col gap-3 p-5">
-          <h3 className="font-display text-2xl font-black">📚 הסיפורים של {hero.name}</h3>
-          <ul className="flex flex-col gap-3">
-            {stories.map((s) => (
-              <li key={s.id} className="flex items-center gap-3">
-                <button
-                  type="button"
-                  onClick={() => setMode({ name: 'story', story: s })}
-                  className="flex min-h-[60px] flex-1 items-center gap-3 rounded-2xl border-[3px] border-lab-ink/30 bg-lab-cream p-2 text-start font-bold hover:bg-lab-yellow"
-                >
-                  <img src={s.pages[0]?.imageUrl} alt="" className="h-12 w-20 rounded-xl object-cover" />
-                  <span className="text-lg">{s.title}</span>
-                  <span className="ms-auto text-sm text-lab-ink/60">{s.pages.length} עמודים</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    deleteStory(s.id);
-                    refresh();
-                  }}
-                  aria-label={`מחק את הסיפור ${s.title}`}
-                  className="flex size-[52px] shrink-0 items-center justify-center rounded-2xl border-[3px] border-lab-ink/30 bg-white hover:bg-lab-orange/40"
-                >
-                  <Trash2 className="size-6" aria-hidden />
-                </button>
-              </li>
-            ))}
-          </ul>
-        </section>
+        <ul className="grid gap-4 sm:grid-cols-2">
+          {stories.map((s) => (
+            <li key={s.id} className="card-comic flex flex-col gap-3 p-3">
+              <button
+                type="button"
+                onClick={() => setMode({ name: 'story', story: s })}
+                className="group flex flex-col gap-2 text-start"
+                aria-label={`לפתוח את הספר ${s.title}`}
+              >
+                <img src={s.pages[0]?.imageUrl} alt="" className="aspect-video w-full rounded-xl border-2 border-lab-ink/30 object-cover transition-transform group-hover:scale-[1.02]" />
+                <span className="font-display text-xl font-black">📖 {s.title}</span>
+                <span className="text-sm text-lab-ink/60">{s.pages.length} עמודים</span>
+              </button>
+              <div className="flex gap-2">
+                <Button3D variant="yellow" onClick={() => setMode({ name: 'story', story: s })} className="flex-1">
+                  לקרוא
+                </Button3D>
+                <DownloadButton label="הורדה" compact onDownload={() => downloadStoryZip(s, hero)} />
+                {confirmId === s.id ? (
+                  <Button3D
+                    variant="orange"
+                    onClick={() => {
+                      deleteStory(s.id);
+                      setConfirmId(null);
+                      refresh();
+                    }}
+                    onBlur={() => setConfirmId(null)}
+                  >
+                    בטוח? 🗑️
+                  </Button3D>
+                ) : (
+                  <Button3D variant="white" onClick={() => setConfirmId(s.id)} aria-label={`מחק את הספר ${s.title}`}>
+                    <Trash2 className="size-6" aria-hidden />
+                  </Button3D>
+                )}
+              </div>
+            </li>
+          ))}
+        </ul>
       )}
-
-      <Button3D variant="white" onClick={onBack} className="self-start">
-        {/* "Back" points right in RTL */}
-        <ArrowRight className="size-6" aria-hidden />
-        חזרה לכרטיס
-      </Button3D>
     </div>
   );
 }

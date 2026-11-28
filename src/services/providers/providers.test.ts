@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createGeminiProvider } from './gemini';
+import { createGeminiProvider, pcmToWav } from './gemini';
 import { createOpenAiProvider } from './openai';
 import { AiError, RETRY_DELAYS_MS, TEXT_TIMEOUT_MS } from './types';
 
@@ -96,6 +96,43 @@ describe('Gemini provider', () => {
   it('throws AiError on HTTP errors', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse({ error: 'bad key' }, 401)));
     await expect(gemini().generateJson('r', 'i')).rejects.toBeInstanceOf(AiError);
+  });
+});
+
+describe('Gemini TTS', () => {
+  const tts = (ttsModel = 'gemini-tts-test') => createGeminiProvider({ apiKey: 'k', textModel: 't', imageModel: '', ttsModel });
+
+  it('is only offered when a TTS model is configured', () => {
+    expect(tts('').generateSpeech).toBeUndefined();
+    expect(tts().generateSpeech).toBeTypeOf('function');
+  });
+
+  it('requests AUDIO with the voice and puts the style before the text', async () => {
+    const createObjectURL = vi.fn().mockReturnValue('blob:speech');
+    URL.createObjectURL = createObjectURL;
+    const fetchMock = vi.fn().mockResolvedValue(
+      jsonResponse({ candidates: [{ content: { parts: [{ inlineData: { mimeType: 'audio/wav', data: btoa('RIFF....WAVE') } }] } }] }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(tts().generateSpeech!({ text: 'שלום', voice: 'Puck', style: 'Say cheerfully' })).resolves.toBe('blob:speech');
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toContain('/gemini-tts-test:generateContent');
+    const body = JSON.parse(init.body);
+    expect(body.contents[0].parts[0].text).toBe('Say cheerfully: שלום');
+    expect(body.generationConfig.responseModalities).toEqual(['AUDIO']);
+    expect(body.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName).toBe('Puck');
+    expect((createObjectURL.mock.calls[0][0] as Blob).type).toBe('audio/wav');
+  });
+
+  it('wraps raw PCM in a valid WAV header', () => {
+    const wav = pcmToWav(new Uint8Array([1, 2, 3, 4]), 24000);
+    const view = new DataView(wav.buffer);
+    expect(new TextDecoder().decode(wav.slice(0, 4))).toBe('RIFF');
+    expect(new TextDecoder().decode(wav.slice(8, 12))).toBe('WAVE');
+    expect(view.getUint32(24, true)).toBe(24000);
+    expect(view.getUint32(40, true)).toBe(4);
+    expect(wav.length).toBe(48);
   });
 });
 

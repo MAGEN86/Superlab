@@ -14,9 +14,12 @@ export const STORAGE_KEYS = {
 export interface AppSettings {
   /** Parent toggle: force Mock Mode even when API keys exist. */
   demoMode: boolean;
+  /** Gemini prebuilt voice for "הקרא לי". */
+  ttsVoice: string;
 }
 
-const DEFAULT_SETTINGS: AppSettings = { demoMode: false };
+export const DEFAULT_TTS_VOICE = 'Kore';
+const DEFAULT_SETTINGS: AppSettings = { demoMode: false, ttsVoice: DEFAULT_TTS_VOICE };
 
 function readJson<T>(key: string, fallback: T): T {
   try {
