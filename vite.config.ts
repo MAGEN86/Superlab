@@ -13,23 +13,23 @@ const readBody = (req: IncomingMessage) =>
   })
 
 /**
- * `npm run dev` serves the safe AI server (api/gemini.ts) at /api/gemini too, so VITE_AI_PROVIDER=proxy
+ * `npm run dev` serves the lab server (api/lab.ts) at /api/lab too, so VITE_AI_PROVIDER=proxy
  * can be tried locally exactly like on Vercel. Key: GEMINI_API_KEY (falls back to VITE_GEMINI_API_KEY locally).
  */
 function devApi(): Plugin {
   return {
     name: 'dev-safe-ai-server',
     configureServer(server) {
-      server.middlewares.use('/api/gemini', async (req, res) => {
+      server.middlewares.use('/api/lab', async (req, res) => {
         try {
-          const mod = await server.ssrLoadModule('/api/gemini.ts')
+          const mod = await server.ssrLoadModule('/api/lab.ts')
           const fileEnv = loadEnv(server.config.mode, process.cwd(), '')
           const env = { ...fileEnv, ...process.env, GEMINI_API_KEY: process.env.GEMINI_API_KEY ?? fileEnv.GEMINI_API_KEY ?? fileEnv.VITE_GEMINI_API_KEY }
           const headers = new Headers()
           for (const [k, v] of Object.entries(req.headers)) if (typeof v === 'string') headers.set(k, v)
           const body = req.method === 'POST' ? new Uint8Array(await readBody(req)) : undefined
           const request = new Request(`http://localhost${req.originalUrl ?? req.url}`, { method: req.method, headers, body })
-          const response: Response = await mod.handleGeminiProxy(request, env)
+          const response: Response = await mod.handleLab(request, env)
           res.statusCode = response.status
           response.headers.forEach((value, key) => res.setHeader(key, value))
           res.end(Buffer.from(await response.arrayBuffer()))
@@ -49,8 +49,25 @@ export default defineConfig(({ mode }) => {
   if (process.env.VERCEL && (env.VITE_GEMINI_API_KEY || env.VITE_OPENAI_API_KEY)) {
     throw new Error('Remove VITE_GEMINI_API_KEY / VITE_OPENAI_API_KEY from Vercel – use GEMINI_API_KEY (server only) + VITE_AI_PROVIDER=proxy.')
   }
+  if (Object.keys(env).some((k) => k.startsWith('VITE_') && /SERVICE_ROLE|SECRET|TELEGRAM/i.test(k))) {
+    throw new Error('Server secrets must not start with VITE_ (they would be sent to the browser).')
+  }
   return {
     plugins: [react(), tailwindcss(), devApi()],
+    build: {
+      rolldownOptions: {
+        output: {
+          // Big libraries in their own files (cached separately, each under the size warning).
+          codeSplitting: {
+            groups: [
+              { name: 'vendor-supabase', test: /node_modules[\\/]@supabase/ },
+              { name: 'vendor-motion', test: /node_modules[\\/](framer-motion|motion-dom|motion-utils)/ },
+              { name: 'vendor-react', test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/ },
+            ],
+          },
+        },
+      },
+    },
     test: {
       environment: 'jsdom',
       setupFiles: ['./src/test/setup.ts'],

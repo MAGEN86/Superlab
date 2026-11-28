@@ -14,6 +14,7 @@
     "check:ai": "node --env-file=.env.local scripts/check-ai.mjs"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.119.2",
     "framer-motion": "^14.14.0",
     "lucide-react": "^1.81.0",
     "react": "^19.3.1",

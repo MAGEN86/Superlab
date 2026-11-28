@@ -11,6 +11,9 @@ interface ImportMetaEnv {
   readonly VITE_OPENAI_API_KEY?: string;
   readonly VITE_OPENAI_TEXT_MODEL?: string;
   readonly VITE_OPENAI_IMAGE_MODEL?: string;
+  /** Accounts (Google sign-in via Supabase). Both are public by design – Row Level Security protects data. */
+  readonly VITE_SUPABASE_URL?: string;
+  readonly VITE_SUPABASE_ANON_KEY?: string;
 }
 
 interface ImportMeta {

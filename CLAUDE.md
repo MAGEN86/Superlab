@@ -38,7 +38,9 @@ src/
   types/hero.ts          Core types: Hero, HeroDraft, CharacterBible, Story, StoryPage, VideoClip…
   services/
     storage.ts           localStorage helper (heroes, stories, settings, saved coloring pages) – the ONLY place touching
-                         localStorage. createBackup / restoreBackup (validated, merging) for the parents' 💾 backup file
+                         localStorage. Per-user scope + sync hooks; createBackup / restoreBackup kept (no UI now)
+    auth.ts              Supabase Google sign-in, access state (off / signed-out / pending / approved), session token
+    cloud.ts             Pull the user's data on sign-in, push every change (RLS-protected tables)
     aiService.ts         Public AI API; picks Live (Gemini/OpenAI) or Mock; step-by-step fallback to Mock
     promptBuilder.ts     Hebrew choices → English CharacterBible; hero / scene / video prompt builders
     heroEnhancer.ts      Live "Prompt Enhancer": one text call → translations + Hebrew bio + stats (validated)
@@ -80,11 +82,13 @@ src/
                          BookPages = cover/text/image/end pages
     VideoStudio/         Short video builder + FallbackMovie – FROZEN (FEATURES.video = false), code + tests kept
     AdventureHub.tsx     Stage-2 menu (story / video) + the hero's saved stories
-    ParentSettings.tsx   Parent panel: demo-mode switch, active provider, read-aloud voice, 💾 backup save / restore
+    AuthGate.tsx         Sign-in with Google / waiting-for-approval / loading screens (secret-lab door) → App per user
   test/setup.ts          Vitest setup (jest-dom, cleanup, localStorage reset)
-api/gemini.ts            SAFE AI SERVER (Vercel Function): holds GEMINI_API_KEY, requires FAMILY_CODE (x-family-code),
-                         model allowlist, generateContent only, field whitelist, size/time/rate/daily-image limits.
+api/lab.ts               THE SERVER (one Vercel Function): Gemini proxy for approved users, request-access → Telegram
+                         alert to the owner, signed approve link (HMAC), status. Secrets only here. Tests: api/_tests.
                          Served locally by a Vite dev middleware (vite.config.ts). Deploy steps: DEPLOY.md
+supabase/schema.sql      profiles (approved flag, set only by the server), heroes / stories / coloring_pages (JSON per
+                         row) – Row Level Security: own rows only, and only once approved
 vercel.json              Vercel build + function settings
 ```
 Tests live next to the code they test as `*.test.ts(x)`.
@@ -102,8 +106,10 @@ Tests live next to the code they test as `*.test.ts(x)`.
 - Empty hero name → plain `defaultHeroName` ("תוכי-צבי"), never a blended made-up word. "הצע לי שם" uses whole animal names.
 - Safety: violent / scary input is softened to a comic, friendly version before it reaches any model.
 - API keys come only from `.env.local` (`VITE_*`, see `.env.example`); never commit keys.
-- Published site = `VITE_AI_PROVIDER=proxy`: the browser has NO key; Gemini calls go to `/api/gemini` with the
-  family code (parents' settings → `settings.familyCode`). No code → demo mode. Video is never proxied.
+- Published site = `VITE_AI_PROVIDER=proxy` + accounts: Google sign-in (Supabase) → owner approves on Telegram →
+  `AuthGate` lets the user in. Each user's heroes/books/coloring are scoped locally (`setStorageScope`) and synced to the
+  cloud (`services/cloud.ts`). Gemini calls go to `/api/lab?action=generate` with the session token. No settings panel.
+  Without `VITE_SUPABASE_URL` (local dev) there is no sign-in and the app opens directly. Video is never proxied.
   The Vercel build fails on purpose if `VITE_GEMINI_API_KEY` / `VITE_OPENAI_API_KEY` is set there.
 
 ## Visual direction (from `Sample/` reference images & videos – decided with the user)

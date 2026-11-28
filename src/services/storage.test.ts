@@ -70,8 +70,8 @@ describe('storage', () => {
   });
 
   it('stores parent settings with defaults', () => {
-    expect(loadSettings()).toEqual({ demoMode: false, ttsVoice: 'Kore', sounds: true, familyCode: '' });
-    saveSettings({ demoMode: true, ttsVoice: 'Kore', sounds: true, familyCode: '' });
+    expect(loadSettings()).toEqual({ demoMode: false, ttsVoice: 'Kore', sounds: true });
+    saveSettings({ demoMode: true, ttsVoice: 'Kore', sounds: true });
     expect(loadSettings().demoMode).toBe(true);
   });
 
@@ -125,5 +125,36 @@ describe('backup', () => {
     const res = restoreBackup(JSON.stringify({ format: BACKUP_FORMAT, version: 1, heroes: [hero('ok'), { id: 5 }], stories: [story('x', 'missing')] }));
     expect(res).toEqual({ ok: true, heroes: 1, stories: 0 });
     expect(loadHeroes().map((h) => h.id)).toContain('ok');
+  });
+});
+
+describe('accounts: per-user storage and cloud sync', () => {
+  const hero = (id: string) => ({ id, name: id, imageUrl: 'data:image/svg+xml,x', animals: [] }) as unknown as import('../types/hero').Hero;
+
+  it('keeps every user’s heroes apart and reports each change to the cloud', async () => {
+    const { setStorageScope, setSyncHandler, saveHero, loadHeroes, deleteHero, saveStory, saveColoring, replaceLocalData } = await import('./storage');
+    const calls: string[] = [];
+    setSyncHandler({
+      heroSaved: (h) => calls.push(`hero+${h.id}`),
+      heroDeleted: (id) => calls.push(`hero-${id}`),
+      storySaved: (s) => calls.push(`story+${s.id}`),
+      storyDeleted: (id) => calls.push(`story-${id}`),
+      coloringSaved: (id, v) => calls.push(`color+${id}|${v}`),
+    });
+    setStorageScope('noa');
+    saveHero(hero('dragon'));
+    setStorageScope('ben');
+    expect(loadHeroes()).toEqual([]); // Ben does not see Noa's hero
+    saveHero(hero('shark'));
+    saveStory({ id: 's1', heroId: 'shark', pages: [] } as unknown as import('../types/hero').Story);
+    saveColoring('shark', 0, 'data:image/png;base64,A');
+    deleteHero('shark');
+    setStorageScope('noa');
+    expect(loadHeroes().map((h) => h.id)).toEqual(['dragon']);
+    replaceLocalData({ heroes: [hero('from-cloud')], stories: [], coloring: {} });
+    expect(loadHeroes().map((h) => h.id)).toEqual(['from-cloud']);
+    expect(calls).toEqual(['hero+dragon', 'hero+shark', 'story+s1', 'color+shark|0', 'hero-shark']);
+    setSyncHandler(null);
+    setStorageScope('');
   });
 });

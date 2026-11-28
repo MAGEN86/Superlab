@@ -23,10 +23,10 @@ interface VeoOperation {
 export interface GeminiConfig {
   /** Direct mode (local development): the key is in the browser. Leave empty with `proxyUrl`. */
   apiKey: string;
-  /** Safe mode (published site): calls go to our own server (/api/gemini), which holds the key. */
+  /** Safe mode (published site): calls go to our own server (/api/lab), which holds the key. */
   proxyUrl?: string;
-  /** Family code sent to the safe server (parents enter it in the settings). */
-  familyCode?: string;
+  /** Signed-in user's session token for the lab server (Google account, approved by the owner). */
+  authToken?: string;
   textModel: string;
   /** Backup text model used when the main one is overloaded / unavailable (e.g. a "-lite" model). */
   textFallbackModel?: string;
@@ -45,7 +45,7 @@ const VIDEO_TIMEOUT_MS = 6 * 60_000;
 /** `generateContent` endpoint: Google directly, or our safe server. */
 export function contentUrl(config: Pick<GeminiConfig, 'proxyUrl'>, model: string): string {
   return config.proxyUrl
-    ? `${config.proxyUrl}?model=${encodeURIComponent(model)}&method=generateContent`
+    ? `${config.proxyUrl}${config.proxyUrl.includes('?') ? '&' : '?'}model=${encodeURIComponent(model)}&method=generateContent`
     : `${BASE}/${model}:generateContent`;
 }
 
@@ -56,7 +56,7 @@ export function contentUrl(config: Pick<GeminiConfig, 'proxyUrl'>, model: string
  */
 export function createGeminiProvider(config: GeminiConfig): LiveProvider {
   const headers: Record<string, string> = config.proxyUrl
-    ? { 'Content-Type': 'application/json', 'x-family-code': config.familyCode ?? '' }
+    ? { 'Content-Type': 'application/json', Authorization: `Bearer ${config.authToken ?? ''}` }
     : { 'Content-Type': 'application/json', 'x-goog-api-key': config.apiKey };
 
   return {

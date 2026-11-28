@@ -1,15 +1,15 @@
 import { AnimatePresence, motion } from 'framer-motion';
-import { FlaskConical, Images, Settings, Volume2, VolumeX } from 'lucide-react';
+import { FlaskConical, Images, LogOut, Volume2, VolumeX } from 'lucide-react';
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { Creator } from './components/Creator/Creator';
 import { Gallery } from './components/Gallery/Gallery';
 import { HeroCard } from './components/HeroCard/HeroCard';
-import { ParentSettings } from './components/ParentSettings';
 import { FloatingDecor } from './components/ui/FloatingDecor';
 import { LabLoader } from './components/ui/LabLoader';
 import { SecretLabBackdrop } from './components/ui/SecretLab';
 import { useHeroes } from './hooks/useHeroes';
 import { generateHero, isMockMode } from './services/aiService';
+import type { LabUser } from './services/auth';
 import { loadSettings, saveSettings, type AppSettings } from './services/storage';
 import type { Hero, HeroDraft } from './types/hero';
 
@@ -37,13 +37,17 @@ function toDraft(hero: Hero): HeroDraft {
   return { animals, fusionLayout, artStyle, name, powers, outfit, colors, personality };
 }
 
-export default function App() {
-  const { heroes, save, remove, reload } = useHeroes();
+interface AppProps {
+  /** Signed-in Google user (published site); absent when accounts are off (local development). */
+  account?: { user: LabUser; onSignOut: () => void };
+}
+
+export default function App({ account }: AppProps = {}) {
+  const { heroes, save, remove } = useHeroes();
   const [view, setView] = useState<View>({ name: 'create' });
   const [loadingEmojis, setLoadingEmojis] = useState<[string, string] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [settings, setSettings] = useState<AppSettings>(loadSettings);
-  const [showSettings, setShowSettings] = useState(false);
   const mock = isMockMode();
 
   // Every new screen starts at the top (e.g. the coloring page opened from the bottom of the card).
@@ -128,19 +132,31 @@ export default function App() {
             >
               {settings.sounds ? <Volume2 className="size-6" aria-hidden /> : <VolumeX className="size-6 text-white/60" aria-hidden />}
             </button>
-            <button
-              type="button"
-              onClick={() => setShowSettings(true)}
-              aria-label="הגדרות הורים"
-              title="הגדרות הורים"
-              className="flex size-[52px] items-center justify-center rounded-2xl border-[3px] border-lab-neon/50 bg-white/10 text-white hover:bg-white/20"
-            >
-              <Settings className="size-6" aria-hidden />
-            </button>
             {navButton(
               'gallery',
               `גלריה (${heroes.length})`,
               <Images className="size-5" aria-hidden />,
+            )}
+            {account && (
+              <span className="flex items-center gap-1 rounded-2xl border-[3px] border-lab-neon/50 bg-white/10 p-1 ps-2">
+                {account.user.avatarUrl ? (
+                  <img src={account.user.avatarUrl} alt="" referrerPolicy="no-referrer" className="size-9 rounded-full border-2 border-white/70" />
+                ) : (
+                  <span className="text-2xl" aria-hidden>
+                    🧑‍🔬
+                  </span>
+                )}
+                <span className="hidden max-w-[9rem] truncate text-sm font-bold lg:inline">{account.user.name}</span>
+                <button
+                  type="button"
+                  onClick={account.onSignOut}
+                  aria-label="התנתקות"
+                  title="התנתקות"
+                  className="flex size-10 items-center justify-center rounded-xl text-white hover:bg-white/20"
+                >
+                  <LogOut className="size-5" aria-hidden />
+                </button>
+              </span>
             )}
           </nav>
         </div>
@@ -205,11 +221,6 @@ export default function App() {
       </main>
 
       <AnimatePresence>{loadingEmojis && <LabLoader emojis={loadingEmojis} />}</AnimatePresence>
-      <AnimatePresence>
-        {showSettings && (
-          <ParentSettings settings={settings} onChange={updateSettings} onClose={() => setShowSettings(false)} onRestored={reload} />
-        )}
-      </AnimatePresence>
     </div>
   );
 }

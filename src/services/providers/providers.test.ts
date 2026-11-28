@@ -165,19 +165,19 @@ describe('OpenAI provider', () => {
   });
 });
 
-describe('gemini through the safe server (published site)', () => {
-  it('calls /api/gemini with the family code and never sends an API key', async () => {
+describe('gemini through the lab server (published site)', () => {
+  it('calls the lab server with the session token and never sends an API key', async () => {
     const { createGeminiProvider, contentUrl } = await import('./gemini');
     const fetchSpy = vi.fn<typeof fetch>().mockImplementation(
       async () => new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: '{"ok":1}' }] } }] }), { status: 200 }),
     );
     vi.stubGlobal('fetch', fetchSpy);
-    const provider = createGeminiProvider({ apiKey: '', proxyUrl: '/api/gemini', familyCode: 'dragon42', textModel: 'text-model', imageModel: '', videoModel: 'veo' });
+    const provider = createGeminiProvider({ apiKey: '', proxyUrl: '/api/lab?action=generate', authToken: 'session-token', textModel: 'text-model', imageModel: '', videoModel: 'veo' });
     await provider.generateJson('instructions', 'input');
     const [url, init] = fetchSpy.mock.calls[0];
-    expect(url).toBe('/api/gemini?model=text-model&method=generateContent');
+    expect(url).toBe('/api/lab?action=generate&model=text-model&method=generateContent');
     const headers = init?.headers as Record<string, string>;
-    expect(headers['x-family-code']).toBe('dragon42');
+    expect(headers.Authorization).toBe('Bearer session-token');
     expect(headers['x-goog-api-key']).toBeUndefined();
     expect(provider.generateVideo).toBeUndefined(); // video is never proxied
     expect(contentUrl({}, 'm')).toBe('https://generativelanguage.googleapis.com/v1beta/models/m:generateContent');
