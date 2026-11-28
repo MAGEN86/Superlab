@@ -1,7 +1,7 @@
 import { motion } from 'framer-motion';
 import { Eraser, Printer, RotateCcw, Undo2 } from 'lucide-react';
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
-import { coloringPage, coloringSheet } from '../../services/activityPages';
+import { coloringPage, coloringSheet, type ColoringSheet } from '../../services/activityPages';
 import { downloadImage } from '../../services/download';
 import { floodFill, hexToRgb, wallsFrom } from '../../services/fill';
 import { printImage } from '../../services/print';
@@ -25,7 +25,6 @@ const PALETTE = [
   { hex: '#111827', he: 'שחור' },
 ] as const;
 const ERASER = '#ffffff';
-const SIZE = 1024;
 const MAX_UNDO = 20;
 
 /** Tap-to-color on screen ("דלי צבע") + print / download of the empty or the colored page. */
@@ -40,32 +39,42 @@ export function ColoringBoard({ hero }: { hero: Hero }) {
   const [undoCount, setUndoCount] = useState(0);
   const [splash, setSplash] = useState<{ x: number; y: number; color: string; id: number } | null>(null);
 
+  const [sheet, setSheet] = useState<ColoringSheet | null>(null);
+  const W = sheet?.width ?? 1024;
+  const H = sheet?.height ?? 1024;
+
   useEffect(() => {
     let alive = true;
-    coloringSheet(hero, SIZE)
-      .then(
-        (url) =>
-          new Promise<void>((resolve, reject) => {
-            const img = new Image();
-            img.onload = () => {
-              const ctx = canvasRef.current?.getContext('2d', { willReadFrequently: true });
-              if (!ctx || !alive) return resolve();
-              ctx.drawImage(img, 0, 0, SIZE, SIZE);
-              const data = ctx.getImageData(0, 0, SIZE, SIZE);
-              cleanRef.current = data;
-              wallsRef.current = wallsFrom(data.data);
-              setReady(true);
-              resolve();
-            };
-            img.onerror = reject;
-            img.src = url;
-          }),
-      )
+    coloringSheet(hero)
+      .then((result) => alive && setSheet(result))
       .catch(() => alive && setFailed(true));
     return () => {
       alive = false;
     };
   }, [hero]);
+
+  // Draw once the canvas has the sheet's size (set by React from `sheet`).
+  useEffect(() => {
+    if (!sheet) return;
+    let alive = true;
+    const img = new Image();
+    img.onload = () => {
+      const ctx = canvasRef.current?.getContext('2d', { willReadFrequently: true });
+      if (!ctx || !alive) return;
+      ctx.drawImage(img, 0, 0, sheet.width, sheet.height);
+      const data = ctx.getImageData(0, 0, sheet.width, sheet.height);
+      cleanRef.current = data;
+      wallsRef.current = wallsFrom(data.data);
+      undoRef.current = [];
+      setUndoCount(0);
+      setReady(true);
+    };
+    img.onerror = () => alive && setFailed(true);
+    img.src = sheet.url;
+    return () => {
+      alive = false;
+    };
+  }, [sheet]);
 
   const ctx = () => canvasRef.current?.getContext('2d', { willReadFrequently: true }) ?? null;
 
@@ -75,11 +84,11 @@ export function ColoringBoard({ hero }: { hero: Hero }) {
     const el = canvasRef.current;
     if (!c || !walls || !el) return;
     const rect = el.getBoundingClientRect();
-    const x = ((e.clientX - rect.left) / rect.width) * SIZE;
-    const y = ((e.clientY - rect.top) / rect.height) * SIZE;
-    const image = c.getImageData(0, 0, SIZE, SIZE);
-    const before = new ImageData(new Uint8ClampedArray(image.data), SIZE, SIZE);
-    if (floodFill(image.data, walls, SIZE, SIZE, x, y, hexToRgb(color)) === 0) return;
+    const x = ((e.clientX - rect.left) / rect.width) * W;
+    const y = ((e.clientY - rect.top) / rect.height) * H;
+    const image = c.getImageData(0, 0, W, H);
+    const before = new ImageData(new Uint8ClampedArray(image.data), W, H);
+    if (floodFill(image.data, walls, W, H, x, y, hexToRgb(color)) === 0) return;
     undoRef.current = [...undoRef.current.slice(-(MAX_UNDO - 1)), before];
     setUndoCount(undoRef.current.length);
     c.putImageData(image, 0, 0);
@@ -95,7 +104,7 @@ export function ColoringBoard({ hero }: { hero: Hero }) {
 
   const restart = () => {
     if (!cleanRef.current) return;
-    const current = ctx()?.getImageData(0, 0, SIZE, SIZE);
+    const current = ctx()?.getImageData(0, 0, W, H);
     if (current) undoRef.current = [...undoRef.current.slice(-(MAX_UNDO - 1)), current];
     setUndoCount(undoRef.current.length);
     ctx()?.putImageData(cleanRef.current, 0, 0);
@@ -149,14 +158,14 @@ export function ColoringBoard({ hero }: { hero: Hero }) {
       </div>
 
       {/* The page */}
-      <div className="relative mx-auto w-full flex-1" style={{ maxWidth: 'min(100%, calc(100svh - 200px))' }}>
+      <div className="relative mx-auto w-full flex-1" style={{ maxWidth: `min(100%, calc((100svh - 200px) * ${(W / H).toFixed(3)}))` }}>
         <canvas
           ref={canvasRef}
-          width={SIZE}
-          height={SIZE}
+          width={W}
+          height={H}
           onPointerDown={onTap}
           aria-label={`דף צביעה של ${hero.name}. בחרו צבע וגעו באזור כדי לצבוע אותו`}
-          className="aspect-square w-full cursor-crosshair touch-none rounded-3xl border-4 border-lab-ink bg-white shadow-soft"
+          className="h-auto w-full cursor-crosshair touch-none rounded-3xl border-4 border-lab-ink bg-white shadow-soft"
         />
         {splash && (
           <motion.span

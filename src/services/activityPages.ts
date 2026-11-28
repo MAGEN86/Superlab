@@ -1,24 +1,34 @@
 import type { Hero } from '../types/hero';
 import { getLiveProvider } from './aiService';
-import { inkBounds, lineArtFromImage, type Rgba } from './lineArt';
+import { inkRect, lineArtFromImage, type Rgba } from './lineArt';
 import { heroArtInput } from './mock/heroArt';
 import { renderHeroCutout } from './mock/heroImage';
 import { buildColoringPrompt, NEGATIVE_PROMPT } from './promptBuilder';
 import { isRasterDataUrl, type LiveProvider } from './providers/types';
 
 /**
- * Printable coloring page made from a hero.
- * Line art comes from the AI (when live images are on) or is traced in the browser from the hero picture,
- * then cleaned up: bold lines, no specks, no tiny holes. Pages are rebuilt on demand (not stored).
+ * Printable coloring page made from a hero (see .claude/skills/coloring-page): the AI converts the hero
+ * picture itself into clean line art (same composition and details). Without AI the hero is traced in the
+ * browser and simple scene doodles are drawn around it. The page has a rounded frame with "דף צביעה" labels
+ * and outline stars; its orientation follows the drawing. Pages are rebuilt on demand (not stored).
  */
 
-/** Processing resolution (square). High enough for crisp printed lines. */
+/** Processing resolution (square; a 16:9 AI picture is letterboxed inside it). */
 const RES = 1024;
-/** A4 portrait at ~150 dpi. */
-const PAGE_W = 1240;
-const PAGE_H = 1754;
-const ART = 1100;
-const INK = '#1e1b4b';
+/** A4 at ~150 dpi (long and short side). */
+const A4_LONG = 1754;
+const A4_SHORT = 1240;
+
+/** Traced AI pictures are square (portrait page); the demo scene is wide (landscape page). */
+const sheetSize = (art: LineArt) => (art.fromAi ? { width: 1024, height: 1024 } : { width: 1440, height: 810 });
+const pageSize = (art: LineArt) => (art.fromAi ? { width: A4_SHORT, height: A4_LONG } : { width: A4_LONG, height: A4_SHORT });
+const INK = '#000000';
+
+interface LineArt {
+  lines: Uint8Array;
+  /** The AI drew a whole scene; otherwise only the hero is traced and the scene is drawn here. */
+  fromAi: boolean;
+}
 
 function loadImage(url: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
@@ -38,7 +48,7 @@ function canvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContex
   return [c, ctx];
 }
 
-/** Draws the picture centred with a small margin, on white paper or transparent. */
+/** Draws the picture centred (contain) on white paper or transparent, RES × RES. */
 async function rgbaOf(url: string, paper: boolean): Promise<Rgba> {
   const img = await loadImage(url);
   const [, ctx] = canvas(RES, RES);
@@ -46,7 +56,7 @@ async function rgbaOf(url: string, paper: boolean): Promise<Rgba> {
     ctx.fillStyle = '#fff';
     ctx.fillRect(0, 0, RES, RES);
   }
-  const box = RES * 0.94;
+  const box = RES * 0.96;
   const scale = Math.min(box / img.naturalWidth, box / img.naturalHeight);
   const w = img.naturalWidth * scale;
   const h = img.naturalHeight * scale;
@@ -54,18 +64,20 @@ async function rgbaOf(url: string, paper: boolean): Promise<Rgba> {
   return { data: ctx.getImageData(0, 0, RES, RES).data, size: RES };
 }
 
-const cache = new Map<string, Promise<Uint8Array>>();
+const cache = new Map<string, Promise<LineArt>>();
 
-async function buildLineArt(hero: Hero, provider: LiveProvider | null): Promise<Uint8Array> {
+async function buildLineArt(hero: Hero, provider: LiveProvider | null): Promise<LineArt> {
   if (provider?.canGenerateImages) {
     try {
+      // Image-to-image: the hero picture itself is traced (needs a raster picture to send).
+      if (!isRasterDataUrl(hero.imageUrl)) throw new Error('no raster picture to trace');
       const url = await provider.generateImage({
         prompt: buildColoringPrompt(hero.characterBible),
-        negativePrompt: `${NEGATIVE_PROMPT}, color, shading, gray tones, hatching, thin sketchy lines, tiny details, background scenery`,
+        negativePrompt: `${NEGATIVE_PROMPT}, color, shading, gray tones, gradients, hatching, sketchy lines, solid black fills, frame, border`,
         aspectRatio: '1:1',
-        referenceImage: isRasterDataUrl(hero.imageUrl) ? hero.imageUrl : undefined,
+        referenceImage: hero.imageUrl,
       });
-      return lineArtFromImage(await rgbaOf(url, true), { isLineArt: true });
+      return { lines: lineArtFromImage(await rgbaOf(url, true), { isLineArt: true }), fromAi: true };
     } catch {
       // fall through to the in-browser tracing
     }
@@ -73,11 +85,11 @@ async function buildLineArt(hero: Hero, provider: LiveProvider | null): Promise<
   // Mock heroes: trace the transparent "sticker" (no background) – outlines of the hero only.
   const isMockArt = !isRasterDataUrl(hero.imageUrl);
   const image = isMockArt ? await rgbaOf(renderHeroCutout(heroArtInput(hero, hero.variant)), false) : await rgbaOf(hero.imageUrl, true);
-  return lineArtFromImage(image, { limit: isMockArt ? 20 : 40 });
+  return { lines: lineArtFromImage(image, { limit: isMockArt ? 20 : 40 }), fromAi: false };
 }
 
-/** Black line art of the hero (1 = ink, RES × RES). One AI drawing per hero per session. */
-export function heroLineArt(hero: Hero, provider: LiveProvider | null = getLiveProvider()): Promise<Uint8Array> {
+/** Line art of the hero (1 = ink, RES × RES). One AI drawing per hero per session. */
+function heroLineArt(hero: Hero, provider: LiveProvider | null = getLiveProvider()): Promise<LineArt> {
   const key = `${hero.id}|${hero.variant}|${hero.updatedAt}`;
   let pending = cache.get(key);
   if (!pending) {
@@ -88,56 +100,240 @@ export function heroLineArt(hero: Hero, provider: LiveProvider | null = getLiveP
   return pending;
 }
 
-/** Draws the line art so the drawing itself fills the target box (empty margins cropped away). */
-function drawInk(target: CanvasRenderingContext2D, lines: Uint8Array, x: number, y: number, side: number): void {
+interface Box {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** Draws the line art cropped to the drawing and fitted (contain, centred) into `box`. */
+function drawInk(target: CanvasRenderingContext2D, lines: Uint8Array, box: Box): void {
   const [c, ctx] = canvas(RES, RES);
   const img = ctx.createImageData(RES, RES);
   for (let i = 0; i < lines.length; i++) if (lines[i]) img.data.set([0, 0, 0, 255], i * 4);
   ctx.putImageData(img, 0, 0);
-  const box = inkBounds(lines, RES, Math.round(RES * 0.03)) ?? { x: 0, y: 0, side: RES };
+  const src = inkRect(lines, RES, Math.round(RES * 0.01)) ?? { x: 0, y: 0, w: RES, h: RES };
+  const scale = Math.min(box.w / src.w, box.h / src.h);
+  const w = src.w * scale;
+  const h = src.h * scale;
   target.imageSmoothingEnabled = true;
   target.imageSmoothingQuality = 'high';
-  target.drawImage(c, box.x, box.y, box.side, box.side, x, y, side, side);
+  target.drawImage(c, src.x, src.y, src.w, src.h, box.x + (box.w - w) / 2, box.y + (box.h - h) / 2, w, h);
+}
+
+/* ---------- Outline doodles for the scene (demo / traced heroes) ---------- */
+
+export function starPath(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number): void {
+  ctx.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const rad = i % 2 === 0 ? r : r * 0.45;
+    const a = -Math.PI / 2 + (i * Math.PI) / 5;
+    const x = cx + Math.cos(a) * rad;
+    const y = cy + Math.sin(a) * rad;
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  ctx.closePath();
+}
+
+function cloud(ctx: CanvasRenderingContext2D, x: number, y: number, s: number): void {
+  ctx.beginPath();
+  ctx.moveTo(x, y);
+  ctx.arc(x + s * 0.35, y - s * 0.05, s * 0.35, Math.PI, Math.PI * 1.75);
+  ctx.arc(x + s * 0.85, y - s * 0.3, s * 0.45, Math.PI * 1.2, Math.PI * 1.95);
+  ctx.arc(x + s * 1.4, y - s * 0.05, s * 0.33, Math.PI * 1.3, 0);
+  ctx.closePath();
+  ctx.stroke();
+}
+
+function flower(ctx: CanvasRenderingContext2D, x: number, y: number, s: number): void {
+  // stem + leaf
+  ctx.beginPath();
+  ctx.moveTo(x, y + s * 0.4);
+  ctx.quadraticCurveTo(x - s * 0.1, y + s * 1.1, x, y + s * 1.6);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.ellipse(x + s * 0.3, y + s * 1.05, s * 0.28, s * 0.12, -0.6, 0, Math.PI * 2);
+  ctx.stroke();
+  // petals + smiling centre
+  for (let i = 0; i < 6; i++) {
+    const a = (i * Math.PI) / 3;
+    ctx.beginPath();
+    ctx.arc(x + Math.cos(a) * s * 0.42, y + Math.sin(a) * s * 0.42, s * 0.26, 0, Math.PI * 2);
+    ctx.fillStyle = '#fff';
+    ctx.fill();
+    ctx.stroke();
+  }
+  ctx.beginPath();
+  ctx.arc(x, y, s * 0.24, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(x, y + s * 0.02, s * 0.12, 0.2 * Math.PI, 0.8 * Math.PI);
+  ctx.stroke();
+}
+
+function sun(ctx: CanvasRenderingContext2D, x: number, y: number, r: number): void {
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.stroke();
+  for (let i = 0; i < 10; i++) {
+    const a = (i * Math.PI) / 5;
+    ctx.beginPath();
+    ctx.moveTo(x + Math.cos(a) * r * 1.3, y + Math.sin(a) * r * 1.3);
+    ctx.lineTo(x + Math.cos(a) * r * 1.7, y + Math.sin(a) * r * 1.7);
+    ctx.stroke();
+  }
+}
+
+function grassTuft(ctx: CanvasRenderingContext2D, x: number, y: number, s: number): void {
+  ctx.beginPath();
+  ctx.moveTo(x - s * 0.5, y);
+  ctx.quadraticCurveTo(x - s * 0.4, y - s * 0.6, x - s * 0.6, y - s);
+  ctx.moveTo(x, y);
+  ctx.quadraticCurveTo(x + s * 0.05, y - s * 0.7, x, y - s * 1.2);
+  ctx.moveTo(x + s * 0.5, y);
+  ctx.quadraticCurveTo(x + s * 0.4, y - s * 0.6, x + s * 0.65, y - s);
+  ctx.stroke();
+}
+
+/** A light whimsical scene around a free centre area (where the hero stands). */
+function drawScene(ctx: CanvasRenderingContext2D, b: Box): void {
+  const u = b.h / 800;
+  ctx.save();
+  ctx.strokeStyle = INK;
+  ctx.fillStyle = '#fff';
+  ctx.lineWidth = 6 * u;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  const X = (f: number) => b.x + b.w * f;
+  const Y = (f: number) => b.y + b.h * f;
+  // ground: soft hills on both sides (the hero stands in the free middle)
+  ctx.beginPath();
+  ctx.moveTo(b.x, Y(0.78));
+  ctx.bezierCurveTo(X(0.1), Y(0.7), X(0.2), Y(0.8), X(0.3), Y(0.8));
+  ctx.moveTo(X(0.7), Y(0.8));
+  ctx.bezierCurveTo(X(0.8), Y(0.8), X(0.9), Y(0.7), b.x + b.w, Y(0.76));
+  ctx.stroke();
+  // sky
+  cloud(ctx, X(0.05), Y(0.2), 150 * u);
+  cloud(ctx, X(0.74), Y(0.16), 170 * u);
+  cloud(ctx, X(0.2), Y(0.42), 95 * u);
+  sun(ctx, X(0.9), Y(0.36), 38 * u);
+  for (const [fx, fy, r] of [
+    [0.32, 0.1, 26],
+    [0.68, 0.34, 22],
+    [0.08, 0.5, 18],
+    [0.92, 0.6, 20],
+    [0.3, 0.3, 16],
+    [0.62, 0.08, 18],
+  ] as const) {
+    starPath(ctx, X(fx), Y(fy), r * u);
+    ctx.stroke();
+  }
+  // front: flowers + grass
+  flower(ctx, X(0.1), Y(0.72), 52 * u);
+  flower(ctx, X(0.22), Y(0.8), 40 * u);
+  flower(ctx, X(0.82), Y(0.73), 50 * u);
+  flower(ctx, X(0.93), Y(0.82), 38 * u);
+  for (const fx of [0.04, 0.3, 0.7, 0.98]) grassTuft(ctx, X(fx), Y(0.96), 40 * u);
+  ctx.restore();
+}
+
+/** The drawing area: hero (+ scene when traced) inside box `b`. */
+function drawArt(ctx: CanvasRenderingContext2D, art: LineArt, b: Box): void {
+  if (art.fromAi) {
+    drawInk(ctx, art.lines, b);
+    return;
+  }
+  drawScene(ctx, b);
+  // hero stands in the middle, a bit larger than the scene elements
+  drawInk(ctx, art.lines, { x: b.x + b.w * 0.3, y: b.y + b.h * 0.04, w: b.w * 0.4, h: b.h * 0.94 });
 }
 
 async function ensureFonts(): Promise<void> {
   try {
-    await Promise.all([document.fonts.load('900 64px "Varela Round"'), document.fonts.load('700 28px Rubik')]);
+    await document.fonts.load('900 48px "Varela Round"');
   } catch {
     // system fonts are fine
   }
 }
 
-/** Only the line art on white (used for on-screen coloring). */
-export async function coloringSheet(hero: Hero, size = RES): Promise<string> {
-  const lines = await heroLineArt(hero);
-  const [c, ctx] = canvas(size, size);
-  ctx.fillStyle = '#fff';
-  ctx.fillRect(0, 0, size, size);
-  drawInk(ctx, lines, 0, 0, size);
-  return c.toDataURL('image/png');
+export interface ColoringSheet {
+  url: string;
+  width: number;
+  height: number;
 }
 
-/** Printable A4 page: title, big bold drawing centred on the page, friendly frame. */
+/** The drawing without the page frame (on-screen coloring). */
+export async function coloringSheet(hero: Hero): Promise<ColoringSheet> {
+  const art = await heroLineArt(hero);
+  const { width, height } = sheetSize(art);
+  const [c, ctx] = canvas(width, height);
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, width, height);
+  drawArt(ctx, art, { x: 24, y: 24, w: width - 48, h: height - 48 });
+  return { url: c.toDataURL('image/png'), width, height };
+}
+
+/** Printable A4 page (orientation follows the drawing): rounded frame, "דף צביעה" labels with outline stars, the scene inside. */
 export async function coloringPage(hero: Hero): Promise<string> {
-  const [lines] = await Promise.all([heroLineArt(hero), ensureFonts()]);
+  const [art] = await Promise.all([heroLineArt(hero), ensureFonts()]);
+  const { width: PAGE_W, height: PAGE_H } = pageSize(art);
   const [c, ctx] = canvas(PAGE_W, PAGE_H);
   ctx.fillStyle = '#fff';
   ctx.fillRect(0, 0, PAGE_W, PAGE_H);
+  const frame: Box = { x: 80, y: 80, w: PAGE_W - 160, h: PAGE_H - 160 };
+
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.roundRect(frame.x, frame.y, frame.w, frame.h, 32);
+  ctx.stroke();
+
+  ctx.fillStyle = INK;
   ctx.direction = 'rtl';
   ctx.textAlign = 'center';
-  ctx.fillStyle = INK;
-  ctx.font = '900 64px "Varela Round", Rubik, sans-serif';
-  ctx.fillText(`🖍️ צבעו את ${hero.name}!`, PAGE_W / 2, 140);
-  ctx.strokeStyle = INK;
-  ctx.lineWidth = 6;
-  ctx.beginPath();
-  ctx.roundRect(40, 40, PAGE_W - 80, PAGE_H - 80, 40);
-  ctx.stroke();
-  ctx.font = '700 24px Rubik, sans-serif';
-  ctx.fillStyle = '#9ca3af';
-  ctx.fillText('✨ נוצר במעבדת גיבורי-העל ✨', PAGE_W / 2, PAGE_H - 70);
-  const top = 200 + (PAGE_H - 200 - 110 - ART) / 2;
-  drawInk(ctx, lines, (PAGE_W - ART) / 2, top, ART);
+  ctx.textBaseline = 'middle';
+  ctx.font = '900 44px "Varela Round", Rubik, sans-serif';
+  const label = 'דף צביעה';
+  const star = (x: number, y: number, r = 20) => {
+    starPath(ctx, x, y, r);
+    ctx.lineWidth = 3;
+    ctx.stroke();
+  };
+  // top: centre + both corners (with stars), bottom: the hero's name
+  ctx.fillText(label, PAGE_W / 2, 42);
+  ctx.fillText(label, 190, 42);
+  ctx.fillText(label, PAGE_W - 190, 42);
+  star(325, 42);
+  star(PAGE_W - 325, 42);
+  ctx.fillText(hero.name, PAGE_W / 2, PAGE_H - 40);
+  // sides: rotated labels with stars above and below
+  for (const [x, rot] of [
+    [40, -Math.PI / 2],
+    [PAGE_W - 40, Math.PI / 2],
+  ] as const) {
+    ctx.save();
+    ctx.translate(x, PAGE_H / 2);
+    ctx.rotate(rot);
+    ctx.font = '900 38px "Varela Round", Rubik, sans-serif';
+    ctx.fillText(label, 0, 0);
+    ctx.restore();
+    star(x, PAGE_H / 2 - 150, 18);
+    star(x, PAGE_H / 2 + 150, 18);
+  }
+  // corner stars
+  for (const [x, y] of [
+    [40, PAGE_H - 60],
+    [100, PAGE_H - 34],
+    [PAGE_W - 40, PAGE_H - 60],
+    [PAGE_W - 100, PAGE_H - 34],
+  ] as const) {
+    star(x, y, 18);
+  }
+
+  drawArt(ctx, art, { x: frame.x + 30, y: frame.y + 24, w: frame.w - 60, h: frame.h - 48 });
   return c.toDataURL('image/png');
 }

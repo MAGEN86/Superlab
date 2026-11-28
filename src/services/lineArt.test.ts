@@ -28,12 +28,21 @@ describe('lineArt', () => {
     }
   });
 
-  it('keeps black line art from the AI, bold and closed', () => {
+  it('keeps AI line art faithful: lines and small details stay, small areas are NOT filled', () => {
     const data = new Uint8ClampedArray(SIZE * SIZE * 4).fill(255);
-    for (let x = 10; x < 118; x++) data.set([20, 20, 20, 255], (60 * SIZE + x) * 4); // 1-px line
+    const ink = (x: number, y: number) => data.set([20, 20, 20, 255], (y * SIZE + x) * 4);
+    for (let x = 10; x < 118; x++) ink(x, 60); // long 1-px line
+    // a tiny closed "stone" (5×5 outline) – a detail kids should be able to color
+    for (let k = 0; k < 5; k++) {
+      ink(90 + k, 90);
+      ink(90 + k, 94);
+      ink(90, 90 + k);
+      ink(94, 90 + k);
+    }
     const lines = lineArtFromImage({ data, size: SIZE }, { isLineArt: true });
-    expect(lines[59 * SIZE + 64]).toBe(1); // thickened above
-    expect(lines[61 * SIZE + 64]).toBe(1); // and below
+    expect(lines[60 * SIZE + 64]).toBe(1);
+    expect(lines[90 * SIZE + 92]).toBe(1); // stone outline kept
+    expect(lines[92 * SIZE + 92]).toBe(0); // inside of the stone stays white
   });
 
   it('removes specks, thickens lines and fills holes too small to color', () => {
@@ -64,13 +73,13 @@ describe('floodFill', () => {
   });
 });
 
-describe('inkBounds', () => {
-  it('finds a padded square around the drawing', async () => {
-    const { inkBounds } = await import('./lineArt');
+describe('inkRect', () => {
+  it('finds a padded rectangle around the drawing', async () => {
+    const { inkRect } = await import('./lineArt');
     const mask = new Uint8Array(100 * 100);
     mask[40 * 100 + 30] = 1;
     mask[60 * 100 + 50] = 1;
-    expect(inkBounds(mask, 100, 2)).toEqual({ x: 28, y: 38, side: 25 });
-    expect(inkBounds(new Uint8Array(16), 4)).toBeNull();
+    expect(inkRect(mask, 100, 2)).toEqual({ x: 28, y: 38, w: 25, h: 25 });
+    expect(inkRect(new Uint8Array(16), 4)).toBeNull();
   });
 });

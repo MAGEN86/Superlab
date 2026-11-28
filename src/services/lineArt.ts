@@ -176,18 +176,20 @@ export interface LineArtOptions {
 export function lineArtFromImage(image: Rgba, options: LineArtOptions = {}): Uint8Array {
   const { size } = image;
   const unit = size / 512; // tuned at 512 px
-  let ink = options.isLineArt
-    ? darkPixels(image)
-    : threshold(edgeMagnitude(image, Math.max(1, Math.round(unit * 1.5))), options.limit ?? 34);
+  if (options.isLineArt) {
+    // AI line art is already clean: keep every small detail (spots, stones), only drop dust and
+    // make hairlines printable. Never fill small pockets here (see .claude/skills/coloring-page).
+    const ink = removeSmall(darkPixels(image), size, Math.max(2, Math.round(6 * unit * unit)));
+    return thicken(ink, size, unit >= 2 ? 1 : 0);
+  }
+  let ink = threshold(edgeMagnitude(image, Math.max(1, Math.round(unit * 1.5))), options.limit ?? 34);
   ink = removeSmall(ink, size, Math.round(28 * unit * unit));
-  // Bold but not heavy: AI line art gets ~1 px (at 512) extra; traced edges are already wide enough.
-  ink = thicken(ink, size, options.isLineArt ? Math.max(1, Math.round(unit)) : 0);
   ink = fillSmallPockets(ink, size, Math.round(70 * unit * unit));
   return ink;
 }
 
-/** Bounding box of the ink (null when empty), padded by `pad` pixels and made square. */
-export function inkBounds(mask: Uint8Array, size: number, pad = 0): { x: number; y: number; side: number } | null {
+/** Bounding rectangle of the ink (null when empty), padded by `pad` pixels and clamped to the image. */
+export function inkRect(mask: Uint8Array, size: number, pad = 0): { x: number; y: number; w: number; h: number } | null {
   let minX = size;
   let minY = size;
   let maxX = -1;
@@ -202,9 +204,7 @@ export function inkBounds(mask: Uint8Array, size: number, pad = 0): { x: number;
     }
   }
   if (maxX < 0) return null;
-  const side = Math.min(size, Math.max(maxX - minX, maxY - minY) + 1 + pad * 2);
-  const cx = (minX + maxX) / 2;
-  const cy = (minY + maxY) / 2;
-  const clamp = (v: number) => Math.max(0, Math.min(size - side, Math.round(v - side / 2)));
-  return { x: clamp(cx), y: clamp(cy), side };
+  const x = Math.max(0, minX - pad);
+  const y = Math.max(0, minY - pad);
+  return { x, y, w: Math.min(size, maxX + pad + 1) - x, h: Math.min(size, maxY + pad + 1) - y };
 }

@@ -49,8 +49,9 @@ src/
     download.ts          Download hero image (SVG → PNG) and whole story as .zip (built-in zip writer, UTF-8 names)
     speechService.ts     Gemini TTS for "הקרא לי" (PLAIN Hebrew text only – no "Say …:" style, it gets read aloud; cache, 1 retry, prefetch).
                          Uses getSpeechProvider(): any Gemini key, even in demo mode. Device voice ONLY if it is Hebrew.
-    activityPages.ts     Coloring page (A4 PNG): AI line art when live images are on, else traced in-browser; 1024 px,
-                         bold lines (thicken), no specks, tiny holes filled. (Dot-to-dot was removed on request.)
+    activityPages.ts     Coloring page = the hero picture itself converted to line art by the AI (image-to-image,
+                         same composition & details) – see .claude/skills/coloring-page. Without AI: traced hero +
+                         canvas scene doodles. Frame with "דף צביעה" labels + stars; page orientation follows the art.
     lineArt.ts           Pure image algorithms (edges, dark-line extraction, thicken, cleanup) – unit tested
     fill.ts              Tap-to-color bucket fill (walls from the original line art)
     print.ts             Print one image on an A4 page via a hidden iframe

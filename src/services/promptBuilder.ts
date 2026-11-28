@@ -158,12 +158,15 @@ export function buildHeroImagePrompt(bible: CharacterBible): string {
 
 /** Fixed anchor for printable pages – replaces the color style anchor (a coloring page must have no color). */
 export const COLORING_PAGE_ANCHOR =
-  "simple black and white coloring book page for children aged 3 to 6, very thick bold black outlines like a marker, clean closed shapes, large simple areas to color, few details, no shading, no hatching, no gray, no color, no text, pure white background, kid-friendly";
+  'clean black outlines of medium even thickness, closed shapes, pure white fills, no shading, no gray, no hatching, no gradients, no solid black areas, no text, no frame, white background, kid-friendly';
 
-/** Line-art prompt for the coloring page / dot-to-dot (same character, from the CharacterBible). */
+/**
+ * Coloring page = the hero picture itself, traced (see .claude/skills/coloring-page).
+ * Sent together with the hero image as reference: keep composition, pose, background and every detail.
+ */
 export function buildColoringPrompt(bible: CharacterBible): string {
   return sanitizePrompt(
-    `${bible.visualSummary} ${bible.costumeAndGear} Full body, centered, facing the viewer, cute simplified cartoon version, the whole character visible with space around it. Same character design as the reference image. ${COLORING_PAGE_ANCHOR}.`,
+    `Convert this exact image into a black and white coloring book page. Keep the exact same composition, framing, pose, character design, background and every object (${bible.visualSummary} ${bible.costumeAndGear}) - trace it faithfully, do not redraw, simplify or move anything. Turn colors, glows and textures into clean closed outline shapes (spots, stones and patterns become outlined areas to color). ${COLORING_PAGE_ANCHOR}.`,
   );
 }
 
