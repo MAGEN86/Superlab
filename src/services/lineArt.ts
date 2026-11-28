@@ -180,7 +180,8 @@ export function lineArtFromImage(image: Rgba, options: LineArtOptions = {}): Uin
     ? darkPixels(image)
     : threshold(edgeMagnitude(image, Math.max(1, Math.round(unit * 1.5))), options.limit ?? 34);
   ink = removeSmall(ink, size, Math.round(28 * unit * unit));
-  ink = thicken(ink, size, Math.max(1, Math.round(unit * (options.isLineArt ? 1.5 : 1.2))));
+  // Bold but not heavy: AI line art gets ~1 px (at 512) extra; traced edges are already wide enough.
+  ink = thicken(ink, size, options.isLineArt ? Math.max(1, Math.round(unit)) : 0);
   ink = fillSmallPockets(ink, size, Math.round(70 * unit * unit));
   return ink;
 }

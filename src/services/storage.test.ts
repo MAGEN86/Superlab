@@ -70,8 +70,8 @@ describe('storage', () => {
   });
 
   it('stores parent settings with defaults', () => {
-    expect(loadSettings()).toEqual({ demoMode: false, ttsVoice: 'Kore' });
-    saveSettings({ demoMode: true, ttsVoice: 'Kore' });
+    expect(loadSettings()).toEqual({ demoMode: false, ttsVoice: 'Kore', sounds: true });
+    saveSettings({ demoMode: true, ttsVoice: 'Kore', sounds: true });
     expect(loadSettings().demoMode).toBe(true);
   });
 

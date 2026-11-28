@@ -19,3 +19,20 @@ describe('creator options', () => {
     for (const p of POWERS) expect(p.labelEn).toMatch(/^[a-zA-Z ,'-]+$/);
   });
 });
+
+describe('outfit, gear and personality options', () => {
+  it('has many wear + gear items, unique, kid-safe (safety softening leaves them unchanged)', async () => {
+    const { GEAR, OUTFIT, PERSONALITY_IDEAS, WEAR } = await import('./options');
+    const { softenText } = await import('../services/safety');
+    expect(WEAR.length).toBeGreaterThanOrEqual(15);
+    expect(GEAR.length).toBeGreaterThanOrEqual(12);
+    expect(OUTFIT).toHaveLength(WEAR.length + GEAR.length);
+    expect(new Set(OUTFIT.map((o) => o.labelHe)).size).toBe(OUTFIT.length);
+    for (const o of OUTFIT) {
+      expect(softenText(o.labelHe)).toBe(o.labelHe);
+      expect(o.labelEn).toMatch(/^[a-zA-Z ,'/-]+$/);
+    }
+    expect(PERSONALITY_IDEAS.length).toBeGreaterThanOrEqual(15);
+    for (const p of PERSONALITY_IDEAS) expect(p.lastIndexOf(' ')).toBeGreaterThan(0); // "text emoji"
+  });
+});

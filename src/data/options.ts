@@ -77,15 +77,46 @@ export const POWERS: readonly LabeledOption[] = [
   { id: 'magic-song', labelHe: 'שירת קסם', labelEn: 'magic singing that fills the air with glowing music notes', emoji: '🎵' },
 ];
 
-export const OUTFIT: readonly LabeledOption[] = [
+/** What the hero wears. */
+export const WEAR: readonly LabeledOption[] = [
   { id: 'cape', labelHe: 'גלימה', labelEn: 'a flowing superhero cape', emoji: '🦸' },
   { id: 'mask', labelHe: 'מסכה', labelEn: 'a hero eye mask', emoji: '🎭' },
-  { id: 'armor', labelHe: 'שריון', labelEn: 'shiny lightweight armor', emoji: '🛡️' },
+  { id: 'armor', labelHe: 'שריון', labelEn: 'shiny lightweight armor', emoji: '🦾' },
   { id: 'goggles', labelHe: 'משקפי טייס', labelEn: 'glowing pilot / night-vision goggles', emoji: '🥽' },
+  { id: 'belt', labelHe: 'חגורה עם סמל', labelEn: 'a hero belt with an emblem buckle', emoji: '🎖️' },
+  { id: 'helmet', labelHe: 'קסדה', labelEn: 'a shiny hero helmet', emoji: '🪖' },
+  { id: 'crown', labelHe: 'כתר', labelEn: 'a small golden crown', emoji: '👑' },
+  { id: 'wizard-hat', labelHe: 'כובע קוסם', labelEn: 'a starry wizard hat', emoji: '🎩' },
+  { id: 'power-gloves', labelHe: 'כפפות כוח', labelEn: 'glowing power gloves', emoji: '🧤' },
+  { id: 'jump-boots', labelHe: 'מגפי קפיצה', labelEn: 'bouncy spring boots', emoji: '👢' },
+  { id: 'sneakers', labelHe: 'נעלי ריצה', labelEn: 'lightning-fast sneakers', emoji: '👟' },
+  { id: 'scarf', labelHe: 'צעיף מתנופף', labelEn: 'a long flowing scarf', emoji: '🧣' },
+  { id: 'ninja', labelHe: "חליפת נינג'ה", labelEn: 'a sleek ninja suit', emoji: '🥷' },
+  { id: 'space-suit', labelHe: 'חליפת חלל', labelEn: 'a shiny space suit', emoji: '🧑‍🚀' },
+  { id: 'sunglasses', labelHe: 'משקפי שמש', labelEn: 'cool sunglasses', emoji: '🕶️' },
+  { id: 'robot-wings', labelHe: 'כנפיים מכניות', labelEn: 'mechanical robot wings', emoji: '🪽' },
+];
+
+/** Hero weapons & gadgets – always toy-like / magical and glowing (light action, see CLAUDE.md). */
+export const GEAR: readonly LabeledOption[] = [
   { id: 'magic-sword', labelHe: 'חרב קסומה', labelEn: 'a glowing magic sword', emoji: '🗡️' },
   { id: 'club', labelHe: 'נבוט', labelEn: 'a chunky cartoon wooden club', emoji: '🪵' },
-  { id: 'belt', labelHe: 'חגורה עם סמל', labelEn: 'a hero belt with an emblem buckle', emoji: '🎖️' },
+  { id: 'shield', labelHe: 'מגן', labelEn: 'a round hero shield with an emblem', emoji: '🛡️' },
+  { id: 'wand', labelHe: 'שרביט קסמים', labelEn: 'a sparkling magic wand', emoji: '🪄' },
+  { id: 'bow', labelHe: 'קשת זוהרת', labelEn: 'a glowing toy bow with soft star arrows', emoji: '🏹' },
+  { id: 'hammer', labelHe: 'פטיש ענק', labelEn: 'a giant cartoon hammer', emoji: '🔨' },
+  { id: 'trident', labelHe: 'קלשון ים', labelEn: 'a glowing ocean trident', emoji: '🔱' },
+  { id: 'boomerang', labelHe: 'בומרנג', labelEn: 'a colorful boomerang', emoji: '🪃' },
+  { id: 'lasso', labelHe: 'חבל קסם', labelEn: 'a glowing magic lasso rope', emoji: '🪢' },
+  { id: 'bubble-blaster', labelHe: 'מפזר בועות', labelEn: 'a toy bubble blaster', emoji: '🫧' },
+  { id: 'yoyo', labelHe: 'יו-יו ענק', labelEn: 'a giant glowing yo-yo', emoji: '🪀' },
+  { id: 'jetpack', labelHe: 'תרמיל סילון', labelEn: 'a rocket jetpack', emoji: '🚀' },
+  { id: 'gadget-watch', labelHe: "שעון גאדג'טים", labelEn: 'a gadget watch with a hologram screen', emoji: '⌚' },
+  { id: 'magic-book', labelHe: 'ספר לחשים', labelEn: 'a glowing spell book', emoji: '📖' },
 ];
+
+/** All outfit items (wear + gear) – the hero keeps them in one `outfit` list. */
+export const OUTFIT: readonly LabeledOption[] = [...WEAR, ...GEAR];
 
 export interface ColorOption {
   hex: string;
@@ -125,7 +156,26 @@ export const FUSION_LAYOUTS: readonly { id: FusionLayout; emoji: string }[] = [
   { id: 'free', emoji: '🌀' },
 ];
 
-export const PERSONALITY_IDEAS = ['אוהב לרקוד 💃', 'קצת שובב 😜', 'אמיץ מאוד 🦁', 'מצחיק את כולם 🤣', 'חכם וסקרן 🤓'];
+export const PERSONALITY_IDEAS = [
+  'אוהב לרקוד 💃',
+  'קצת שובב 😜',
+  'אמיץ מאוד 🦁',
+  'מצחיק את כולם 🤣',
+  'חכם וסקרן 🤓',
+  'חברותי ונדיב 🤗',
+  'ביישן אבל אמיץ 🙈',
+  'אוהב ממתקים 🍭',
+  'תמיד רעב 🍕',
+  'שר כל הזמן 🎤',
+  'מבולגן ומצחיק 🌪️',
+  'רגוע ושקט 🧘',
+  'אלוף בדיחות 🃏',
+  'ממציא גאון 🔧',
+  'אוהב טבע 🌳',
+  'ישנוני וחמוד 😴',
+  'מהיר ונמרץ ⚡',
+  'מנהיג אמיתי 🏅',
+];
 
 export const LOADING_MESSAGES = [
   '🧪 מערבבים את החיות במעבדה...',

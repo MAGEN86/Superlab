@@ -51,7 +51,7 @@ describe('buildCharacterBible (Hebrew input → English bible)', () => {
     expect(bible.visualSummary).toContain(FALLBACK_ANIMAL);
     expect(bible.costumeAndGear).toContain('ice');
     expect(bible.costumeAndGear).toContain(FALLBACK_POWER);
-    expect(bible.costumeAndGear).toContain('shiny crown');
+    expect(bible.costumeAndGear).toContain('golden crown');
   });
 
   it('prefers live translations for free-text items', () => {

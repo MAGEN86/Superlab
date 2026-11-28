@@ -16,10 +16,12 @@ export interface AppSettings {
   demoMode: boolean;
   /** Gemini prebuilt voice for "הקרא לי". */
   ttsVoice: string;
+  /** Lab sound effects (pops, whooshes, fanfare). */
+  sounds: boolean;
 }
 
 export const DEFAULT_TTS_VOICE = 'Kore';
-const DEFAULT_SETTINGS: AppSettings = { demoMode: false, ttsVoice: DEFAULT_TTS_VOICE };
+const DEFAULT_SETTINGS: AppSettings = { demoMode: false, ttsVoice: DEFAULT_TTS_VOICE, sounds: true };
 
 function readJson<T>(key: string, fallback: T): T {
   try {

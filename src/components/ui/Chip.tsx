@@ -1,5 +1,6 @@
 import { motion } from 'framer-motion';
 import { Check, X } from 'lucide-react';
+import { playSound } from '../../services/sound';
 
 interface ChipProps {
   emoji: string;
@@ -17,7 +18,10 @@ export function Chip({ emoji, label, selected, onToggle, onRemove }: ChipProps) 
       <motion.button
         type="button"
         aria-pressed={selected}
-        onClick={onToggle}
+        onClick={() => {
+          playSound(selected ? 'unpop' : 'pop');
+          onToggle();
+        }}
         whileTap={{ scale: 0.95 }}
         animate={{ scale: selected ? 1.05 : 1 }}
         transition={{ type: 'spring', stiffness: 300, damping: 20 }}

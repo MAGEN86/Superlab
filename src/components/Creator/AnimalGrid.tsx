@@ -3,6 +3,7 @@ import { Check, X } from 'lucide-react';
 import { useState } from 'react';
 import { ANIMALS, CUSTOM_ANIMAL_EMOJI } from '../../data/options';
 import type { AnimalChoice } from '../../types/hero';
+import { playSound } from '../../services/sound';
 
 export type AnimalSlots = [AnimalChoice | null, AnimalChoice | null];
 
@@ -89,7 +90,10 @@ export function AnimalGrid({ value, onChange }: AnimalGridProps) {
               key={animal.id}
               type="button"
               aria-pressed={picked}
-              onClick={() => place(animal)}
+              onClick={() => {
+                playSound('pop');
+                place(animal);
+              }}
               whileTap={{ scale: 0.9 }}
               transition={{ type: 'spring', stiffness: 300, damping: 20 }}
               className={`relative flex min-h-[84px] flex-col items-center justify-center gap-1 rounded-2xl border-[3px] text-sm font-bold ${

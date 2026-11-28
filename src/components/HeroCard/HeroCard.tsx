@@ -1,11 +1,14 @@
 import { motion, useReducedMotion } from 'framer-motion';
+import { useEffect } from 'react';
 import { Pencil, RefreshCw } from 'lucide-react';
 import { OUTFIT, POWERS } from '../../data/options';
 import { downloadHeroImage } from '../../services/download';
 import type { Hero } from '../../types/hero';
 import { Button3D } from '../ui/Button3D';
+import { playSound } from '../../services/sound';
 import { Confetti } from '../ui/Confetti';
 import { DownloadButton } from '../ui/DownloadButton';
+import { HoloCard } from './HoloCard';
 import { StarRating } from '../ui/StarRating';
 
 export type HeroActivity = 'story' | 'color';
@@ -32,6 +35,10 @@ const ACTIVITIES: readonly { id: HeroActivity; emoji: string; label: string; hin
 export function HeroCard({ hero, onActivity, onRegenerate, onEdit }: HeroCardProps) {
   const reduceMotion = useReducedMotion();
   const [a, b] = hero.animals;
+  // Ta-da! A short fanfare when the card appears.
+  useEffect(() => {
+    playSound('fanfare');
+  }, [hero.id]);
   const tags = [
     ...hero.powers.map((p) => ({ key: `p-${p}`, text: `${emojiOf(p, POWERS, '🌟')} ${p}`, cls: 'bg-lab-purple text-white' })),
     ...hero.outfit.map((o) => ({ key: `o-${o}`, text: `${emojiOf(o, OUTFIT, '🎁')} ${o}`, cls: 'bg-lab-sky' })),
@@ -55,7 +62,7 @@ export function HeroCard({ hero, onActivity, onRegenerate, onEdit }: HeroCardPro
       </motion.header>
 
       {/* The big picture */}
-      <div className="relative mx-auto" style={{ width: 'min(100%, calc(100svh - 250px), 860px)', minWidth: 'min(100%, 300px)' }}>
+      <div className="relative mx-auto" style={{ width: 'min(100%, calc(100svh - 290px), 820px)', minWidth: 'min(100%, 300px)' }}>
         <motion.div
           aria-hidden
           className="absolute -inset-2 rounded-[2.5rem] blur-lg sm:-inset-3"
@@ -63,15 +70,17 @@ export function HeroCard({ hero, onActivity, onRegenerate, onEdit }: HeroCardPro
           animate={reduceMotion ? undefined : { opacity: [0.45, 0.85, 0.45], scale: [0.99, 1.02, 0.99] }}
           transition={{ duration: 3.5, ease: 'easeInOut', repeat: Infinity }}
         />
-        <motion.img
-          src={hero.imageUrl}
-          alt={`ציור של ${hero.name}`}
-          initial={{ scale: 0.6, rotate: -8, opacity: 0 }}
-          animate={{ scale: 1, rotate: 0, opacity: 1 }}
-          transition={{ type: 'spring', stiffness: 220, damping: 16 }}
-          className="relative aspect-square w-full rounded-[2rem] border-4 border-lab-ink bg-white object-cover shadow-soft"
-        />
-        <span className="absolute top-3 start-3 rounded-full bg-white/90 px-3 py-1 text-sm font-bold shadow-sm">✅ נשמר בגלריה</span>
+        {/* Card "flips in" like a newly pulled collectible card, then tilts with the pointer */}
+        <motion.div
+          initial={reduceMotion ? false : { rotateY: 180, scale: 0.6, opacity: 0 }}
+          animate={{ rotateY: 0, scale: 1, opacity: 1 }}
+          transition={{ type: 'spring', stiffness: 120, damping: 14 }}
+          style={{ transformPerspective: 1200 }}
+          className="relative"
+        >
+          <HoloCard hero={hero} />
+        </motion.div>
+        <span className="absolute top-5 start-5 rounded-full bg-white/90 px-3 py-1 text-sm font-bold shadow-sm">✅ נשמר בגלריה</span>
         <Confetti />
       </div>
 
@@ -117,6 +126,9 @@ export function HeroCard({ hero, onActivity, onRegenerate, onEdit }: HeroCardPro
         <div className="flex flex-col gap-3">
           <h3 className="font-display text-2xl font-black">🦸 הכירו את {hero.name}</h3>
           <p className="text-lg leading-relaxed sm:text-xl">{hero.description}</p>
+          <p className="w-fit rounded-2xl border-[3px] border-lab-pink bg-lab-pink/10 px-3 py-1 text-lg font-bold">
+            😄 האופי: {hero.personality?.trim() || 'עליז, אמיץ וקצת שובב'}
+          </p>
           {tags.length > 0 && (
             <ul className="flex flex-wrap gap-2" aria-label="כוחות ואביזרים">
               {tags.map((t) => (

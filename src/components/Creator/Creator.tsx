@@ -1,10 +1,12 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowLeft, ArrowRight, Dices, Repeat2, Rocket, Wand2 } from 'lucide-react';
 import { useState } from 'react';
-import { ANIMALS, ART_STYLES, OUTFIT, PERSONALITY_IDEAS, POWERS } from '../../data/options';
+import { ANIMALS, ART_STYLES, GEAR, PERSONALITY_IDEAS, POWERS, WEAR } from '../../data/options';
 import { suggestHeroName } from '../../services/aiService';
+import { playSound } from '../../services/sound';
 import type { AnimalChoice, ArtStyle, FusionLayout, HeroDraft } from '../../types/hero';
 import { Button3D } from '../ui/Button3D';
+import { LabGuide } from '../ui/LabGuide';
 import { AnimalGrid, type AnimalSlots } from './AnimalGrid';
 import { ColorPicker } from './ColorPicker';
 import { MultiChipPicker } from './MultiChipPicker';
@@ -16,10 +18,12 @@ interface CreatorProps {
 }
 
 const STEPS = [
-  { emoji: '🧬', title: 'בחרו שתי חיות' },
-  { emoji: '⚡', title: 'איזה כוחות-על?' },
-  { emoji: '🦸', title: 'מה הגיבור לובש?' },
-  { emoji: '🏷️', title: 'שם וסגנון' },
+  { emoji: '🧬', title: 'בחרו שתי חיות', tips: ['בחרו שתי חיות, ואני אערבב אותן במבחנה! 🧪', 'לא מחליטים? לחצו על "הפתע אותי" 🎲', 'החיה הראשונה נותנת ראש וידיים, השנייה – רגליים!'] },
+  { emoji: '⚡', title: 'איזה כוחות-על?', tips: ['איזה כוחות יהיו לגיבור? אפשר כמה שרוצים!', 'יש לכם רעיון משלכם? לחצו על "משהו אחר" ✨'] },
+  { emoji: '🦸', title: 'מה הגיבור לובש?', tips: ['גלימה? כתר? חליפת חלל? אתם המעצבים! 👗', 'בחרו עד 3 צבעים לתלבושת 🎨'] },
+  { emoji: '⚔️', title: "נשקים וגאדג'טים", tips: ['כל נשק אצלנו הוא צעצוע קסום וזוהר ✨', "לא חייבים נשק – גם גאדג'ט מגניב מספיק! ⌚"] },
+  { emoji: '😄', title: 'איזה אופי יש לגיבור?', tips: ['איך הגיבור מתנהג? בחרו אופי אחד או כתבו בעצמכם!', 'האופי ישפיע על הסיפורים שלו 📖'] },
+  { emoji: '🏷️', title: 'שם וסגנון', tips: ['איך קוראים לגיבור? אפשר לבקש ממני רעיון 🪄', 'בחרו סגנון ציור – ואז שגרו! 🚀'] },
 ] as const;
 
 /** Step-by-step hero builder: one simple question per screen, big next / back buttons. */
@@ -34,7 +38,6 @@ export function Creator({ initial, onLaunch }: CreatorProps) {
   const [outfit, setOutfit] = useState<string[]>(initial?.outfit ?? []);
   const [colors, setColors] = useState<string[]>(initial?.colors ?? ['#ef4444', '#2563eb', '#facc15']);
   const [personality, setPersonality] = useState(initial?.personality ?? '');
-  const [showPersonality, setShowPersonality] = useState(Boolean(initial?.personality));
   const [nameAttempt, setNameAttempt] = useState(0);
 
   const [first, second] = animals;
@@ -42,6 +45,7 @@ export function Creator({ initial, onLaunch }: CreatorProps) {
   const isLast = step === STEPS.length - 1;
 
   const goTo = (next: number) => {
+    playSound('whoosh');
     setDirection(next > step ? 1 : -1);
     setStep(next);
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -52,6 +56,7 @@ export function Creator({ initial, onLaunch }: CreatorProps) {
     let j = Math.floor(Math.random() * (ANIMALS.length - 1));
     if (j >= i) j++;
     setAnimals([ANIMALS[i], ANIMALS[j]]);
+    playSound('sparkle');
   };
 
   const buildDraft = (): HeroDraft | null =>
@@ -71,13 +76,17 @@ export function Creator({ initial, onLaunch }: CreatorProps) {
   const suggest = () => {
     const draft = buildDraft();
     if (!draft) return;
+    playSound('sparkle');
     setName(suggestHeroName(draft, nameAttempt));
     setNameAttempt((n) => n + 1);
   };
 
   const launch = () => {
     const draft = buildDraft();
-    if (draft) onLaunch(draft);
+    if (draft) {
+      playSound('sparkle');
+      onLaunch(draft);
+    }
   };
 
   const layoutText = (a: AnimalChoice, b: AnimalChoice) =>
@@ -95,24 +104,26 @@ export function Creator({ initial, onLaunch }: CreatorProps) {
           const done = i < step;
           const current = i === step;
           return (
-            <li key={s.title} className="flex items-center gap-2 sm:gap-4">
+            <li key={s.title} className="flex items-center gap-1 sm:gap-3">
               <button
                 type="button"
                 onClick={() => (done || (i > step && ready) ? goTo(i) : undefined)}
                 disabled={!done && !(i > step && ready)}
                 aria-current={current ? 'step' : undefined}
                 aria-label={`שלב ${i + 1}: ${s.title}`}
-                className={`flex size-12 items-center justify-center rounded-full border-[3px] text-2xl transition-all sm:size-14 ${
+                className={`flex size-11 items-center justify-center rounded-full border-[3px] text-xl transition-all sm:size-14 sm:text-2xl ${
                   current ? 'scale-110 border-lab-ink bg-lab-yellow shadow-pop-sm' : done ? 'border-lab-ink bg-lab-green' : 'border-lab-ink/20 bg-white opacity-60'
                 }`}
               >
                 <span aria-hidden>{done ? '✅' : s.emoji}</span>
               </button>
-              {i < STEPS.length - 1 && <span className={`h-1 w-4 rounded-full sm:w-10 ${done ? 'bg-lab-green' : 'bg-lab-ink/15'}`} aria-hidden />}
+              {i < STEPS.length - 1 && <span className={`h-1 w-2 rounded-full sm:w-8 ${done ? 'bg-lab-green' : 'bg-lab-ink/15'}`} aria-hidden />}
             </li>
           );
         })}
       </ol>
+
+      <LabGuide tips={STEPS[step].tips} />
 
       <section className="card-comic overflow-hidden p-4 sm:p-6">
         <h2 className="font-display mb-5 text-center text-3xl font-black sm:text-4xl">
@@ -180,11 +191,12 @@ export function Creator({ initial, onLaunch }: CreatorProps) {
             {step === 2 && (
               <>
                 <MultiChipPicker
-                  options={OUTFIT}
+                  options={WEAR}
                   selected={outfit}
                   onChange={setOutfit}
-                  addPlaceholder="איזה אביזר עוד?"
+                  addPlaceholder="מה עוד הוא לובש?"
                   customEmoji="🎁"
+                  knownLabels={GEAR.map((g) => g.labelHe)}
                 />
                 <div className="flex flex-col items-center gap-3 border-t-2 border-dashed border-lab-ink/15 pt-5">
                   <p className="text-lg font-bold">🎨 צבעי התלבושת (עד 3)</p>
@@ -194,6 +206,58 @@ export function Creator({ initial, onLaunch }: CreatorProps) {
             )}
 
             {step === 3 && (
+              <MultiChipPicker
+                options={GEAR}
+                selected={outfit}
+                onChange={setOutfit}
+                addPlaceholder="איזה גאדג'ט המצאתם?"
+                customEmoji="✨"
+                knownLabels={WEAR.map((w) => w.labelHe)}
+                allowCustom={false}
+              />
+            )}
+
+            {step === 4 && (
+              <div className="flex flex-col items-center gap-4">
+                <div className="grid w-full grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3">
+                  {PERSONALITY_IDEAS.map((idea) => {
+                    const chosen = personality === idea;
+                    const cut = idea.lastIndexOf(' ');
+                    const emoji = idea.slice(cut + 1);
+                    return (
+                      <motion.button
+                        key={idea}
+                        type="button"
+                        aria-pressed={chosen}
+                        onClick={() => {
+                          playSound(chosen ? 'unpop' : 'pop');
+                          setPersonality(chosen ? '' : idea);
+                        }}
+                        whileTap={{ scale: 0.94 }}
+                        className={`flex min-h-[64px] items-center gap-2 rounded-2xl border-[3px] px-3 text-start text-base font-bold sm:text-lg ${
+                          chosen ? 'border-lab-ink bg-lab-pink text-white ring-4 ring-lab-yellow' : 'border-lab-ink/30 bg-white hover:bg-lab-cream'
+                        }`}
+                      >
+                        <span className="text-3xl" aria-hidden>
+                          {emoji}
+                        </span>
+                        <span>{idea.slice(0, cut)}</span>
+                      </motion.button>
+                    );
+                  })}
+                </div>
+                <input
+                  className="input-kid max-w-xl text-center"
+                  placeholder="✏️ או כתבו אופי משלכם..."
+                  value={PERSONALITY_IDEAS.includes(personality) ? '' : personality}
+                  maxLength={40}
+                  onChange={(e) => setPersonality(e.target.value)}
+                  aria-label="אופי מיוחד משלכם"
+                />
+              </div>
+            )}
+
+            {step === 5 && (
               <>
                 <div className="mx-auto flex w-full max-w-xl flex-col gap-3 sm:flex-row">
                   <input
@@ -216,7 +280,10 @@ export function Creator({ initial, onLaunch }: CreatorProps) {
                       key={s.id}
                       type="button"
                       aria-pressed={artStyle === s.id}
-                      onClick={() => setArtStyle(s.id)}
+                      onClick={() => {
+                        playSound('pop');
+                        setArtStyle(s.id);
+                      }}
                       whileTap={{ scale: 0.95 }}
                       className={`flex min-h-[96px] flex-col items-center justify-center rounded-2xl border-[3px] p-2 font-bold ${
                         artStyle === s.id ? 'border-lab-ink bg-lab-purple text-white ring-4 ring-lab-yellow' : 'border-lab-ink/30 bg-white'
@@ -231,34 +298,6 @@ export function Creator({ initial, onLaunch }: CreatorProps) {
                   ))}
                 </div>
 
-                {showPersonality ? (
-                  <div className="flex flex-col items-center gap-3">
-                    <input
-                      className="input-kid max-w-xl"
-                      placeholder="למשל: אוהב לרקוד, קצת שובב..."
-                      value={personality}
-                      maxLength={40}
-                      onChange={(e) => setPersonality(e.target.value)}
-                      aria-label="אופי מיוחד"
-                    />
-                    <div className="flex flex-wrap justify-center gap-2">
-                      {PERSONALITY_IDEAS.map((idea) => (
-                        <button
-                          key={idea}
-                          type="button"
-                          onClick={() => setPersonality(idea)}
-                          className="min-h-[48px] rounded-full border-2 border-lab-ink/30 bg-lab-cream px-4 text-base font-bold hover:bg-lab-yellow"
-                        >
-                          {idea}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                ) : (
-                  <button type="button" onClick={() => setShowPersonality(true)} className="mx-auto min-h-[48px] text-lg font-bold text-lab-purple underline">
-                    😄 להוסיף אופי מיוחד? (לא חובה)
-                  </button>
-                )}
               </>
             )}
           </motion.div>

@@ -10,6 +10,7 @@ import type { Hero, Story } from '../../types/hero';
 import { Button3D } from '../ui/Button3D';
 import { DownloadButton } from '../ui/DownloadButton';
 import { BackPage, CoverPage, EndPage, ImagePage, SinglePage, TextPage, TitlePage } from './BookPages';
+import { playSound } from '../../services/sound';
 
 interface StoryBookProps {
   story: Story;
@@ -100,6 +101,7 @@ export function StoryBook({ story, hero, onNewStory, onBack }: StoryBookProps) {
       const to = index + dir;
       if (to < 0 || to > last) return;
       stop();
+      playSound('page');
       if (reduceMotion) setIndex(to);
       else setFlip({ from: index, to, dir });
     },

@@ -54,6 +54,8 @@ src/
     lineArt.ts           Pure image algorithms (edges, dark-line extraction, thicken, cleanup) – unit tested
     fill.ts              Tap-to-color bucket fill (walls from the original line art)
     print.ts             Print one image on an A4 page via a hidden iframe
+    sound.ts             Lab sound effects synthesized with Web Audio (pop, whoosh, page, splash, hoot, fanfare);
+                         obeys the `sounds` setting (🔊 button in the header)
     random.ts            Seeded RNG / ids (mock output is deterministic per draft + variant)
     providers/           Transport only: gemini.ts, openai.ts, types.ts (LiveProvider, fetchJson, AiError)
     mock/                Mock engine: SVG hero images, funny Hebrew texts, sample stories
@@ -61,9 +63,11 @@ src/
   hooks/                 useHeroes (storage-backed state), useSpeech (he-IL TTS)
   components/
     ui/                  Shared kid-UI primitives (Button3D, Chip, StarRating, Loader…)
-    Creator/             4-step wizard (animals → powers → outfit → name & style); AnimalGrid with two slots.
+    Creator/             6-step wizard (animals → powers → wear + colors → weapons & gadgets → personality (always
+                         shown, own step) → name & style) with "פרופסור ינשופי" tips (ui/LabGuide); AnimalGrid two slots.
                          No live preview (emoji sketches looked bad) – keep it that way.
-    HeroCard/            Hero reveal: Hebrew name ABOVE a near-full-screen picture (never over it), activity tiles
+    HeroCard/            Hero reveal: Hebrew name ABOVE a holographic tilting collectible card (HoloCard: foil, glare,
+                         rarity + stats footer under the picture – never over it), activity tiles
                          (📖 סיפור / 🖍️ דף צביעה) + small download / redraw / edit. Heroes auto-save.
     Activities/          ActivityStudio → ColoringBoard (tap-to-color on screen, print, download)
     Gallery/             Saved heroes grid

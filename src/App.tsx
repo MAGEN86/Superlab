@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion';
-import { FlaskConical, Images, Settings } from 'lucide-react';
+import { FlaskConical, Images, Settings, Volume2, VolumeX } from 'lucide-react';
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { Creator } from './components/Creator/Creator';
 import { Gallery } from './components/Gallery/Gallery';
@@ -115,6 +115,16 @@ export default function App() {
               </span>
             )}
             {navButton('create', 'מעבדה', <span aria-hidden>🧪</span>)}
+            <button
+              type="button"
+              onClick={() => updateSettings({ ...settings, sounds: !settings.sounds })}
+              aria-pressed={settings.sounds}
+              aria-label={settings.sounds ? 'להשתיק צלילים' : 'להפעיל צלילים'}
+              title={settings.sounds ? 'להשתיק צלילים' : 'להפעיל צלילים'}
+              className="flex size-[52px] items-center justify-center rounded-2xl border-[3px] border-lab-ink/40 bg-white"
+            >
+              {settings.sounds ? <Volume2 className="size-6" aria-hidden /> : <VolumeX className="size-6 text-lab-ink/50" aria-hidden />}
+            </button>
             <button
               type="button"
               onClick={() => setShowSettings(true)}

@@ -8,6 +8,7 @@ import { printImage } from '../../services/print';
 import type { Hero } from '../../types/hero';
 import { Button3D } from '../ui/Button3D';
 import { DownloadButton } from '../ui/DownloadButton';
+import { playSound } from '../../services/sound';
 
 const PALETTE = [
   { hex: '#ef4444', he: 'אדום' },
@@ -82,6 +83,7 @@ export function ColoringBoard({ hero }: { hero: Hero }) {
     undoRef.current = [...undoRef.current.slice(-(MAX_UNDO - 1)), before];
     setUndoCount(undoRef.current.length);
     c.putImageData(image, 0, 0);
+    playSound('splash');
     setSplash({ x: e.clientX - rect.left, y: e.clientY - rect.top, color, id: Date.now() });
   };
 

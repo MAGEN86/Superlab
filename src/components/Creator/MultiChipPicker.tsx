@@ -9,14 +9,18 @@ interface MultiChipPickerProps {
   onChange: (next: string[]) => void;
   addPlaceholder: string;
   customEmoji: string;
+  /** Labels owned by sibling pickers (not shown here as "custom"). */
+  knownLabels?: readonly string[];
+  /** Show the "משהו אחר" free-text chip (default true). */
+  allowCustom?: boolean;
 }
 
 /** Multi-select chips (values are Hebrew labels). Free text is tucked behind a "משהו אחר" chip. */
-export function MultiChipPicker({ options, selected, onChange, addPlaceholder, customEmoji }: MultiChipPickerProps) {
+export function MultiChipPicker({ options, selected, onChange, addPlaceholder, customEmoji, knownLabels = [], allowCustom = true }: MultiChipPickerProps) {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState('');
   const presetLabels = options.map((o) => o.labelHe);
-  const customItems = selected.filter((s) => !presetLabels.includes(s));
+  const customItems = allowCustom ? selected.filter((s) => !presetLabels.includes(s) && !knownLabels.includes(s)) : [];
 
   const toggle = (label: string) =>
     onChange(selected.includes(label) ? selected.filter((s) => s !== label) : [...selected, label]);
@@ -37,7 +41,7 @@ export function MultiChipPicker({ options, selected, onChange, addPlaceholder, c
         {customItems.map((item) => (
           <Chip key={item} emoji={customEmoji} label={item} selected onToggle={() => toggle(item)} onRemove={() => toggle(item)} />
         ))}
-        {!open && (
+        {allowCustom && !open && (
           <button
             type="button"
             onClick={() => setOpen(true)}
