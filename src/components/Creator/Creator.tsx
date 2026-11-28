@@ -7,6 +7,7 @@ import { playSound } from '../../services/sound';
 import type { AnimalChoice, ArtStyle, FusionLayout, HeroDraft } from '../../types/hero';
 import { Button3D } from '../ui/Button3D';
 import { LabGuide } from '../ui/LabGuide';
+import { SecretLabSign } from '../ui/SecretLab';
 import { AnimalGrid, type AnimalSlots } from './AnimalGrid';
 import { ColorPicker } from './ColorPicker';
 import { MultiChipPicker } from './MultiChipPicker';
@@ -98,6 +99,7 @@ export function Creator({ initial, onLaunch }: CreatorProps) {
 
   return (
     <div className="mx-auto flex max-w-4xl flex-col gap-5">
+      <SecretLabSign />
       {/* Progress: tap a done step to go back */}
       <ol className="flex items-center justify-center gap-2 sm:gap-4" aria-label="שלבי היצירה">
         {STEPS.map((s, i) => {
@@ -117,7 +119,7 @@ export function Creator({ initial, onLaunch }: CreatorProps) {
               >
                 <span aria-hidden>{done ? '✅' : s.emoji}</span>
               </button>
-              {i < STEPS.length - 1 && <span className={`h-1 w-2 rounded-full sm:w-8 ${done ? 'bg-lab-green' : 'bg-lab-ink/15'}`} aria-hidden />}
+              {i < STEPS.length - 1 && <span className={`h-1 w-2 rounded-full sm:w-8 ${done ? 'bg-lab-green' : 'bg-cyan-200/30'}`} aria-hidden />}
             </li>
           );
         })}

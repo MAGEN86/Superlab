@@ -1,11 +1,12 @@
-import { motion, useReducedMotion } from 'framer-motion';
-import { useEffect } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import { useEffect, useState } from 'react';
 import { Pencil, RefreshCw } from 'lucide-react';
 import { OUTFIT, POWERS } from '../../data/options';
 import { downloadHeroImage } from '../../services/download';
 import type { Hero } from '../../types/hero';
 import { Button3D } from '../ui/Button3D';
 import { playSound } from '../../services/sound';
+import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { Confetti } from '../ui/Confetti';
 import { DownloadButton } from '../ui/DownloadButton';
 import { HoloCard } from './HoloCard';
@@ -16,9 +17,12 @@ export type HeroActivity = 'story' | 'color';
 interface HeroCardProps {
   hero: Hero;
   onActivity: (activity: HeroActivity) => void;
-  onRegenerate: () => void;
-  onEdit: () => void;
+  /** 'replace' = new picture instead of the old one, 'copy' = keep the old hero and add a new one. */
+  onRegenerate: (mode: KeepMode) => void;
+  onEdit: (mode: KeepMode) => void;
 }
+
+export type KeepMode = 'replace' | 'copy';
 
 const emojiOf = (label: string, list: readonly { labelHe: string; emoji: string }[], fallback: string) =>
   list.find((o) => o.labelHe === label)?.emoji ?? fallback;
@@ -34,6 +38,7 @@ const ACTIVITIES: readonly { id: HeroActivity; emoji: string; label: string; hin
  */
 export function HeroCard({ hero, onActivity, onRegenerate, onEdit }: HeroCardProps) {
   const reduceMotion = useReducedMotion();
+  const [ask, setAsk] = useState<'redraw' | 'edit' | null>(null);
   const [a, b] = hero.animals;
   // Ta-da! A short fanfare when the card appears.
   useEffect(() => {
@@ -62,7 +67,7 @@ export function HeroCard({ hero, onActivity, onRegenerate, onEdit }: HeroCardPro
       </motion.header>
 
       {/* The big picture */}
-      <div className="relative mx-auto" style={{ width: 'min(100%, calc(100svh - 290px), 820px)', minWidth: 'min(100%, 300px)' }}>
+      <div className="relative mx-auto" style={{ width: 'min(100%, calc(100svh - 200px), 1000px)', minWidth: 'min(100%, 300px)' }}>
         <motion.div
           aria-hidden
           className="absolute -inset-2 rounded-[2.5rem] blur-lg sm:-inset-3"
@@ -80,7 +85,6 @@ export function HeroCard({ hero, onActivity, onRegenerate, onEdit }: HeroCardPro
         >
           <HoloCard hero={hero} />
         </motion.div>
-        <span className="absolute top-5 start-5 rounded-full bg-white/90 px-3 py-1 text-sm font-bold shadow-sm">✅ נשמר בגלריה</span>
         <Confetti />
       </div>
 
@@ -110,11 +114,11 @@ export function HeroCard({ hero, onActivity, onRegenerate, onEdit }: HeroCardPro
         </div>
         <div className="flex flex-wrap justify-center gap-2">
           <DownloadButton label="הורדת התמונה" onDownload={() => downloadHeroImage(hero)} className="text-base" />
-          <Button3D variant="white" onClick={onRegenerate} className="text-base">
+          <Button3D variant="white" onClick={() => setAsk('redraw')} className="text-base">
             <RefreshCw className="size-6" aria-hidden />
             ציור חדש
           </Button3D>
-          <Button3D variant="white" onClick={onEdit} className="text-base">
+          <Button3D variant="white" onClick={() => setAsk('edit')} className="text-base">
             <Pencil className="size-6" aria-hidden />
             לשנות
           </Button3D>
@@ -146,6 +150,32 @@ export function HeroCard({ hero, onActivity, onRegenerate, onEdit }: HeroCardPro
           <StarRating emoji="😂" label="הומור" value={hero.stats.humor} />
         </div>
       </section>
+      <AnimatePresence>
+        {ask === 'redraw' && (
+          <ConfirmDialog
+            emoji="🎨"
+            title="ציור חדש?"
+            text={`הציור הנוכחי של ${hero.name} יוחלף בציור חדש. מה עושים?`}
+            onCancel={() => setAsk(null)}
+            options={[
+              { label: '➕ ציור חדש – ולשמור גם את הישן', variant: 'green', onClick: () => onRegenerate('copy') },
+              { label: '🔄 להחליף את הציור הישן', variant: 'orange', onClick: () => onRegenerate('replace') },
+            ]}
+          />
+        )}
+        {ask === 'edit' && (
+          <ConfirmDialog
+            emoji="✏️"
+            title="לשנות את הגיבור?"
+            text={`אם משנים ושומרים, ${hero.name} הנוכחי יוחלף. מה עושים?`}
+            onCancel={() => setAsk(null)}
+            options={[
+              { label: '➕ ליצור עותק חדש לשינויים', variant: 'green', onClick: () => onEdit('copy') },
+              { label: '✏️ לשנות את הגיבור הזה', variant: 'orange', onClick: () => onEdit('replace') },
+            ]}
+          />
+        )}
+      </AnimatePresence>
     </article>
   );
 }

@@ -70,8 +70,8 @@ describe('storage', () => {
   });
 
   it('stores parent settings with defaults', () => {
-    expect(loadSettings()).toEqual({ demoMode: false, ttsVoice: 'Kore', sounds: true });
-    saveSettings({ demoMode: true, ttsVoice: 'Kore', sounds: true });
+    expect(loadSettings()).toEqual({ demoMode: false, ttsVoice: 'Kore', sounds: true, familyCode: '' });
+    saveSettings({ demoMode: true, ttsVoice: 'Kore', sounds: true, familyCode: '' });
     expect(loadSettings().demoMode).toBe(true);
   });
 
@@ -81,5 +81,49 @@ describe('storage', () => {
     });
     expect(saveHero(hero('z'))).toBe(false);
     spy.mockRestore();
+  });
+});
+
+describe('coloring pages', () => {
+  it('saves one AI line art per hero, replaces older variants, and deletes it with the hero', async () => {
+    const { deleteHero, loadColoring, saveColoring } = await import('./storage');
+    expect(loadColoring('h1', 0)).toBeNull();
+    expect(saveColoring('h1', 0, 'data:image/png;base64,AAA')).toBe(true);
+    saveColoring('h2', 0, 'data:image/png;base64,BBB');
+    expect(loadColoring('h1', 0)).toBe('data:image/png;base64,AAA');
+    saveColoring('h1', 1, 'data:image/png;base64,CCC'); // new picture of the same hero
+    expect(loadColoring('h1', 0)).toBeNull();
+    expect(loadColoring('h1', 1)).toBe('data:image/png;base64,CCC');
+    deleteHero('h1');
+    expect(loadColoring('h1', 1)).toBeNull();
+    expect(loadColoring('h2', 0)).toBe('data:image/png;base64,BBB');
+  });
+});
+
+describe('backup', () => {
+  const hero = (id: string, name = id) => ({ id, name, imageUrl: 'data:image/svg+xml,x', animals: [] }) as unknown as import('../types/hero').Hero;
+  const story = (id: string, heroId: string) => ({ id, heroId, pages: [] }) as unknown as import('../types/hero').Story;
+
+  it('round-trips heroes, books and coloring pages, merging with what is already here', async () => {
+    const { createBackup, restoreBackup, loadHeroes, loadStories, saveHero, saveStory, saveColoring, loadColoring } = await import('./storage');
+    saveHero(hero('a'));
+    saveStory(story('s1', 'a'));
+    saveColoring('a', 0, 'data:image/png;base64,AAA');
+    const text = JSON.stringify(createBackup(new Date('2026-01-01')));
+    localStorage.clear();
+    saveHero(hero('b')); // something already on the new device
+    expect(restoreBackup(text)).toEqual({ ok: true, heroes: 1, stories: 1 });
+    expect(loadHeroes().map((h) => h.id).sort()).toEqual(['a', 'b']);
+    expect(loadStories().map((s) => s.id)).toEqual(['s1']);
+    expect(loadColoring('a', 0)).toBe('data:image/png;base64,AAA');
+  });
+
+  it('rejects files that are not a backup and skips broken entries', async () => {
+    const { restoreBackup, BACKUP_FORMAT, loadHeroes } = await import('./storage');
+    expect(restoreBackup('not json')).toMatchObject({ ok: false, error: 'invalid' });
+    expect(restoreBackup(JSON.stringify({ hello: 1 }))).toMatchObject({ ok: false, error: 'invalid' });
+    const res = restoreBackup(JSON.stringify({ format: BACKUP_FORMAT, version: 1, heroes: [hero('ok'), { id: 5 }], stories: [story('x', 'missing')] }));
+    expect(res).toEqual({ ok: true, heroes: 1, stories: 0 });
+    expect(loadHeroes().map((h) => h.id)).toContain('ok');
   });
 });

@@ -37,11 +37,12 @@ src/
   config/features.ts     Feature switches (video frozen)
   types/hero.ts          Core types: Hero, HeroDraft, CharacterBible, Story, StoryPage, VideoClip…
   services/
-    storage.ts           localStorage helper (heroes, stories, settings) – the ONLY place touching localStorage
+    storage.ts           localStorage helper (heroes, stories, settings, saved coloring pages) – the ONLY place touching
+                         localStorage. createBackup / restoreBackup (validated, merging) for the parents' 💾 backup file
     aiService.ts         Public AI API; picks Live (Gemini/OpenAI) or Mock; step-by-step fallback to Mock
     promptBuilder.ts     Hebrew choices → English CharacterBible; hero / scene / video prompt builders
     heroEnhancer.ts      Live "Prompt Enhancer": one text call → translations + Hebrew bio + stats (validated)
-    storyService.ts      Illustrated story: text plan + per-page 16:9 scenes (hero image as reference), per-page fallback
+    storyService.ts      Illustrated story: text plan + per-page SQUARE scenes (fill a book page; hero image as reference)
     videoService.ts      Image-to-Video (Veo) or `isFallback` → client-side FallbackMovie + Hebrew captions
     safety.ts            Kid-safety softening (Hebrew + English) and sanitizePrompt (no Hebrew to models)
     translate.ts         Offline Hebrew→English dictionary for free-text items in Mock Mode
@@ -52,6 +53,7 @@ src/
     activityPages.ts     Coloring page = the hero picture itself converted to line art by the AI (image-to-image,
                          same composition & details) – see .claude/skills/coloring-page. Without AI: traced hero +
                          canvas scene doodles. Frame with "דף צביעה" labels + stars; page orientation follows the art.
+                         The paid AI line art is saved per hero (storage `coloring`) so each hero pays only once.
     lineArt.ts           Pure image algorithms (edges, dark-line extraction, thicken, cleanup) – unit tested
     fill.ts              Tap-to-color bucket fill (walls from the original line art)
     print.ts             Print one image on an A4 page via a hidden iframe
@@ -64,12 +66,13 @@ src/
   hooks/                 useHeroes (storage-backed state), useSpeech (he-IL TTS)
   components/
     ui/                  Shared kid-UI primitives (Button3D, Chip, StarRating, Loader…)
-    Creator/             6-step wizard (animals → powers → wear + colors → weapons & gadgets → personality (always
+    Creator/             "Secret lab" look (ui/SecretLab: dark neon backdrop + door sign). 6-step wizard (animals → powers → wear + colors → weapons & gadgets → personality (always
                          shown, own step) → name & style) with "פרופסור ינשופי" tips (ui/LabGuide); AnimalGrid two slots.
                          No live preview (emoji sketches looked bad) – keep it that way.
     HeroCard/            Hero reveal: Hebrew name ABOVE a holographic tilting collectible card (HoloCard: foil, glare,
                          rarity + stats footer under the picture – never over it), activity tiles
-                         (📖 סיפור / 🖍️ דף צביעה) + small download / redraw / edit. Heroes auto-save.
+                         (📖 סיפור / 🖍️ דף צביעה) + small download / redraw / edit. Heroes auto-save (no badge).
+                         Redraw / edit always ask first (ui/ConfirmDialog): keep the old hero as a copy, or replace.
     Activities/          ActivityStudio → ColoringBoard (tap-to-color on screen, print, download)
     Gallery/             Saved heroes grid
     StoryStudio/         Story form (3 picture questions; length 3 / 5 / 10 pages) + StoryBook: a big real book – 2:1 spread of square pages with
@@ -77,8 +80,12 @@ src/
                          BookPages = cover/text/image/end pages
     VideoStudio/         Short video builder + FallbackMovie – FROZEN (FEATURES.video = false), code + tests kept
     AdventureHub.tsx     Stage-2 menu (story / video) + the hero's saved stories
-    ParentSettings.tsx   Parent panel: demo-mode switch, active provider
+    ParentSettings.tsx   Parent panel: demo-mode switch, active provider, read-aloud voice, 💾 backup save / restore
   test/setup.ts          Vitest setup (jest-dom, cleanup, localStorage reset)
+api/gemini.ts            SAFE AI SERVER (Vercel Function): holds GEMINI_API_KEY, requires FAMILY_CODE (x-family-code),
+                         model allowlist, generateContent only, field whitelist, size/time/rate/daily-image limits.
+                         Served locally by a Vite dev middleware (vite.config.ts). Deploy steps: DEPLOY.md
+vercel.json              Vercel build + function settings
 ```
 Tests live next to the code they test as `*.test.ts(x)`.
 
@@ -95,6 +102,9 @@ Tests live next to the code they test as `*.test.ts(x)`.
 - Empty hero name → plain `defaultHeroName` ("תוכי-צבי"), never a blended made-up word. "הצע לי שם" uses whole animal names.
 - Safety: violent / scary input is softened to a comic, friendly version before it reaches any model.
 - API keys come only from `.env.local` (`VITE_*`, see `.env.example`); never commit keys.
+- Published site = `VITE_AI_PROVIDER=proxy`: the browser has NO key; Gemini calls go to `/api/gemini` with the
+  family code (parents' settings → `settings.familyCode`). No code → demo mode. Video is never proxied.
+  The Vercel build fails on purpose if `VITE_GEMINI_API_KEY` / `VITE_OPENAI_API_KEY` is set there.
 
 ## Visual direction (from `Sample/` reference images & videos – decided with the user)
 - **Fusion body layout = the child's choice** (`fusionLayout` on the hero): `top-bottom` (animal 1 gives
@@ -122,6 +132,8 @@ Tests live next to the code they test as `*.test.ts(x)`.
   (`ms-*`, `me-*`, `ps-*`, `pe-*`, `start-*`, `end-*`, `text-start`) – never `ml/mr/pl/pr/left/right`
   unless intentionally physical. Directional icons (arrows/chevrons) must be mirrored for RTL.
 - Fonts: `Rubik` (body, `font-sans`) and `Varela Round` (headings, `font-display`), loaded in `index.html`.
+- One color identity for the whole app: "secret lab" – dark night header with neon cyan glow (`lab-night`,
+  `lab-neon`), soft lab-purple/cyan background with a faint grid (`lab-mist`), bright `lab-*` accents for buttons.
 - Kid-friendly comic look: big buttons with the 3D press effect (`.btn-3d`), rounded corners,
   soft shadows (`.card-comic`, `shadow-soft`), bright `lab-*` palette colors.
 - Every label/button gets an emoji or icon next to the text (accessible for pre-readers).

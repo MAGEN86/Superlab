@@ -20,9 +20,22 @@ import { loadSettings } from './storage';
 
 export type AiProvider = 'gemini' | 'openai' | 'mock';
 
+/** The safe server endpoint of the published site (api/gemini.ts). */
+export const PROXY_URL = '/api/gemini';
+
+/**
+ * Published site: VITE_AI_PROVIDER=proxy. The browser has NO key – Gemini calls go through our server,
+ * unlocked by the family code the parents enter in the settings.
+ */
+export function isProxyMode(): boolean {
+  return import.meta.env.VITE_AI_PROVIDER === 'proxy';
+}
+
 export function activeProvider(): AiProvider {
   const env = import.meta.env;
-  if (loadSettings().demoMode) return 'mock';
+  const settings = loadSettings();
+  if (settings.demoMode) return 'mock';
+  if (isProxyMode()) return settings.familyCode.trim() ? 'gemini' : 'mock';
   const wanted = env.VITE_AI_PROVIDER;
   if (wanted === 'mock') return 'mock';
   if (wanted === 'gemini') return env.VITE_GEMINI_API_KEY ? 'gemini' : 'mock';
@@ -38,7 +51,22 @@ export function isMockMode(): boolean {
 
 /** True when keys are configured (used by parent settings to explain what the toggle does). */
 export function hasApiKeys(): boolean {
-  return Boolean(import.meta.env.VITE_GEMINI_API_KEY || import.meta.env.VITE_OPENAI_API_KEY);
+  return isProxyMode() || Boolean(import.meta.env.VITE_GEMINI_API_KEY || import.meta.env.VITE_OPENAI_API_KEY);
+}
+
+export interface FamilyCodeCheck {
+  /** The server has AI configured. */
+  ai: boolean;
+  /** The code is right. */
+  codeOk: boolean;
+}
+
+/** Asks the safe server whether this family code unlocks AI (free – no model call). */
+export async function checkFamilyCode(code: string): Promise<FamilyCodeCheck> {
+  const res = await fetch(PROXY_URL, { headers: { 'x-family-code': code.trim() } });
+  if (!res.ok) throw new Error(`status ${res.status}`);
+  const data = (await res.json()) as Partial<FamilyCodeCheck>;
+  return { ai: Boolean(data.ai), codeOk: Boolean(data.codeOk) };
 }
 
 /**
@@ -49,15 +77,18 @@ export function getSpeechProvider(): LiveProvider | null {
   const live = getLiveProvider();
   if (live?.generateSpeech) return live;
   const env = import.meta.env;
-  if (!env.VITE_GEMINI_API_KEY) return null;
+  const proxyReady = isProxyMode() && Boolean(loadSettings().familyCode.trim());
+  if (!env.VITE_GEMINI_API_KEY && !proxyReady) return null;
   const gemini = geminiFromEnv();
   return gemini.generateSpeech ? gemini : null;
 }
 
 function geminiFromEnv(): LiveProvider {
   const env = import.meta.env;
+  const proxy = isProxyMode();
   return createGeminiProvider({
-    apiKey: env.VITE_GEMINI_API_KEY ?? '',
+    apiKey: proxy ? '' : (env.VITE_GEMINI_API_KEY ?? ''),
+    ...(proxy ? { proxyUrl: PROXY_URL, familyCode: loadSettings().familyCode.trim() } : {}),
     textModel: env.VITE_GEMINI_TEXT_MODEL || 'gemini-3.5-flash-lite',
     textFallbackModel: env.VITE_GEMINI_TEXT_FALLBACK_MODEL ?? 'gemini-3.8-flash',
     // An explicitly empty value disables live images (free tier has no image quota) → mock art.

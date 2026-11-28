@@ -5,6 +5,7 @@ import { heroArtInput } from './mock/heroArt';
 import { renderHeroCutout } from './mock/heroImage';
 import { buildColoringPrompt, NEGATIVE_PROMPT } from './promptBuilder';
 import { isRasterDataUrl, type LiveProvider } from './providers/types';
+import { loadColoring, saveColoring } from './storage';
 
 /**
  * Printable coloring page made from a hero (see .claude/skills/coloring-page): the AI converts the hero
@@ -66,7 +67,28 @@ async function rgbaOf(url: string, paper: boolean): Promise<Rgba> {
 
 const cache = new Map<string, Promise<LineArt>>();
 
+/** Ink mask → small black-on-white PNG (compresses to tens of KB, fits in localStorage). */
+function linesToPng(lines: Uint8Array): string {
+  const [c, ctx] = canvas(RES, RES);
+  const img = ctx.createImageData(RES, RES);
+  for (let i = 0; i < lines.length; i++) {
+    const v = lines[i] ? 0 : 255;
+    img.data.set([v, v, v, 255], i * 4);
+  }
+  ctx.putImageData(img, 0, 0);
+  return c.toDataURL('image/png');
+}
+
 async function buildLineArt(hero: Hero, provider: LiveProvider | null): Promise<LineArt> {
+  // Already paid for once? Reuse the saved AI line art (free).
+  const saved = loadColoring(hero.id, hero.variant);
+  if (saved) {
+    try {
+      return { lines: lineArtFromImage(await rgbaOf(saved, true), { isLineArt: true }), fromAi: true };
+    } catch {
+      // corrupt entry – make a new one
+    }
+  }
   if (provider?.canGenerateImages) {
     try {
       // Image-to-image: the hero picture itself is traced (needs a raster picture to send).
@@ -77,7 +99,9 @@ async function buildLineArt(hero: Hero, provider: LiveProvider | null): Promise<
         aspectRatio: '1:1',
         referenceImage: hero.imageUrl,
       });
-      return { lines: lineArtFromImage(await rgbaOf(url, true), { isLineArt: true }), fromAi: true };
+      const lines = lineArtFromImage(await rgbaOf(url, true), { isLineArt: true });
+      saveColoring(hero.id, hero.variant, linesToPng(lines)); // best effort – full storage just means paying again
+      return { lines, fromAi: true };
     } catch {
       // fall through to the in-browser tracing
     }

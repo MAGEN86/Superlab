@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode, type SyntheticEvent } from 'react';
 import type { Hero, Story, StoryPage } from '../../types/hero';
 
 /** The individual paper pages of the picture book. All are full-size boxes inside a page slot. */
@@ -32,10 +32,8 @@ export function CoverPage({ story, hero }: { story: Story; hero: Hero }) {
 export function TitlePage({ hero }: { hero: Hero }) {
   return (
     <Paper side="left" className="items-center justify-center gap-3 p-6 text-center">
-      <p className="text-[12cqw]" aria-hidden>
-        {hero.animals[0].emoji}➕{hero.animals[1].emoji}
-      </p>
-      <p className="font-display text-[max(1.2rem,7cqw)] font-black">{hero.name}</p>
+      <p className="text-[max(1rem,4cqw)] font-bold tracking-widest text-lab-purple/70">~ ✦ ~</p>
+      <p className="font-display text-[max(1.4rem,9cqw)] font-black">{hero.name}</p>
       <p className="text-lg text-lab-ink/70">
         חצי {hero.animals[0].nameHe}, חצי {hero.animals[1].nameHe}
       </p>
@@ -58,14 +56,26 @@ export function TextPage({ page, total, side }: { page: StoryPage; total: number
   );
 }
 
+/**
+ * Full-page illustration (as big as possible for kids).
+ * Square pictures fill the page; wide (16:9) pictures are shown whole, edge to edge, over a soft blurred
+ * copy of themselves so the page never looks empty.
+ */
 export function ImagePage({ page, side }: { page: StoryPage; side?: 'left' | 'right' }) {
+  const [wide, setWide] = useState(false);
+  const onLoad = (e: SyntheticEvent<HTMLImageElement>) => {
+    const img = e.currentTarget;
+    setWide(img.naturalWidth > img.naturalHeight * 1.2);
+  };
   return (
-    <Paper side={side} className="items-center justify-center p-[2.5cqw]">
+    <Paper side={side} className="relative items-center justify-center overflow-hidden p-[1.2cqw]">
+      {wide && <img src={page.imageUrl} alt="" aria-hidden draggable={false} className="absolute inset-0 size-full scale-110 object-cover opacity-60 blur-xl" />}
       <img
         src={page.imageUrl}
         alt={`איור לעמוד ${page.pageNumber}`}
         draggable={false}
-        className="aspect-[4/3] max-h-full w-full rounded-xl border-[3px] border-lab-ink/80 object-cover shadow-md"
+        onLoad={onLoad}
+        className={`relative rounded-xl border-[3px] border-lab-ink/80 shadow-md ${wide ? 'w-full object-contain' : 'size-full object-cover'}`}
       />
     </Paper>
   );
@@ -79,7 +89,7 @@ export function SinglePage({ page, total }: { page: StoryPage; total: number }) 
         src={page.imageUrl}
         alt={`איור לעמוד ${page.pageNumber}`}
         draggable={false}
-        className="aspect-video w-full rounded-xl border-[3px] border-lab-ink/80 object-cover"
+        className="aspect-[4/3] w-full rounded-xl border-[3px] border-lab-ink/80 object-cover"
       />
       <div className="flex min-h-0 flex-1 flex-col justify-center overflow-y-auto px-1">
         <p className="font-display text-start text-[max(1.05rem,5.5cqw)] leading-[1.8]">{page.text}</p>

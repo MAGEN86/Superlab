@@ -67,7 +67,7 @@ describe('generateStory – Mock Mode', () => {
 });
 
 describe('generateStory – Live Mode', () => {
-  it('uses model pages, 16:9 images and the hero image as reference', async () => {
+  it('uses model pages, square (page-filling) images and the hero image as reference', async () => {
     const hero = { ...(await makeHero()), imageUrl: 'data:image/jpeg;base64,SEVSTw==' };
     const generateImage = vi.fn<LiveProvider['generateImage']>().mockResolvedValue('data:image/png;base64,UEFHRQ==');
     const provider: LiveProvider = {
@@ -91,7 +91,7 @@ describe('generateStory – Live Mode', () => {
     expect(story.pages[1].imagePrompt).toContain('the hero is flying');
     expect(story.isMock).toBe(false);
     expect(generateImage).toHaveBeenCalledTimes(3);
-    expect(generateImage.mock.calls[0][0]).toMatchObject({ aspectRatio: '16:9', referenceImage: hero.imageUrl });
+    expect(generateImage.mock.calls[0][0]).toMatchObject({ aspectRatio: '1:1', referenceImage: hero.imageUrl });
   });
 
   it('falls back per page when an image fails', async () => {

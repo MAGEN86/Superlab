@@ -7,6 +7,7 @@ import { HeroCard } from './components/HeroCard/HeroCard';
 import { ParentSettings } from './components/ParentSettings';
 import { FloatingDecor } from './components/ui/FloatingDecor';
 import { LabLoader } from './components/ui/LabLoader';
+import { SecretLabBackdrop } from './components/ui/SecretLab';
 import { useHeroes } from './hooks/useHeroes';
 import { generateHero, isMockMode } from './services/aiService';
 import { loadSettings, saveSettings, type AppSettings } from './services/storage';
@@ -37,7 +38,7 @@ function toDraft(hero: Hero): HeroDraft {
 }
 
 export default function App() {
-  const { heroes, save, remove } = useHeroes();
+  const { heroes, save, remove, reload } = useHeroes();
   const [view, setView] = useState<View>({ name: 'create' });
   const [loadingEmojis, setLoadingEmojis] = useState<[string, string] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -55,7 +56,8 @@ export default function App() {
     setSettings(next);
   };
 
-  const runGeneration = async (draft: HeroDraft, options?: { id: string; variant: number }) => {
+  /** options.id = replace that hero; no id = a new hero (also for "keep the old one" copies). */
+  const runGeneration = async (draft: HeroDraft, options?: { id?: string; variant: number }) => {
     setError(null);
     setLoadingEmojis([draft.animals[0].emoji, draft.animals[1].emoji]);
     try {
@@ -83,7 +85,7 @@ export default function App() {
         }}
         aria-current={active ? 'page' : undefined}
         className={`flex min-h-[52px] items-center gap-2 rounded-2xl border-[3px] border-lab-ink px-3 text-base font-bold shadow-pop-sm transition-transform active:translate-y-0.5 sm:px-4 sm:text-lg ${
-          active ? 'bg-lab-yellow' : 'bg-white'
+          active ? 'bg-lab-yellow text-lab-ink' : 'bg-white text-lab-ink'
         }`}
       >
         {icon}
@@ -95,7 +97,8 @@ export default function App() {
   return (
     <div className="relative isolate min-h-screen pb-12">
       <FloatingDecor />
-      <header className="sticky top-0 z-40 border-b-[3px] border-lab-ink bg-white/85 backdrop-blur">
+      {view.name === 'create' && <SecretLabBackdrop />}
+      <header className="sticky top-0 z-40 border-b-[3px] border-lab-neon/60 bg-lab-night/95 text-white shadow-[0_4px_24px_rgb(34_211_238_/_0.25)] backdrop-blur">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3">
           <button type="button" onClick={() => setView({ name: 'create' })} className="flex items-center gap-2 text-start">
             <motion.span
@@ -104,13 +107,13 @@ export default function App() {
               transition={{ duration: 1.4, repeat: Infinity, repeatDelay: 4 }}
               className="inline-flex"
             >
-              <FlaskConical className="size-9 text-lab-purple" />
+              <FlaskConical className="size-9 text-lab-neon drop-shadow-[0_0_8px_rgb(34_211_238_/_0.8)]" />
             </motion.span>
-            <span className="font-display text-2xl font-black sm:text-3xl">מעבדת גיבורי-העל</span>
+            <span className="font-display text-2xl font-black text-white drop-shadow-[0_0_10px_rgb(168_85_247_/_0.7)] sm:text-3xl">מעבדת גיבורי-העל</span>
           </button>
           <nav className="flex items-center gap-2" aria-label="ניווט ראשי">
             {mock && (
-              <span className="hidden rounded-full bg-lab-orange/20 px-3 py-1 text-sm font-bold md:inline" title="אין מפתחות API – הכל עובד בהדגמה">
+              <span className="hidden rounded-full bg-lab-orange/25 px-3 py-1 text-sm font-bold text-orange-200 md:inline" title="אין מפתחות API – הכל עובד בהדגמה">
                 🎭 מצב הדגמה
               </span>
             )}
@@ -121,16 +124,16 @@ export default function App() {
               aria-pressed={settings.sounds}
               aria-label={settings.sounds ? 'להשתיק צלילים' : 'להפעיל צלילים'}
               title={settings.sounds ? 'להשתיק צלילים' : 'להפעיל צלילים'}
-              className="flex size-[52px] items-center justify-center rounded-2xl border-[3px] border-lab-ink/40 bg-white"
+              className="flex size-[52px] items-center justify-center rounded-2xl border-[3px] border-lab-neon/50 bg-white/10 text-white hover:bg-white/20"
             >
-              {settings.sounds ? <Volume2 className="size-6" aria-hidden /> : <VolumeX className="size-6 text-lab-ink/50" aria-hidden />}
+              {settings.sounds ? <Volume2 className="size-6" aria-hidden /> : <VolumeX className="size-6 text-white/60" aria-hidden />}
             </button>
             <button
               type="button"
               onClick={() => setShowSettings(true)}
               aria-label="הגדרות הורים"
               title="הגדרות הורים"
-              className="flex size-[52px] items-center justify-center rounded-2xl border-[3px] border-lab-ink/40 bg-white"
+              className="flex size-[52px] items-center justify-center rounded-2xl border-[3px] border-lab-neon/50 bg-white/10 text-white hover:bg-white/20"
             >
               <Settings className="size-6" aria-hidden />
             </button>
@@ -173,8 +176,10 @@ export default function App() {
             onActivity={(activity) =>
               setView(activity === 'story' ? { name: 'adventure', hero: view.hero } : { name: 'activity', hero: view.hero })
             }
-            onRegenerate={() => runGeneration(toDraft(view.hero), { id: view.hero.id, variant: view.hero.variant + 1 })}
-            onEdit={() => setView({ name: 'create', draft: toDraft(view.hero), heroId: view.hero.id })}
+            onRegenerate={(mode) =>
+              runGeneration(toDraft(view.hero), { id: mode === 'replace' ? view.hero.id : undefined, variant: view.hero.variant + 1 })
+            }
+            onEdit={(mode) => setView({ name: 'create', draft: toDraft(view.hero), heroId: mode === 'replace' ? view.hero.id : undefined })}
           />
         )}
 
@@ -202,7 +207,7 @@ export default function App() {
       <AnimatePresence>{loadingEmojis && <LabLoader emojis={loadingEmojis} />}</AnimatePresence>
       <AnimatePresence>
         {showSettings && (
-          <ParentSettings settings={settings} onChange={updateSettings} onClose={() => setShowSettings(false)} />
+          <ParentSettings settings={settings} onChange={updateSettings} onClose={() => setShowSettings(false)} onRestored={reload} />
         )}
       </AnimatePresence>
     </div>

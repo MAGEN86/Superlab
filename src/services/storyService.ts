@@ -102,7 +102,7 @@ export async function generateStory(hero: Hero, rawSettings: StorySettings, opti
         const raw = await provider.generateImage({
           prompt: imagePrompt,
           negativePrompt: hero.characterBible.negativePrompt,
-          aspectRatio: '16:9',
+          aspectRatio: '1:1', // square = fills a whole book page
           referenceImage: isRasterDataUrl(hero.imageUrl) ? hero.imageUrl : undefined,
         });
         imageUrl = await compressImage(raw, 900);

@@ -37,7 +37,7 @@ export const FALLBACK_POWER = 'a secret sparkly super-power';
 export const FALLBACK_GEAR = 'a fun custom gadget';
 export const DEFAULT_PERSONALITY = 'cheerful, brave and a little goofy';
 
-const WINGED = new Set(['eagle', 'parrot', 'owl', 'dragon', 'bee', 'butterfly', 'bat', 'bird', 'dove', 'peacock', 'flamingo', 'ladybug']);
+const WINGED = new Set(['eagle', 'parrot', 'owl', 'dragon', 'bee', 'butterfly', 'bat', 'bird', 'dove', 'peacock', 'flamingo', 'ladybug', 'duck', 'swan', 'rooster']);
 
 /**
  * English translations of the child's free-text items, produced by the Live text model.

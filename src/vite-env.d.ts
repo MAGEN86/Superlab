@@ -1,7 +1,7 @@
 /// <reference types="vite/client" />
 
 interface ImportMetaEnv {
-  readonly VITE_AI_PROVIDER?: 'gemini' | 'openai' | 'mock';
+  readonly VITE_AI_PROVIDER?: 'gemini' | 'openai' | 'mock' | 'proxy';
   readonly VITE_GEMINI_API_KEY?: string;
   readonly VITE_GEMINI_TEXT_MODEL?: string;
   readonly VITE_GEMINI_TEXT_FALLBACK_MODEL?: string;

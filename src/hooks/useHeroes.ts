@@ -17,5 +17,8 @@ export function useHeroes() {
     setHeroes(loadHeroes());
   }, []);
 
-  return { heroes, save, remove };
+  /** Re-read from storage (e.g. after restoring a backup). */
+  const reload = useCallback(() => setHeroes(loadHeroes()), []);
+
+  return { heroes, save, remove, reload };
 }

@@ -21,7 +21,12 @@ interface VeoOperation {
 }
 
 export interface GeminiConfig {
+  /** Direct mode (local development): the key is in the browser. Leave empty with `proxyUrl`. */
   apiKey: string;
+  /** Safe mode (published site): calls go to our own server (/api/gemini), which holds the key. */
+  proxyUrl?: string;
+  /** Family code sent to the safe server (parents enter it in the settings). */
+  familyCode?: string;
   textModel: string;
   /** Backup text model used when the main one is overloaded / unavailable (e.g. a "-lite" model). */
   textFallbackModel?: string;
@@ -37,13 +42,22 @@ export interface GeminiConfig {
 
 const VIDEO_TIMEOUT_MS = 6 * 60_000;
 
+/** `generateContent` endpoint: Google directly, or our safe server. */
+export function contentUrl(config: Pick<GeminiConfig, 'proxyUrl'>, model: string): string {
+  return config.proxyUrl
+    ? `${config.proxyUrl}?model=${encodeURIComponent(model)}&method=generateContent`
+    : `${BASE}/${model}:generateContent`;
+}
+
 /**
  * Google Gemini (text) + Imagen or Gemini-image models.
  * - `imagen-*` models use :predict (prompt only).
  * - `gemini-*image*` models use :generateContent and accept the hero's reference image.
  */
 export function createGeminiProvider(config: GeminiConfig): LiveProvider {
-  const headers = { 'Content-Type': 'application/json', 'x-goog-api-key': config.apiKey };
+  const headers: Record<string, string> = config.proxyUrl
+    ? { 'Content-Type': 'application/json', 'x-family-code': config.familyCode ?? '' }
+    : { 'Content-Type': 'application/json', 'x-goog-api-key': config.apiKey };
 
   return {
     name: 'gemini',
@@ -54,7 +68,7 @@ export function createGeminiProvider(config: GeminiConfig): LiveProvider {
       let lastError: unknown;
       for (const model of [...new Set(models)]) {
         try {
-          const data = await fetchJson<GeminiResponse>(`${BASE}/${model}:generateContent`, {
+          const data = await fetchJson<GeminiResponse>(contentUrl(config, model), {
             method: 'POST',
             headers,
             body: JSON.stringify({
@@ -82,7 +96,7 @@ export function createGeminiProvider(config: GeminiConfig): LiveProvider {
         const parts: GeminiPart[] = [{ text: prompt }];
         const ref = request.referenceImage ? parseDataUrl(request.referenceImage) : null;
         if (ref) parts.push({ inlineData: { mimeType: ref.mimeType, data: ref.base64 } });
-        const data = await fetchJson<GeminiResponse>(`${BASE}/${config.imageModel}:generateContent`, {
+        const data = await fetchJson<GeminiResponse>(contentUrl(config, config.imageModel), {
           method: 'POST',
           headers,
           body: JSON.stringify({
@@ -98,6 +112,7 @@ export function createGeminiProvider(config: GeminiConfig): LiveProvider {
         return `data:${image.mimeType};base64,${image.data}`;
       }
 
+      if (config.proxyUrl) throw new AiError('Imagen is not available through the safe server');
       const data = await fetchJson<ImagenResponse>(`${BASE}/${config.imageModel}:predict`, {
         method: 'POST',
         headers,
@@ -112,7 +127,8 @@ export function createGeminiProvider(config: GeminiConfig): LiveProvider {
     },
 
     ...(config.ttsModel ? { generateSpeech: (request: SpeechRequest) => generateGeminiSpeech(config, headers, request) } : {}),
-    ...(config.videoModel ? { generateVideo: (request: VideoRequest) => generateVeoVideo(config, headers, request) } : {}),
+    // Video is not proxied (frozen feature): only in direct mode.
+    ...(config.videoModel && !config.proxyUrl ? { generateVideo: (request: VideoRequest) => generateVeoVideo(config, headers, request) } : {}),
   };
 }
 
@@ -142,7 +158,7 @@ export function pcmToWav(pcm: Uint8Array, sampleRate: number): Uint8Array<ArrayB
 async function generateGeminiSpeech(config: GeminiConfig, headers: Record<string, string>, request: SpeechRequest): Promise<string> {
   const prompt = request.style ? `${request.style}: ${request.text}` : request.text;
   const data = await fetchJson<GeminiResponse>(
-    `${BASE}/${config.ttsModel}:generateContent`,
+    contentUrl(config, config.ttsModel ?? ''),
     {
       method: 'POST',
       headers,

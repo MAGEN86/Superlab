@@ -9,6 +9,8 @@ export const STORAGE_KEYS = {
   heroes: 'superhero-lab:heroes:v1',
   stories: 'superhero-lab:stories:v1',
   settings: 'superhero-lab:settings:v1',
+  /** AI coloring-page line art per hero: { "<heroId>|<variant>": pngDataUrl }. */
+  coloring: 'superhero-lab:coloring:v1',
 } as const;
 
 export interface AppSettings {
@@ -18,10 +20,12 @@ export interface AppSettings {
   ttsVoice: string;
   /** Lab sound effects (pops, whooshes, fanfare). */
   sounds: boolean;
+  /** Published site: the family code that unlocks AI on the safe server ('' = demo mode). */
+  familyCode: string;
 }
 
 export const DEFAULT_TTS_VOICE = 'Kore';
-const DEFAULT_SETTINGS: AppSettings = { demoMode: false, ttsVoice: DEFAULT_TTS_VOICE, sounds: true };
+const DEFAULT_SETTINGS: AppSettings = { demoMode: false, ttsVoice: DEFAULT_TTS_VOICE, sounds: true, familyCode: '' };
 
 function readJson<T>(key: string, fallback: T): T {
   try {
@@ -69,7 +73,33 @@ export function deleteHero(id: string): boolean {
     STORAGE_KEYS.stories,
     loadStories().filter((s) => s.heroId !== id),
   );
+  deleteColoring(id);
   return ok;
+}
+
+/* ---------- Coloring pages (AI line art is paid – keep it so each hero pays only once) ---------- */
+
+type ColoringStore = Record<string, string>;
+const coloringKey = (heroId: string, variant: number) => `${heroId}|${variant}`;
+
+export function loadColoring(heroId: string, variant: number): string | null {
+  const store = readJson<ColoringStore>(STORAGE_KEYS.coloring, {});
+  const url = store && typeof store === 'object' ? store[coloringKey(heroId, variant)] : undefined;
+  return typeof url === 'string' && url.startsWith('data:image/') ? url : null;
+}
+
+/** Saves the line art; older variants of the same hero are dropped. Returns false when storage is full. */
+export function saveColoring(heroId: string, variant: number, url: string): boolean {
+  const store = readJson<ColoringStore>(STORAGE_KEYS.coloring, {});
+  const next = Object.fromEntries(Object.entries(store ?? {}).filter(([k]) => !k.startsWith(`${heroId}|`)));
+  next[coloringKey(heroId, variant)] = url;
+  return writeJson(STORAGE_KEYS.coloring, next);
+}
+
+export function deleteColoring(heroId: string): void {
+  const store = readJson<ColoringStore>(STORAGE_KEYS.coloring, {});
+  if (!store || typeof store !== 'object') return;
+  writeJson(STORAGE_KEYS.coloring, Object.fromEntries(Object.entries(store).filter(([k]) => !k.startsWith(`${heroId}|`))));
 }
 
 /* ---------- Stories ---------- */
@@ -100,4 +130,78 @@ export function loadSettings(): AppSettings {
 
 export function saveSettings(settings: AppSettings): boolean {
   return writeJson(STORAGE_KEYS.settings, settings);
+}
+
+/* ---------- Backup to a file ---------- */
+
+export const BACKUP_FORMAT = 'superhero-lab-backup';
+
+export interface Backup {
+  format: typeof BACKUP_FORMAT;
+  version: 1;
+  createdAt: string;
+  heroes: Hero[];
+  stories: Story[];
+  coloring: Record<string, string>;
+}
+
+/** Everything the child made (heroes, books, saved coloring pages). Settings stay on this device. */
+export function createBackup(now = new Date()): Backup {
+  const coloring = readJson<Record<string, string>>(STORAGE_KEYS.coloring, {});
+  return {
+    format: BACKUP_FORMAT,
+    version: 1,
+    createdAt: now.toISOString(),
+    heroes: loadHeroes(),
+    stories: loadStories(),
+    coloring: coloring && typeof coloring === 'object' ? coloring : {},
+  };
+}
+
+const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
+const looksLikeHero = (h: unknown): h is Hero =>
+  isObject(h) && typeof h.id === 'string' && typeof h.name === 'string' && typeof h.imageUrl === 'string' && Array.isArray(h.animals);
+const looksLikeStory = (s: unknown): s is Story =>
+  isObject(s) && typeof s.id === 'string' && typeof s.heroId === 'string' && Array.isArray(s.pages);
+
+export interface RestoreResult {
+  ok: boolean;
+  heroes: number;
+  stories: number;
+  /** Why it failed: not a backup file / storage full. */
+  error?: 'invalid' | 'full';
+}
+
+/**
+ * Restores a backup file's text. Merges into what is already here (same id = the backup's version wins),
+ * so nothing on this device is lost. Untrusted input: everything is validated.
+ */
+export function restoreBackup(text: string): RestoreResult {
+  let data: unknown;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    return { ok: false, heroes: 0, stories: 0, error: 'invalid' };
+  }
+  if (!isObject(data) || data.format !== BACKUP_FORMAT || !Array.isArray(data.heroes)) {
+    return { ok: false, heroes: 0, stories: 0, error: 'invalid' };
+  }
+  const heroes = data.heroes.filter(looksLikeHero);
+  const heroIds = new Set([...heroes.map((h) => h.id), ...loadHeroes().map((h) => h.id)]);
+  const stories = (Array.isArray(data.stories) ? data.stories : []).filter(looksLikeStory).filter((s) => heroIds.has(s.heroId));
+  const incomingIds = new Set(heroes.map((h) => h.id));
+  const incomingStoryIds = new Set(stories.map((s) => s.id));
+  const mergedHeroes = [...heroes, ...loadHeroes().filter((h) => !incomingIds.has(h.id))];
+  const mergedStories = [...stories, ...loadStories().filter((s) => !incomingStoryIds.has(s.id))];
+  if (!writeJson(STORAGE_KEYS.heroes, mergedHeroes) || !writeJson(STORAGE_KEYS.stories, mergedStories)) {
+    return { ok: false, heroes: 0, stories: 0, error: 'full' };
+  }
+  if (isObject(data.coloring)) {
+    const current = readJson<Record<string, string>>(STORAGE_KEYS.coloring, {});
+    const incoming = Object.fromEntries(
+      Object.entries(data.coloring).filter(([k, v]) => typeof v === 'string' && v.startsWith('data:image/') && incomingIds.has(k.split('|')[0])),
+    );
+    writeJson(STORAGE_KEYS.coloring, { ...(isObject(current) ? current : {}), ...incoming }); // best effort
+  }
+  return { ok: true, heroes: heroes.length, stories: stories.length };
 }

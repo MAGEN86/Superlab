@@ -53,7 +53,7 @@ export function StoryBook({ story, hero, onNewStory, onBack }: StoryBookProps) {
   const bookRef = useRef<HTMLDivElement>(null);
   const fullscreen = useFullscreen(bookRef);
   /** Height kept free for the toolbar (+ app header when not fullscreen) so the whole book fits. */
-  const reserved = fullscreen.active ? 110 : 210;
+  const reserved = fullscreen.active ? 100 : 175;
   const total = story.pages.length;
 
   const spreads: Spread[] = useMemo(() => {

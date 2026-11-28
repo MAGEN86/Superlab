@@ -177,3 +177,9 @@ export async function downloadStoryZip(story: Story, hero: Hero): Promise<void> 
 
   downloadBlob(createZip(entries), `${safeFileName(story.title, 'סיפור')}.zip`);
 }
+
+/** Saves everything the child made to one file (restore it in the parents' panel). */
+export function downloadBackup(backup: object, date = new Date()): void {
+  const stamp = date.toISOString().slice(0, 10);
+  downloadBlob(new Blob([JSON.stringify(backup)], { type: 'application/json' }), `גיבוי מעבדת גיבורי-העל ${stamp}.json`);
+}

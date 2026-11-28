@@ -12,12 +12,15 @@ interface LabLoaderProps {
   centerEmoji?: string;
 }
 
+/** How long each loading sentence stays – long enough for a young child to read it. */
+const MESSAGE_MS = 3200;
+
 /** Full-screen fun loading state: two animals swirl into a test tube while messages rotate. */
 export function LabLoader({ emojis, messages = LOADING_MESSAGES, note, centerEmoji = '🧪' }: LabLoaderProps) {
   const [index, setIndex] = useState(0);
 
   useEffect(() => {
-    const timer = setInterval(() => setIndex((i) => (i + 1) % messages.length), 1100);
+    const timer = setInterval(() => setIndex((i) => (i + 1) % messages.length), MESSAGE_MS);
     return () => clearInterval(timer);
   }, [messages.length]);
 
