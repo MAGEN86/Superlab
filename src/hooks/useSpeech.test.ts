@@ -27,7 +27,7 @@ class FakeAudio {
   paused = true;
   onended: (() => void) | null = null;
   onerror: (() => void) | null = null;
-  constructor(src: string) {
+  constructor(src = '') {
     this.src = src;
     FakeAudio.last = this;
   }
@@ -113,16 +113,37 @@ describe('useSpeech – AI voice', () => {
     expect(result.current.speaking).toBe(false);
   });
 
-  it('falls back to the device voice when the AI voice fails', async () => {
+  it('falls back to a Hebrew device voice when the AI voice fails', async () => {
     speech.liveSpeechAvailable.mockReturnValue(true);
     speech.synthesizeSpeech.mockRejectedValue(new Error('quota'));
-    const { spoken } = fakeSynth();
+    vi.stubGlobal('Audio', FakeAudio);
+    const { spoken } = fakeSynth([{ lang: 'he-IL', name: 'Hebrew' }]);
 
     const { result } = renderHook(() => useSpeech());
     await act(() => result.current.speak('שלום'));
     expect(spoken).toHaveLength(1);
     expect(spoken[0].text).toBe('שלום');
     expect(result.current.loading).toBe(false);
+    expect(result.current.failed).toBe(false);
+  });
+
+  it('never reads Hebrew with a foreign device voice – reports failure instead', async () => {
+    speech.liveSpeechAvailable.mockReturnValue(true);
+    speech.synthesizeSpeech.mockRejectedValue(new Error('offline'));
+    vi.stubGlobal('Audio', FakeAudio);
+    const { spoken } = fakeSynth([{ lang: 'en-US', name: 'English' }]);
+
+    const { result } = renderHook(() => useSpeech());
+    await act(() => result.current.speak('שלום'));
+    expect(spoken).toHaveLength(0);
+    expect(result.current.failed).toBe(true);
+    expect(result.current.speaking).toBe(false);
+  });
+
+  it('a device without a Hebrew voice and no AI voice is "unsupported"', () => {
+    fakeSynth([{ lang: 'en-US', name: 'English' }]);
+    const { result } = renderHook(() => useSpeech());
+    expect(result.current.supported).toBe(false);
   });
 
   it('ignores a slow AI response after the child moved on', async () => {
@@ -143,7 +164,7 @@ describe('useSpeech – AI voice', () => {
       resolve('blob:late');
       await pending;
     });
-    expect(FakeAudio.last).toBeNull();
+    expect((FakeAudio.last as FakeAudio | null)?.src).not.toBe('blob:late');
     expect(result.current.speaking).toBe(false);
   });
 });

@@ -1,9 +1,11 @@
 import { motion, useReducedMotion, type PanInfo } from 'framer-motion';
-import { ArrowLeft, ArrowRight, LoaderCircle, Square, Volume2 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
+import { ArrowLeft, ArrowRight, LoaderCircle, Maximize2, Minimize2, Square, Volume2 } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useFullscreen } from '../../hooks/useFullscreen';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
-import { useSpeech } from '../../hooks/useSpeech';
+import { speakableText, useSpeech } from '../../hooks/useSpeech';
 import { downloadImage, downloadStoryZip } from '../../services/download';
+import { prefetchSpeech } from '../../services/speechService';
 import type { Hero, Story } from '../../types/hero';
 import { Button3D } from '../ui/Button3D';
 import { DownloadButton } from '../ui/DownloadButton';
@@ -46,7 +48,11 @@ export function StoryBook({ story, hero, onNewStory, onBack }: StoryBookProps) {
   const reduceMotion = useReducedMotion();
   const [index, setIndex] = useState(0);
   const [flip, setFlip] = useState<Flip | null>(null);
-  const { supported, speaking, loading, speak, stop } = useSpeech({ tone: story.settings.tone });
+  const { supported, speaking, loading, failed, speak, stop } = useSpeech({ tone: story.settings.tone });
+  const bookRef = useRef<HTMLDivElement>(null);
+  const fullscreen = useFullscreen(bookRef);
+  /** Height kept free for the toolbar (+ app header when not fullscreen) so the whole book fits. */
+  const reserved = fullscreen.active ? 110 : 210;
   const total = story.pages.length;
 
   const spreads: Spread[] = useMemo(() => {
@@ -82,6 +88,12 @@ export function StoryBook({ story, hero, onNewStory, onBack }: StoryBookProps) {
   const last = spreads.length - 1;
   const current = spreads[Math.min(index, last)];
 
+  // While a page is being read, quietly prepare the next page's voice so it starts instantly.
+  const nextSpeak = spreads[Math.min(index + 1, last)].speak;
+  useEffect(() => {
+    if (speaking && index < last) prefetchSpeech(speakableText(nextSpeak), { tone: story.settings.tone });
+  }, [speaking, index, last, nextSpeak, story.settings.tone]);
+
   const turn = useCallback(
     (dir: 1 | -1) => {
       if (flip) return;
@@ -99,6 +111,11 @@ export function StoryBook({ story, hero, onNewStory, onBack }: StoryBookProps) {
     setIndex(flip.to);
     setFlip(null);
   };
+
+  // Open the book with its toolbar in view.
+  useEffect(() => {
+    window.scrollTo({ top: 0 });
+  }, []);
 
   // Keyboard: in a Hebrew book "next" is to the left.
   useEffect(() => {
@@ -158,8 +175,8 @@ export function StoryBook({ story, hero, onNewStory, onBack }: StoryBookProps) {
     return (
       // Width is capped by the window height so the whole open book + buttons fit on screen.
       <div
-        className="relative mx-auto aspect-[16/10] rounded-2xl bg-lab-ink p-2 shadow-soft sm:p-3"
-        style={{ perspective: 2400, width: 'min(100%, calc((100svh - 340px) * 1.6))' }}
+        className="relative mx-auto aspect-[2/1] rounded-2xl bg-lab-ink p-2 shadow-soft sm:p-3"
+        style={{ perspective: 2800, width: `min(100%, calc((100svh - ${reserved}px) * 2))` }}
       >
         <div className="relative h-full w-full">
           <button type="button" onClick={() => turn(-1)} disabled={index === 0} aria-label="לעמוד הקודם" className="absolute inset-y-0 right-0 w-1/2 overflow-hidden rounded-e-lg">
@@ -190,7 +207,7 @@ export function StoryBook({ story, hero, onNewStory, onBack }: StoryBookProps) {
     return (
       <div
         className="relative mx-auto aspect-[3/4.3] overflow-hidden rounded-2xl border-[6px] border-lab-ink shadow-soft"
-        style={{ perspective: 1600, width: 'min(100%, 28rem, calc((100svh - 330px) * 0.7))' }}
+        style={{ perspective: 1600, width: `min(100%, 34rem, calc((100svh - ${reserved + 40}px) * 0.7))` }}
       >
         <div className="absolute inset-0">{base}</div>
         {leafNode}
@@ -198,44 +215,78 @@ export function StoryBook({ story, hero, onNewStory, onBack }: StoryBookProps) {
     );
   };
 
+  const arrow = (dir: 1 | -1) => (
+    <Button3D
+      variant={dir === 1 ? 'yellow' : 'white'}
+      onClick={() => turn(dir)}
+      disabled={(dir === 1 ? index === last : index === 0) || Boolean(flip)}
+      aria-label={dir === 1 ? 'לעמוד הבא' : 'לעמוד הקודם'}
+      className="size-14 shrink-0 rounded-full !p-0 sm:size-16"
+    >
+      {dir === 1 ? <ArrowLeft className="size-8" aria-hidden /> : <ArrowRight className="size-8" aria-hidden />}
+    </Button3D>
+  );
+
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-4">
-      <motion.div onPanEnd={onPanEnd} className="touch-pan-y select-none">
-        {wide ? renderSpread() : renderSingle()}
-      </motion.div>
-
-      <div className="flex items-center justify-between gap-2">
-        <Button3D variant="white" onClick={() => turn(-1)} disabled={index === 0 || Boolean(flip)} aria-label="לעמוד הקודם">
-          <ArrowRight className="size-6" aria-hidden />
-          <span className="hidden sm:inline">הקודם</span>
-        </Button3D>
-
-        <div className="flex flex-col items-center gap-1">
-          <Button3D
-            variant={speaking || loading ? 'orange' : 'sky'}
-            onClick={() => (speaking || loading ? stop() : speak(current.speak))}
-            disabled={!supported}
-            aria-busy={loading}
-            title={supported ? undefined : 'הדפדפן הזה לא תומך בהקראה'}
-          >
-            {loading ? (
-              <LoaderCircle className="size-6 animate-spin" aria-hidden />
-            ) : speaking ? (
-              <Square className="size-6" aria-hidden />
-            ) : (
-              <Volume2 className="size-6" aria-hidden />
-            )}
-            {loading ? 'מכין קול...' : speaking ? 'עצור' : 'הקרא לי'}
+    <div className="mx-auto flex w-full flex-col gap-3">
+      <div ref={bookRef} className={`flex flex-col gap-3 ${fullscreen.active ? 'justify-center bg-lab-cream p-4' : ''}`}>
+        {/* Toolbar: back · read aloud · page label · fullscreen */}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <Button3D variant="white" onClick={onBack} aria-label="חזרה">
+            <ArrowRight className="size-6" aria-hidden />
+            <span className="hidden sm:inline">חזרה</span>
           </Button3D>
-          <span className="text-sm font-bold text-lab-ink/60" aria-live="polite">
-            {current.label}
-          </span>
+          <div className="flex items-center gap-3">
+            <Button3D
+              variant={speaking || loading ? 'orange' : 'sky'}
+              onClick={() => (speaking || loading ? stop() : speak(current.speak))}
+              disabled={!supported}
+              aria-busy={loading}
+              title={supported ? undefined : 'אין קול עברי במכשיר הזה'}
+            >
+              {loading ? (
+                <LoaderCircle className="size-6 animate-spin" aria-hidden />
+              ) : speaking ? (
+                <Square className="size-6" aria-hidden />
+              ) : (
+                <Volume2 className="size-6" aria-hidden />
+              )}
+              {loading ? 'מכין קול...' : speaking ? 'עצור' : 'הקרא לי'}
+            </Button3D>
+            <span className="rounded-full bg-white px-3 py-1 text-base font-black text-lab-ink/70 shadow-sm" aria-live="polite">
+              {current.label}
+            </span>
+          </div>
+          {fullscreen.supported ? (
+            <Button3D variant="white" onClick={fullscreen.toggle} aria-label={fullscreen.active ? 'יציאה ממסך מלא' : 'מסך מלא'}>
+              {fullscreen.active ? <Minimize2 className="size-6" aria-hidden /> : <Maximize2 className="size-6" aria-hidden />}
+              <span className="hidden sm:inline">{fullscreen.active ? 'יציאה' : 'מסך מלא'}</span>
+            </Button3D>
+          ) : (
+            <span />
+          )}
         </div>
+        {failed && (
+          <p role="status" className="rounded-2xl bg-lab-orange/30 p-2 text-center font-bold">
+            😕 הקול העברי לא זמין כרגע. נסו שוב בעוד רגע.
+          </p>
+        )}
 
-        <Button3D variant="yellow" onClick={() => turn(1)} disabled={index === last || Boolean(flip)} aria-label="לעמוד הבא">
-          <span className="hidden sm:inline">הבא</span>
-          <ArrowLeft className="size-6" aria-hidden />
-        </Button3D>
+        {/* Book with big turn arrows on its sides (right = back, left = next in a Hebrew book) */}
+        <div className="flex items-center justify-center gap-2 sm:gap-3">
+          {wide && arrow(-1)}
+          <motion.div onPanEnd={onPanEnd} className="min-w-0 flex-1 touch-pan-y select-none">
+            {wide ? renderSpread() : renderSingle()}
+          </motion.div>
+          {wide && arrow(1)}
+        </div>
+        {!wide && (
+          <div className="flex items-center justify-between gap-2">
+            {arrow(-1)}
+            <span className="text-sm font-bold text-lab-ink/60">👆 החליקו כדי לדפדף</span>
+            {arrow(1)}
+          </div>
+        )}
       </div>
 
       <div className="flex flex-wrap items-center justify-center gap-2">

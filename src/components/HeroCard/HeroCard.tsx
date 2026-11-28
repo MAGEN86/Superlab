@@ -1,15 +1,18 @@
-import { motion } from 'framer-motion';
-import { BookOpen, Pencil, RefreshCw } from 'lucide-react';
+import { motion, useReducedMotion } from 'framer-motion';
+import { Pencil, RefreshCw } from 'lucide-react';
 import { OUTFIT, POWERS } from '../../data/options';
 import { downloadHeroImage } from '../../services/download';
 import type { Hero } from '../../types/hero';
 import { Button3D } from '../ui/Button3D';
+import { Confetti } from '../ui/Confetti';
 import { DownloadButton } from '../ui/DownloadButton';
 import { StarRating } from '../ui/StarRating';
 
+export type HeroActivity = 'story' | 'color' | 'dots';
+
 interface HeroCardProps {
   hero: Hero;
-  onCreateStory: () => void;
+  onActivity: (activity: HeroActivity) => void;
   onRegenerate: () => void;
   onEdit: () => void;
 }
@@ -17,8 +20,18 @@ interface HeroCardProps {
 const emojiOf = (label: string, list: readonly { labelHe: string; emoji: string }[], fallback: string) =>
   list.find((o) => o.labelHe === label)?.emoji ?? fallback;
 
-/** Collectible hero card. Heroes are saved automatically; one big "next" action + small extras. */
-export function HeroCard({ hero, onCreateStory, onRegenerate, onEdit }: HeroCardProps) {
+const ACTIVITIES: readonly { id: HeroActivity; emoji: string; label: string; hint: string; cls: string }[] = [
+  { id: 'story', emoji: '📖', label: 'סיפור', hint: 'ספר מאויר עם הגיבור', cls: 'bg-lab-pink text-white' },
+  { id: 'color', emoji: '🖍️', label: 'דף צביעה', hint: 'לצבוע במסך או להדפיס', cls: 'bg-lab-yellow' },
+  { id: 'dots', emoji: '✏️', label: 'חיבור נקודות', hint: 'מציירים לפי המספרים', cls: 'bg-lab-sky' },
+];
+
+/**
+ * Hero reveal: the Hebrew name on top (never over the picture), a huge picture, then what to do next.
+ * Heroes are saved automatically.
+ */
+export function HeroCard({ hero, onActivity, onRegenerate, onEdit }: HeroCardProps) {
+  const reduceMotion = useReducedMotion();
   const [a, b] = hero.animals;
   const tags = [
     ...hero.powers.map((p) => ({ key: `p-${p}`, text: `${emojiOf(p, POWERS, '🌟')} ${p}`, cls: 'bg-lab-purple text-white' })),
@@ -26,72 +39,102 @@ export function HeroCard({ hero, onCreateStory, onRegenerate, onEdit }: HeroCard
   ];
 
   return (
-    <motion.article
-      initial={{ scale: 0.8, rotateY: 90, opacity: 0 }}
-      animate={{ scale: 1, rotateY: 0, opacity: 1 }}
-      transition={{ type: 'spring', stiffness: 300, damping: 20 }}
-      className="card-comic mx-auto grid max-w-5xl gap-6 overflow-hidden bg-gradient-to-br from-white via-lab-cream to-lab-yellow/30 p-4 sm:p-6 lg:grid-cols-2"
-    >
-      {/* Image + name banner (Hebrew name is rendered by the UI, never baked into the image) */}
-      <div className="relative self-start">
-        <img
-          src={hero.imageUrl}
-          alt={`ציור של ${hero.name}`}
-          className="aspect-square w-full rounded-3xl border-[3px] border-lab-ink object-cover shadow-soft"
-        />
-        <motion.h2
-          initial={{ y: 30, opacity: 0, rotate: -6 }}
-          animate={{ y: 0, opacity: 1, rotate: -3 }}
-          transition={{ type: 'spring', stiffness: 300, damping: 20, delay: 0.3 }}
-          className="font-display absolute inset-x-0 -bottom-4 mx-auto w-fit max-w-[90%] rounded-2xl border-[3px] border-lab-ink bg-lab-yellow px-5 py-2 text-center text-3xl font-black shadow-pop sm:text-4xl"
-        >
+    <article className="mx-auto flex max-w-6xl flex-col items-center gap-5">
+      {/* Name banner – above the picture so it never hides the hero */}
+      <motion.header
+        initial={{ y: -30, opacity: 0, rotate: -4 }}
+        animate={{ y: 0, opacity: 1, rotate: -1.5 }}
+        transition={{ type: 'spring', stiffness: 300, damping: 18, delay: 0.15 }}
+        className="flex flex-col items-center gap-1 text-center"
+      >
+        <h2 className="font-display rounded-3xl border-[3px] border-lab-ink bg-lab-yellow px-6 py-2 text-4xl font-black shadow-pop sm:text-5xl">
           {hero.name}
-        </motion.h2>
-        <span className="absolute top-3 start-3 rounded-full bg-white/90 px-3 py-1 text-sm font-bold">✅ נשמר בגלריה</span>
-      </div>
-
-      <div className="flex flex-col gap-4 pt-4 lg:pt-0">
-        <p className="text-center text-xl font-bold lg:text-start">
+        </h2>
+        <p className="text-lg font-bold text-lab-ink/70 sm:text-xl">
           {a.emoji} {a.nameHe} <span aria-hidden>➕</span> {b.emoji} {b.nameHe}
         </p>
+      </motion.header>
 
-        <p className="text-lg leading-relaxed sm:text-xl">{hero.description}</p>
+      {/* The big picture */}
+      <div className="relative mx-auto" style={{ width: 'min(100%, calc(100svh - 250px), 860px)', minWidth: 'min(100%, 300px)' }}>
+        <motion.div
+          aria-hidden
+          className="absolute -inset-2 rounded-[2.5rem] blur-lg sm:-inset-3"
+          style={{ background: 'linear-gradient(135deg, #facc15, #ec4899, #7c3aed, #38bdf8, #22c55e)' }}
+          animate={reduceMotion ? undefined : { opacity: [0.45, 0.85, 0.45], scale: [0.99, 1.02, 0.99] }}
+          transition={{ duration: 3.5, ease: 'easeInOut', repeat: Infinity }}
+        />
+        <motion.img
+          src={hero.imageUrl}
+          alt={`ציור של ${hero.name}`}
+          initial={{ scale: 0.6, rotate: -8, opacity: 0 }}
+          animate={{ scale: 1, rotate: 0, opacity: 1 }}
+          transition={{ type: 'spring', stiffness: 220, damping: 16 }}
+          className="relative aspect-square w-full rounded-[2rem] border-4 border-lab-ink bg-white object-cover shadow-soft"
+        />
+        <span className="absolute top-3 start-3 rounded-full bg-white/90 px-3 py-1 text-sm font-bold shadow-sm">✅ נשמר בגלריה</span>
+        <Confetti />
+      </div>
 
-        <div className="flex flex-col gap-2 rounded-2xl border-[3px] border-lab-ink/15 bg-white p-4">
+      {/* What next? */}
+      <section className="flex w-full max-w-4xl flex-col gap-3" aria-label="מה עושים עם הגיבור?">
+        <h3 className="font-display text-center text-2xl font-black sm:text-3xl">🎉 מה עושים עכשיו עם {hero.name}?</h3>
+        <div className="grid grid-cols-3 gap-2 sm:gap-4">
+          {ACTIVITIES.map((act, i) => (
+            <motion.button
+              key={act.id}
+              type="button"
+              onClick={() => onActivity(act.id)}
+              initial={{ y: 30, opacity: 0 }}
+              animate={{ y: 0, opacity: 1 }}
+              whileHover={{ y: -4, rotate: i === 1 ? 0 : i === 0 ? 1.5 : -1.5 }}
+              whileTap={{ scale: 0.94 }}
+              transition={{ type: 'spring', stiffness: 300, damping: 18, delay: reduceMotion ? 0 : 0.35 + i * 0.1 }}
+              className={`flex min-h-[120px] flex-col items-center justify-center gap-1 rounded-3xl border-[3px] border-lab-ink p-2 text-center shadow-pop sm:min-h-[150px] ${act.cls}`}
+            >
+              <span className="text-5xl leading-none sm:text-6xl" aria-hidden>
+                {act.emoji}
+              </span>
+              <span className="font-display text-lg font-black sm:text-2xl">{act.label}</span>
+              <span className="hidden text-sm font-bold opacity-80 sm:block">{act.hint}</span>
+            </motion.button>
+          ))}
+        </div>
+        <div className="flex flex-wrap justify-center gap-2">
+          <DownloadButton label="הורדת התמונה" onDownload={() => downloadHeroImage(hero)} className="text-base" />
+          <Button3D variant="white" onClick={onRegenerate} className="text-base">
+            <RefreshCw className="size-6" aria-hidden />
+            ציור חדש
+          </Button3D>
+          <Button3D variant="white" onClick={onEdit} className="text-base">
+            <Pencil className="size-6" aria-hidden />
+            לשנות
+          </Button3D>
+        </div>
+      </section>
+
+      {/* About the hero */}
+      <section className="card-comic grid w-full max-w-4xl gap-4 bg-gradient-to-br from-white via-lab-cream to-lab-yellow/30 p-4 sm:p-6 md:grid-cols-2" aria-label="על הגיבור">
+        <div className="flex flex-col gap-3">
+          <h3 className="font-display text-2xl font-black">🦸 הכירו את {hero.name}</h3>
+          <p className="text-lg leading-relaxed sm:text-xl">{hero.description}</p>
+          {tags.length > 0 && (
+            <ul className="flex flex-wrap gap-2" aria-label="כוחות ואביזרים">
+              {tags.map((t) => (
+                <li key={t.key} className={`rounded-full px-3 py-1 text-base font-bold ${t.cls}`}>
+                  {t.text}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+        <div className="flex flex-col justify-center gap-2 rounded-2xl border-[3px] border-lab-ink/15 bg-white p-4">
           <StarRating emoji="💪" label="חוזק" value={hero.stats.strength} />
           <StarRating emoji="⚡" label="מהירות" value={hero.stats.speed} />
           <StarRating emoji="🧠" label="חוכמה" value={hero.stats.wisdom} />
           <StarRating emoji="😂" label="הומור" value={hero.stats.humor} />
         </div>
-
-        {tags.length > 0 && (
-          <ul className="flex flex-wrap gap-2" aria-label="כוחות ואביזרים">
-            {tags.map((t) => (
-              <li key={t.key} className={`rounded-full px-3 py-1 text-base font-bold ${t.cls}`}>
-                {t.text}
-              </li>
-            ))}
-          </ul>
-        )}
-
-        <div className="mt-auto flex flex-col gap-3">
-          <Button3D variant="pink" size="lg" onClick={onCreateStory} className="w-full">
-            <BookOpen className="size-7" aria-hidden />
-            בואו ניצור סיפור! 📖
-          </Button3D>
-          <div className="grid grid-cols-3 gap-2">
-            <DownloadButton label="הורדה" onDownload={() => downloadHeroImage(hero)} className="px-2 text-base" />
-            <Button3D variant="white" onClick={onRegenerate} className="px-2 text-base">
-              <RefreshCw className="size-6" aria-hidden />
-              ציור חדש
-            </Button3D>
-            <Button3D variant="white" onClick={onEdit} className="px-2 text-base">
-              <Pencil className="size-6" aria-hidden />
-              לשנות
-            </Button3D>
-          </div>
-        </div>
-      </div>
-    </motion.article>
+      </section>
+    </article>
   );
 }

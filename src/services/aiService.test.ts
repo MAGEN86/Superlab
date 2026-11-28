@@ -44,7 +44,7 @@ describe('provider selection', () => {
 describe('generateHero – Mock Mode', () => {
   it('produces a complete hero with a valid SVG and an English bible', async () => {
     const hero = await generateHero(kikiDraft({ name: '' }), { mockDelayMs: 0, provider: null });
-    expect(hero.name.length).toBeGreaterThan(0);
+    expect(hero.name).toBe('תוכי-אייל');
     expect(hero.imageUrl.startsWith('data:image/svg+xml')).toBe(true);
     expect(decodeURIComponent(hero.imageUrl)).toContain('</svg>');
     expect(hero.characterBible.visualSummary).toMatch(/parrot.*deer/);

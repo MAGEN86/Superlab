@@ -1,5 +1,5 @@
 import type { StoryTone } from '../types/hero';
-import { getLiveProvider } from './aiService';
+import { getSpeechProvider } from './aiService';
 import type { LiveProvider } from './providers/types';
 import { DEFAULT_TTS_VOICE, loadSettings } from './storage';
 
@@ -27,6 +27,7 @@ export const VOICES: readonly { id: string; labelHe: string; emoji: string }[] =
 ];
 
 const cache = new Map<string, Promise<string>>();
+const RETRY_MS = 1200;
 
 export function clearSpeechCache(): void {
   cache.forEach((p) => p.then((url) => URL.revokeObjectURL?.(url)).catch(() => {}));
@@ -40,12 +41,12 @@ export interface SpeechOptions {
   provider?: LiveProvider | null;
 }
 
-export function liveSpeechAvailable(provider: LiveProvider | null = getLiveProvider()): boolean {
+export function liveSpeechAvailable(provider: LiveProvider | null = getSpeechProvider()): boolean {
   return Boolean(provider?.generateSpeech);
 }
 
 export async function synthesizeSpeech(text: string, options: SpeechOptions = {}): Promise<string | null> {
-  const provider = options.provider === undefined ? getLiveProvider() : options.provider;
+  const provider = options.provider === undefined ? getSpeechProvider() : options.provider;
   if (!provider?.generateSpeech) return null;
 
   const voice = options.voice ?? loadSettings().ttsVoice ?? DEFAULT_TTS_VOICE;
@@ -54,10 +55,19 @@ export async function synthesizeSpeech(text: string, options: SpeechOptions = {}
 
   let pending = cache.get(key);
   if (!pending) {
-    pending = provider.generateSpeech({ text, voice, style });
+    const request = { text, voice, style };
+    const generate = provider.generateSpeech.bind(provider);
+    // One quiet retry: a single busy/slow moment should not cost the child the Hebrew voice.
+    pending = generate(request).catch(() => new Promise<string>((resolve) => setTimeout(resolve, RETRY_MS)).then(() => generate(request)));
     cache.set(key, pending);
     // Failed requests must not stay cached.
     pending.catch(() => cache.delete(key));
   }
   return pending;
+}
+
+/** Prepare the next page's voice in the background so it starts instantly. Errors are ignored. */
+export function prefetchSpeech(text: string, options: SpeechOptions = {}): void {
+  if (!text || !liveSpeechAvailable(options.provider === undefined ? undefined : options.provider)) return;
+  synthesizeSpeech(text, options).catch(() => {});
 }

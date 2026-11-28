@@ -17,7 +17,7 @@ export interface AnimalChoice {
 }
 
 /** Image art style – chosen by the child, default "comic". */
-export type ArtStyle = 'comic' | 'pixar' | 'epic';
+export type ArtStyle = 'comic' | 'pixar' | 'epic' | 'anime' | 'watercolor' | 'clay' | 'pixel' | 'crayon';
 
 /**
  * How the two animals are fused.

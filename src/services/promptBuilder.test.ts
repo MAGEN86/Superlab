@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { ART_STYLES } from '../data/options';
 import { kikiDraft } from '../test/fixtures';
+import { renderHeroSvg } from './mock/heroImage';
 import {
   buildCharacterBible,
   buildHeroImagePrompt,
@@ -66,6 +68,24 @@ describe('buildCharacterBible (Hebrew input → English bible)', () => {
     expect(buildCharacterBible(kikiDraft({ artStyle: 'comic' })).artStyle).toBe(STYLE_ANCHORS.comic);
   });
 
+  it('has a kid-friendly English anchor and a picker option for every style', () => {
+    for (const s of ART_STYLES) {
+      const anchor = STYLE_ANCHORS[s.id];
+      expect(anchor).toContain('kid-friendly');
+      expect(containsHebrew(anchor)).toBe(false);
+      expect(buildCharacterBible(kikiDraft({ artStyle: s.id })).artStyle).toBe(anchor);
+    }
+    expect(ART_STYLES.map((s) => s.id).sort()).toEqual(Object.keys(STYLE_ANCHORS).sort());
+  });
+
+  it('renders a valid mock image for every style', () => {
+    for (const s of ART_STYLES) {
+      const svg = renderHeroSvg({ emojis: ['🦁', '🦅'], fusionLayout: 'top-bottom', artStyle: s.id, colors: ['#f00'], initial: 'K', extras: [], seed: 7 });
+      expect(svg.startsWith('<svg')).toBe(true);
+      expect(svg).not.toContain('NaN');
+    }
+  });
+
   it('is deterministic', () => {
     expect(buildCharacterBible(kikiDraft())).toEqual(buildCharacterBible(kikiDraft()));
   });
@@ -105,5 +125,17 @@ describe('prompts reuse the bible verbatim (consistency)', () => {
     const prompt = buildScenePrompt(bible, { action: 'fighting with a gun', setting: 'עיר destroyed ruins' });
     expect(containsHebrew(prompt)).toBe(false);
     expect(prompt).not.toMatch(/\bgun\b|destroyed|ruins/);
+  });
+});
+
+describe('buildColoringPrompt', () => {
+  it('is English line art of the same character, without the color style anchor', async () => {
+    const { buildColoringPrompt, COLORING_PAGE_ANCHOR } = await import('./promptBuilder');
+    const bible = buildCharacterBible(kikiDraft());
+    const prompt = buildColoringPrompt(bible);
+    expect(containsHebrew(prompt)).toBe(false);
+    expect(prompt).toContain(bible.visualSummary);
+    expect(prompt).toContain(COLORING_PAGE_ANCHOR);
+    expect(prompt).not.toContain(bible.artStyle);
   });
 });

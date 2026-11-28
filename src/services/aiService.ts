@@ -3,7 +3,7 @@ import { enhanceHero, type HeroEnhancement } from './heroEnhancer';
 import { compressImage } from './imageUtils';
 import { heroArtInput } from './mock/heroArt';
 import { renderHeroImage } from './mock/heroImage';
-import { mockDescription, mockStats, suggestName } from './mock/heroTexts';
+import { defaultHeroName, mockDescription, mockStats, suggestName } from './mock/heroTexts';
 import { buildCharacterBible, buildHeroImagePrompt } from './promptBuilder';
 import { createGeminiProvider } from './providers/gemini';
 import { createOpenAiProvider } from './providers/openai';
@@ -41,21 +41,39 @@ export function hasApiKeys(): boolean {
   return Boolean(import.meta.env.VITE_GEMINI_API_KEY || import.meta.env.VITE_OPENAI_API_KEY);
 }
 
+/**
+ * Read-aloud voice: Gemini TTS whenever a Gemini key exists – also in demo mode, because the
+ * device voice usually can't speak Hebrew (Windows has none by default) and speech is cheap.
+ */
+export function getSpeechProvider(): LiveProvider | null {
+  const live = getLiveProvider();
+  if (live?.generateSpeech) return live;
+  const env = import.meta.env;
+  if (!env.VITE_GEMINI_API_KEY) return null;
+  const gemini = geminiFromEnv();
+  return gemini.generateSpeech ? gemini : null;
+}
+
+function geminiFromEnv(): LiveProvider {
+  const env = import.meta.env;
+  return createGeminiProvider({
+    apiKey: env.VITE_GEMINI_API_KEY ?? '',
+    textModel: env.VITE_GEMINI_TEXT_MODEL || 'gemini-3.5-flash-lite',
+    textFallbackModel: env.VITE_GEMINI_TEXT_FALLBACK_MODEL ?? 'gemini-3.8-flash',
+    // An explicitly empty value disables live images (free tier has no image quota) → mock art.
+    imageModel: env.VITE_GEMINI_IMAGE_MODEL ?? 'gemini-3.1-flash-image',
+    // Empty disables the AI voice → device speechSynthesis.
+    ttsModel: env.VITE_GEMINI_TTS_MODEL ?? 'gemini-3.8-flash-lite-tts',
+    // An explicitly empty value disables live video (e.g. no billing) → client-side fallback movie.
+    videoModel: env.VITE_GEMINI_VIDEO_MODEL ?? 'veo-3.0-generate-001',
+  });
+}
+
 export function getLiveProvider(): LiveProvider | null {
   const env = import.meta.env;
   switch (activeProvider()) {
     case 'gemini':
-      return createGeminiProvider({
-        apiKey: env.VITE_GEMINI_API_KEY ?? '',
-        textModel: env.VITE_GEMINI_TEXT_MODEL || 'gemini-3.5-flash-lite',
-        textFallbackModel: env.VITE_GEMINI_TEXT_FALLBACK_MODEL ?? 'gemini-3.8-flash',
-        // An explicitly empty value disables live images (free tier has no image quota) → mock art.
-        imageModel: env.VITE_GEMINI_IMAGE_MODEL ?? 'gemini-3.1-flash-image',
-        // Empty disables the AI voice → device speechSynthesis.
-        ttsModel: env.VITE_GEMINI_TTS_MODEL ?? 'gemini-3.8-flash-lite-tts',
-        // An explicitly empty value disables live video (e.g. no billing) → client-side fallback movie.
-        videoModel: env.VITE_GEMINI_VIDEO_MODEL ?? 'veo-3.0-generate-001',
-      });
+      return geminiFromEnv();
     case 'openai':
       return createOpenAiProvider({
         apiKey: env.VITE_OPENAI_API_KEY ?? '',
@@ -107,7 +125,7 @@ export async function generateHero(rawDraft: HeroDraft, options: GenerateHeroOpt
   const variant = options.variant ?? 0;
   const softened = softenDraft(rawDraft);
   const seed = draftSeed(softened, variant);
-  const draft: HeroDraft = { ...softened, name: softened.name.trim() || suggestName(softened.animals, seed) };
+  const draft: HeroDraft = { ...softened, name: softened.name.trim() || defaultHeroName(softened.animals) };
   const provider = options.provider === undefined ? getLiveProvider() : options.provider;
 
   let enhancement: HeroEnhancement = {};

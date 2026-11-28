@@ -43,6 +43,42 @@ function background(style: ArtStyle, rng: Rng, accent: string): string {
       <rect width="${SIZE}" height="${SIZE}" fill="#fef3c7"/><rect width="${SIZE}" height="${SIZE}" fill="url(#bg)"/>
       <ellipse cx="256" cy="470" rx="170" ry="26" fill="#1e1b4b" opacity="0.18"/>`;
   }
+  if (style === 'anime') {
+    const lines = Array.from({ length: 12 }, (_, i) => {
+      const y = randomInt(rng, 20, SIZE - 20);
+      return `<rect x="${i % 2 ? 0 : 300}" y="${y}" width="${randomInt(rng, 120, 210)}" height="4" rx="2" fill="#ffffff" opacity="0.55"/>`;
+    }).join('');
+    return `<defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fbcfe8"/><stop offset="1" stop-color="#a5b4fc"/></linearGradient></defs>
+      <rect width="${SIZE}" height="${SIZE}" fill="url(#bg)"/>${lines}`;
+  }
+  if (style === 'watercolor') {
+    const blobs = ['#fde68a', '#bae6fd', '#fbcfe8', '#bbf7d0', accent]
+      .map((c) => `<circle cx="${randomInt(rng, 40, SIZE - 40)}" cy="${randomInt(rng, 40, SIZE - 40)}" r="${randomInt(rng, 90, 170)}" fill="${c}" opacity="0.35"/>`)
+      .join('');
+    return `<rect width="${SIZE}" height="${SIZE}" fill="#fffbeb"/>${blobs}`;
+  }
+  if (style === 'clay') {
+    return `<rect width="${SIZE}" height="${SIZE}" fill="#fed7aa"/>
+      <path d="M0 400 Q128 360 256 390 T512 380 V512 H0Z" fill="#86efac"/>
+      <circle cx="430" cy="90" r="46" fill="#fde047"/>
+      <ellipse cx="256" cy="470" rx="160" ry="24" fill="#1e1b4b" opacity="0.15"/>`;
+  }
+  if (style === 'pixel') {
+    const blocks = Array.from({ length: 16 }, (_, i) => {
+      const h = randomInt(rng, 1, 4) * 32;
+      return `<rect x="${i * 32}" y="${SIZE - 64 - h}" width="32" height="${h}" fill="${i % 2 ? '#22c55e' : '#16a34a'}"/>`;
+    }).join('');
+    return `<rect width="${SIZE}" height="${SIZE}" fill="#60a5fa"/>
+      <rect x="64" y="64" width="96" height="32" fill="#ffffff"/><rect x="96" y="32" width="32" height="32" fill="#ffffff"/>
+      <rect x="352" y="96" width="96" height="32" fill="#ffffff"/>${blocks}
+      <rect y="${SIZE - 64}" width="${SIZE}" height="64" fill="#a16207"/>`;
+  }
+  if (style === 'crayon') {
+    const scribbles = ['#f87171', '#facc15', '#4ade80', '#60a5fa', '#c084fc']
+      .map((c, i) => `<path d="M${randomInt(rng, 0, 60)} ${60 + i * 95} q60 -30 120 0 t120 0 t120 0 t120 0" stroke="${c}" stroke-width="10" fill="none" stroke-linecap="round" opacity="0.55"/>`)
+      .join('');
+    return `<rect width="${SIZE}" height="${SIZE}" fill="#ffffff"/>${scribbles}`;
+  }
   const rays = Array.from({ length: 14 }, (_, i) => {
     const angle = (i / 14) * Math.PI * 2;
     const x = 256 + Math.cos(angle) * 520;

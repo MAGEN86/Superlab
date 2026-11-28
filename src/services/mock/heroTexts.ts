@@ -94,19 +94,27 @@ export function blendNames(a: string, b: string): string {
   return fixFinalLetters(head + tail);
 }
 
+/** Readable name ideas built from whole animal names (blended syllables looked like gibberish). */
 const NAME_PATTERNS = [
-  (blend: string) => `קפטן ${blend}`,
-  (blend: string) => `סופר-${blend}`,
-  (blend: string) => `${blend} המופלא`,
-  (blend: string) => `דוקטור ${blend}`,
-  (blend: string) => `${blend} הבלתי-נעצר`,
-  (_blend: string, a: string, b: string) => `${a}-${b}`,
-  (_blend: string, a: string) => `ה${a} המעופף`,
+  (a: string) => `קפטן ${a}`,
+  (a: string) => `סופר-${a}`,
+  (a: string, b: string) => `${a}-${b}`,
+  (a: string) => `ה${a} המופלא`,
+  (_a: string, b: string) => `דוקטור ${b}`,
+  (_a: string, b: string) => `ה${b} הבלתי-נעצר`,
+  (a: string, b: string) => `סופר ${a}-${b}`,
 ];
+
+const animalNames = (animals: [AnimalChoice, AnimalChoice]) => animals.map((x) => x.nameHe.trim() || 'גיבור') as [string, string];
 
 export function suggestName(animals: [AnimalChoice, AnimalChoice], seed: number): string {
   const rng = createRng(seed);
-  const [a, b] = animals.map((x) => x.nameHe.trim() || 'גיבור');
-  const blend = blendNames(a, b);
-  return pick(rng, NAME_PATTERNS)(blend, a, b);
+  const [a, b] = animalNames(animals);
+  return pick(rng, NAME_PATTERNS)(a, b);
+}
+
+/** Used when the child left the name empty: plain and clear, e.g. "תוכי-צבי". */
+export function defaultHeroName(animals: [AnimalChoice, AnimalChoice]): string {
+  const [a, b] = animalNames(animals);
+  return `${a}-${b}`;
 }

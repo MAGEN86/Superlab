@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { getLiveProvider } from './aiService';
+import { getLiveProvider, getSpeechProvider } from './aiService';
 import type { LiveProvider } from './providers/types';
 import { liveSpeechAvailable, SPEECH_STYLES, synthesizeSpeech } from './speechService';
 
@@ -13,6 +13,7 @@ const providerWithSpeech = (impl = vi.fn<SpeechFn>().mockResolvedValue('blob:aud
 describe('speechService', () => {
   it('tests never see a real API key (no live calls)', () => {
     expect(getLiveProvider()).toBeNull();
+    expect(getSpeechProvider()).toBeNull();
     expect(liveSpeechAvailable()).toBe(false);
   });
 
@@ -33,11 +34,26 @@ describe('speechService', () => {
     expect(impl).toHaveBeenCalledTimes(2);
   });
 
-  it('does not cache failures', async () => {
-    const impl = vi.fn<SpeechFn>().mockRejectedValueOnce(new Error('503')).mockResolvedValue('blob:ok');
+  it('retries once, and does not cache failures', async () => {
+    vi.useFakeTimers();
+    const impl = vi
+      .fn<SpeechFn>()
+      .mockRejectedValueOnce(new Error('503'))
+      .mockRejectedValueOnce(new Error('503'))
+      .mockRejectedValueOnce(new Error('busy'))
+      .mockResolvedValue('blob:ok');
     const { provider } = providerWithSpeech(impl);
-    await expect(synthesizeSpeech('עמוד', { provider, voice: 'Kore' })).rejects.toThrow('503');
-    await expect(synthesizeSpeech('עמוד', { provider, voice: 'Kore' })).resolves.toBe('blob:ok');
+    const first = synthesizeSpeech('עמוד', { provider, voice: 'Kore' });
+    const failed = expect(first).rejects.toThrow('503');
+    await vi.runAllTimersAsync();
+    await failed;
+    expect(impl).toHaveBeenCalledTimes(2);
+    // next tap: first try fails, the quiet retry succeeds
+    const second = synthesizeSpeech('עמוד', { provider, voice: 'Kore' });
+    await vi.runAllTimersAsync();
+    await expect(second).resolves.toBe('blob:ok');
+    expect(impl).toHaveBeenCalledTimes(4);
+    vi.useRealTimers();
   });
 
   it('every style uses the verified "Say …" form (not read aloud)', () => {

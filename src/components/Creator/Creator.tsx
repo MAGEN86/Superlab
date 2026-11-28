@@ -210,7 +210,7 @@ export function Creator({ initial, onLaunch }: CreatorProps) {
                   </Button3D>
                 </div>
 
-                <div className="grid grid-cols-3 gap-2 sm:gap-3">
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
                   {ART_STYLES.map((s) => (
                     <motion.button
                       key={s.id}

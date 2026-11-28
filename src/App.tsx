@@ -1,22 +1,36 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { FlaskConical, Images, Settings } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
-import { AdventureHub } from './components/AdventureHub';
+import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
+import type { ActivityKind } from './components/Activities/ActivityStudio';
 import { Creator } from './components/Creator/Creator';
 import { Gallery } from './components/Gallery/Gallery';
 import { HeroCard } from './components/HeroCard/HeroCard';
 import { ParentSettings } from './components/ParentSettings';
+import { FloatingDecor } from './components/ui/FloatingDecor';
 import { LabLoader } from './components/ui/LabLoader';
 import { useHeroes } from './hooks/useHeroes';
 import { generateHero, isMockMode } from './services/aiService';
 import { loadSettings, saveSettings, type AppSettings } from './services/storage';
 import type { Hero, HeroDraft } from './types/hero';
 
+// Heavier screens load on demand (keeps the first load small).
+const ActivityStudio = lazy(() => import('./components/Activities/ActivityStudio').then((m) => ({ default: m.ActivityStudio })));
+const AdventureHub = lazy(() => import('./components/AdventureHub').then((m) => ({ default: m.AdventureHub })));
+
+const ScreenLoading = () => (
+  <p className="py-20 text-center text-5xl" aria-label="טוען">
+    <span className="inline-block animate-bounce" aria-hidden>
+      🧪
+    </span>
+  </p>
+);
+
 type View =
   | { name: 'create'; draft?: HeroDraft; heroId?: string }
   | { name: 'card'; hero: Hero }
   | { name: 'gallery' }
-  | { name: 'adventure'; hero: Hero };
+  | { name: 'adventure'; hero: Hero }
+  | { name: 'activity'; hero: Hero; kind: ActivityKind };
 
 function toDraft(hero: Hero): HeroDraft {
   const { animals, fusionLayout, artStyle, name, powers, outfit, colors, personality } = hero;
@@ -31,6 +45,11 @@ export default function App() {
   const [settings, setSettings] = useState<AppSettings>(loadSettings);
   const [showSettings, setShowSettings] = useState(false);
   const mock = isMockMode();
+
+  // Every new screen starts at the top (e.g. the coloring page opened from the bottom of the card).
+  useEffect(() => {
+    window.scrollTo({ top: 0 });
+  }, [view.name]);
 
   const updateSettings = (next: AppSettings) => {
     saveSettings(next);
@@ -75,11 +94,19 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen pb-12">
+    <div className="relative isolate min-h-screen pb-12">
+      <FloatingDecor />
       <header className="sticky top-0 z-40 border-b-[3px] border-lab-ink bg-white/85 backdrop-blur">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3">
           <button type="button" onClick={() => setView({ name: 'create' })} className="flex items-center gap-2 text-start">
-            <FlaskConical className="size-9 text-lab-purple" aria-hidden />
+            <motion.span
+              aria-hidden
+              animate={{ rotate: [0, -12, 12, -6, 0] }}
+              transition={{ duration: 1.4, repeat: Infinity, repeatDelay: 4 }}
+              className="inline-flex"
+            >
+              <FlaskConical className="size-9 text-lab-purple" />
+            </motion.span>
             <span className="font-display text-2xl font-black sm:text-3xl">מעבדת גיבורי-העל</span>
           </button>
           <nav className="flex items-center gap-2" aria-label="ניווט ראשי">
@@ -107,7 +134,8 @@ export default function App() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-7xl px-4 pt-6">
+      {/* The story book gets (almost) the whole width of big screens. */}
+      <main className={`mx-auto px-4 pt-6 ${view.name === 'adventure' ? 'max-w-[1900px]' : 'max-w-7xl'}`}>
         <AnimatePresence>
           {error && (
             <motion.p
@@ -133,7 +161,9 @@ export default function App() {
         {view.name === 'card' && (
           <HeroCard
             hero={view.hero}
-            onCreateStory={() => setView({ name: 'adventure', hero: view.hero })}
+            onActivity={(activity) =>
+              setView(activity === 'story' ? { name: 'adventure', hero: view.hero } : { name: 'activity', hero: view.hero, kind: activity })
+            }
             onRegenerate={() => runGeneration(toDraft(view.hero), { id: view.hero.id, variant: view.hero.variant + 1 })}
             onEdit={() => setView({ name: 'create', draft: toDraft(view.hero), heroId: view.hero.id })}
           />
@@ -149,9 +179,15 @@ export default function App() {
           />
         )}
 
-        {view.name === 'adventure' && (
-          <AdventureHub hero={view.hero} onBack={() => setView({ name: 'card', hero: view.hero })} />
-        )}
+        <Suspense fallback={<ScreenLoading />}>
+          {view.name === 'activity' && (
+            <ActivityStudio hero={view.hero} initial={view.kind} onBack={() => setView({ name: 'card', hero: view.hero })} />
+          )}
+
+          {view.name === 'adventure' && (
+            <AdventureHub hero={view.hero} onBack={() => setView({ name: 'card', hero: view.hero })} />
+          )}
+        </Suspense>
       </main>
 
       <AnimatePresence>{loadingEmojis && <LabLoader emojis={loadingEmojis} />}</AnimatePresence>

@@ -7,6 +7,18 @@ const isDeviceSupported = () => typeof window !== 'undefined' && 'speechSynthesi
 const hebrewVoice = () =>
   isDeviceSupported() ? window.speechSynthesis.getVoices().find((v) => v.lang.toLowerCase().startsWith('he')) : undefined;
 
+/** 0.05s of silence – played inside the tap so Safari/iPad lets the same element play the AI voice later. */
+const SILENT_WAV =
+  'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=';
+
+/** Plays `url` on an (already unlocked) audio element. */
+function playUrl(audio: HTMLAudioElement, url: string, onDone: () => void): Promise<void> {
+  audio.src = url;
+  audio.onended = onDone;
+  audio.onerror = onDone;
+  return audio.play();
+}
+
 /** Text for TTS: no emoji, no stage quotes that some engines read aloud. */
 export function speakableText(text: string): string {
   return text
@@ -23,14 +35,16 @@ export interface UseSpeechOptions {
 }
 
 /**
- * "הקרא לי": natural AI voice (Gemini TTS) when available, otherwise the device's he-IL voice.
- * Any AI failure falls back to the device voice, so reading always works.
+ * "הקרא לי": natural Hebrew AI voice (Gemini TTS) whenever a key exists (also in demo mode).
+ * The device voice is used only if it really is Hebrew – an English voice reading Hebrew is gibberish,
+ * so otherwise the child gets a friendly "no voice right now" message instead.
  */
 export function useSpeech(options: UseSpeechOptions = {}) {
   const deviceSupported = isDeviceSupported();
   const aiVoice = liveSpeechAvailable();
   const [speaking, setSpeaking] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [failed, setFailed] = useState(false);
   const [hasHebrewVoice, setHasHebrewVoice] = useState(() => Boolean(hebrewVoice()));
   const audioRef = useRef<HTMLAudioElement | null>(null);
   /** Bumped on every speak/stop so a slow AI response for an old page is ignored. */
@@ -51,7 +65,6 @@ export function useSpeech(options: UseSpeechOptions = {}) {
   const stopAll = useCallback(() => {
     requestRef.current++;
     audioRef.current?.pause();
-    audioRef.current = null;
     if (isDeviceSupported()) window.speechSynthesis.cancel();
     setSpeaking(false);
     setLoading(false);
@@ -60,40 +73,43 @@ export function useSpeech(options: UseSpeechOptions = {}) {
   // Stop audio when the component using the hook unmounts.
   useEffect(() => stopAll, [stopAll]);
 
-  const speakWithDevice = useCallback((text: string) => {
-    if (!isDeviceSupported()) return;
+  /** Returns false when there is no Hebrew device voice (we never read Hebrew with a foreign voice). */
+  const speakWithDevice = useCallback((text: string): boolean => {
+    const he = hebrewVoice();
+    if (!isDeviceSupported() || !he) return false;
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.lang = 'he-IL';
-    const he = hebrewVoice();
-    if (he) utterance.voice = he;
+    utterance.voice = he;
     utterance.rate = 0.9;
     utterance.pitch = 1.1;
     utterance.onend = () => setSpeaking(false);
     utterance.onerror = () => setSpeaking(false);
     setSpeaking(true);
     window.speechSynthesis.speak(utterance);
+    return true;
   }, []);
 
   const speak = useCallback(
     async (raw: string) => {
       stopAll();
+      setFailed(false);
       const text = speakableText(raw);
       if (!text) return;
       const request = requestRef.current;
 
       if (liveSpeechAvailable()) {
+        // Unlock audio synchronously inside the tap (iPad/Safari block play() after an await).
+        const audio = audioRef.current ?? new Audio(SILENT_WAV);
+        audioRef.current = audio;
+        audio.play()?.catch(() => {});
         setLoading(true);
         try {
           const url = await synthesizeSpeech(text, { tone, voice });
           if (request !== requestRef.current) return; // page changed / stopped meanwhile
           if (url) {
-            const audio = new Audio(url);
-            audioRef.current = audio;
-            audio.onended = () => setSpeaking(false);
-            audio.onerror = () => setSpeaking(false);
             setLoading(false);
             setSpeaking(true);
-            await audio.play();
+            await playUrl(audio, url, () => setSpeaking(false));
             return;
           }
         } catch {
@@ -101,18 +117,21 @@ export function useSpeech(options: UseSpeechOptions = {}) {
         }
         if (request !== requestRef.current) return;
         setLoading(false);
+        setSpeaking(false);
       }
-      speakWithDevice(text);
+      if (!speakWithDevice(text)) setFailed(true);
     },
     [stopAll, speakWithDevice, tone, voice],
   );
 
   return {
-    supported: aiVoice || deviceSupported,
+    supported: aiVoice || (deviceSupported && hasHebrewVoice),
     /** "ai" = natural Gemini voice, "device" = built-in browser voice. */
     mode: aiVoice ? ('ai' as const) : ('device' as const),
     speaking,
     loading,
+    /** The last attempt produced no Hebrew voice (show a friendly message). */
+    failed,
     hasHebrewVoice: aiVoice || hasHebrewVoice,
     speak,
     stop: stopAll,

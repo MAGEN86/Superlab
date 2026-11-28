@@ -47,7 +47,12 @@ src/
     translate.ts         Offline Hebrew→English dictionary for free-text items in Mock Mode
     imageUtils.ts        Compresses AI images to small JPEG so heroes fit in localStorage
     download.ts          Download hero image (SVG → PNG) and whole story as .zip (built-in zip writer, UTF-8 names)
-    speechService.ts     Gemini TTS for "הקרא לי" (tone styles in verified "Say …:" form, cache); device voice fallback
+    speechService.ts     Gemini TTS for "הקרא לי" (tone styles in verified "Say …:" form, cache, 1 retry, prefetch).
+                         Uses getSpeechProvider(): any Gemini key, even in demo mode. Device voice ONLY if it is Hebrew.
+    activityPages.ts     Coloring page + dot-to-dot (A4 PNG): AI line art when live images are on, else traced in-browser
+    lineArt.ts           Pure image algorithms (edges, silhouette, contour, dots) – unit tested
+    fill.ts              Tap-to-color bucket fill (walls from the original line art)
+    print.ts             Print one image on an A4 page via a hidden iframe
     random.ts            Seeded RNG / ids (mock output is deterministic per draft + variant)
     providers/           Transport only: gemini.ts, openai.ts, types.ts (LiveProvider, fetchJson, AiError)
     mock/                Mock engine: SVG hero images, funny Hebrew texts, sample stories
@@ -57,10 +62,13 @@ src/
     ui/                  Shared kid-UI primitives (Button3D, Chip, StarRating, Loader…)
     Creator/             4-step wizard (animals → powers → outfit → name & style); AnimalGrid with two slots.
                          No live preview (emoji sketches looked bad) – keep it that way.
-    HeroCard/            Hero card: one big "בואו ניצור סיפור!" + small download / redraw / edit. Heroes auto-save.
+    HeroCard/            Hero reveal: Hebrew name ABOVE a near-full-screen picture (never over it), activity tiles
+                         (📖 סיפור / 🖍️ דף צביעה / ✏️ חיבור נקודות) + small download / redraw / edit. Heroes auto-save.
+    Activities/          ActivityStudio: ColoringBoard (tap-to-color on screen, print, download) + DotsBoard (levels, print)
     Gallery/             Saved heroes grid
-    StoryStudio/         Story form (3 picture questions) + StoryBook: a real book – 2-page spread with 3D page
-                         turns around the spine (md+), single page on phones; BookPages = cover/text/image/end pages
+    StoryStudio/         Story form (3 picture questions) + StoryBook: a big real book – 2:1 spread of square pages with
+                         3D page turns around the spine (md+), single page on phones, side arrows, fullscreen button;
+                         BookPages = cover/text/image/end pages
     VideoStudio/         Short video builder + FallbackMovie – FROZEN (FEATURES.video = false), code + tests kept
     AdventureHub.tsx     Stage-2 menu (story / video) + the hero's saved stories
     ParentSettings.tsx   Parent panel: demo-mode switch, active provider
@@ -75,7 +83,10 @@ Tests live next to the code they test as `*.test.ts(x)`.
 - Every hero stores a `characterBible` (English). All image/video prompts are built from it so the
   character stays consistent across scenes.
 - Every image/video prompt ends with the hero's style anchor (`STYLE_ANCHORS` in `promptBuilder.ts`): `comic` (default),
-  `pixar` (the exact sentence from the ai-character-consistency skill) or `epic`. Tests lock the pixar sentence.
+  `pixar` (the exact sentence from the ai-character-consistency skill) `epic`, `anime`, `watercolor`, `clay`, `pixel` or `crayon`. Tests lock the pixar sentence.
+- Exception: coloring / dot-to-dot prompts (`buildColoringPrompt`) end with `COLORING_PAGE_ANCHOR` (black & white
+  line art) instead of the color style anchor.
+- Empty hero name → plain `defaultHeroName` ("תוכי-צבי"), never a blended made-up word. "הצע לי שם" uses whole animal names.
 - Safety: violent / scary input is softened to a comic, friendly version before it reaches any model.
 - API keys come only from `.env.local` (`VITE_*`, see `.env.example`); never commit keys.
 
@@ -88,6 +99,8 @@ Tests live next to the code they test as `*.test.ts(x)`.
   - `comic` – bold-outline colorful comic/cartoon, saturated rainbow colors, neon city glow, sparks (like "KIKI").
   - `pixar` – the skill's fixed 3D Pixar anchor sentence.
   - `epic` – cinematic semi-realistic hero art, but kept bright & friendly (never dark/grim).
+  - `anime`, `watercolor` (picture-book), `clay` (claymation), `pixel` (retro 16-bit game), `crayon` (kid drawing) –
+    extra kid-friendly styles. Every style in `ART_STYLES` must have an anchor in `STYLE_ANCHORS` (a test enforces it).
   The chosen style's anchor is appended to every image/video prompt (this is the skill's "explicit override").
 - **Safety level = light action**: glowing swords/clubs/gear, magic fire-and-water, cartoon sparks and
   colorful "BOOM" bursts are fine. No blood, no gore, no heavy destruction / burning ruined cities, no

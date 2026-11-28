@@ -80,6 +80,11 @@ export const ART_STYLES: readonly { id: ArtStyle; labelHe: string; emoji: string
   { id: 'comic', labelHe: 'קומיקס', emoji: '🎨', hintHe: 'צבעוני ומצויר' },
   { id: 'pixar', labelHe: 'סרט מצויר', emoji: '🧸', hintHe: 'תלת-ממד רך וחמוד' },
   { id: 'epic', labelHe: 'אפי', emoji: '⚡', hintHe: 'כמו בסרט גיבורים' },
+  { id: 'anime', labelHe: 'אנימה', emoji: '🌸', hintHe: 'עיניים גדולות ונוצצות' },
+  { id: 'watercolor', labelHe: 'צבעי מים', emoji: '🖌️', hintHe: 'כמו בספר ילדים' },
+  { id: 'clay', labelHe: 'פלסטלינה', emoji: '🧱', hintHe: 'עגול ורך' },
+  { id: 'pixel', labelHe: 'משחק מחשב', emoji: '👾', hintHe: 'פיקסלים ישנים' },
+  { id: 'crayon', labelHe: 'צבעי עפרון', emoji: '🖍️', hintHe: 'כאילו ציירתי בעצמי' },
 ];
 
 export const FUSION_LAYOUTS: readonly { id: FusionLayout; emoji: string }[] = [

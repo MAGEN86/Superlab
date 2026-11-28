@@ -17,6 +17,16 @@ export const STYLE_ANCHORS: Record<ArtStyle, string> = {
     'bold-outline colorful comic book cartoon illustration, vibrant saturated rainbow colors, glowing neon city background with sparkles, expressive friendly face, heroic dynamic pose, kid-friendly, high detail, clean uncluttered composition',
   pixar: PIXAR_STYLE_ANCHOR,
   epic: 'cinematic semi-realistic superhero movie poster art, bright warm golden-hour lighting, vibrant colors, expressive friendly face, heroic dynamic pose, kid-friendly, high detail, clean uncluttered composition',
+  anime:
+    'bright Japanese anime cartoon style, clean cel shading, big sparkling expressive eyes, vibrant pastel and saturated colors, dynamic speed lines, heroic dynamic pose, kid-friendly, high detail, clean uncluttered composition',
+  watercolor:
+    "soft watercolor children's picture-book illustration, gentle hand-painted textures, warm cheerful pastel colors, expressive friendly face, heroic pose, kid-friendly, clean uncluttered composition",
+  clay:
+    'cute claymation stop-motion character made of colorful modeling clay, soft rounded shapes, visible fingerprint texture, warm studio lighting, expressive friendly face, heroic pose, kid-friendly, high detail, clean uncluttered composition',
+  pixel:
+    'colorful retro 16-bit pixel art video game character, crisp pixels, bright saturated palette, simple pixel background, heroic pose, kid-friendly, clean uncluttered composition',
+  crayon:
+    "cheerful child's crayon and colored-pencil drawing on white paper, playful wobbly lines, bright waxy colors, expressive friendly face, heroic pose, kid-friendly, clean uncluttered composition",
 };
 
 export const NEGATIVE_PROMPT =
@@ -143,6 +153,17 @@ export function buildCharacterBible(draft: HeroDraft, t: HeroTranslations = {}):
 export function buildHeroImagePrompt(bible: CharacterBible): string {
   return sanitizePrompt(
     `${bible.visualSummary} ${bible.costumeAndGear} Personality: ${bible.personality}. Full body hero portrait, centered, facing the viewer. ${bible.artStyle}.`,
+  );
+}
+
+/** Fixed anchor for printable pages – replaces the color style anchor (a coloring page must have no color). */
+export const COLORING_PAGE_ANCHOR =
+  "black and white coloring book page for young children, thick clean black outlines, large simple areas to color, no shading, no gray, no color, no text, pure white background, kid-friendly";
+
+/** Line-art prompt for the coloring page / dot-to-dot (same character, from the CharacterBible). */
+export function buildColoringPrompt(bible: CharacterBible): string {
+  return sanitizePrompt(
+    `${bible.visualSummary} ${bible.costumeAndGear} Full body, centered, facing the viewer, the whole character visible with space around it. Same character design as the reference image. ${COLORING_PAGE_ANCHOR}.`,
   );
 }
 

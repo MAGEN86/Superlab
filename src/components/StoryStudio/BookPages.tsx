@@ -47,7 +47,7 @@ export function TitlePage({ hero }: { hero: Hero }) {
 export function TextPage({ page, total, side }: { page: StoryPage; total: number; side?: 'left' | 'right' }) {
   return (
     <Paper side={side} className="justify-between p-5 sm:p-8">
-      <p className="font-display overflow-y-auto text-[max(1.05rem,5.2cqw)] leading-[1.9]">{page.text}</p>
+      <p className="font-display overflow-y-auto text-[max(1.1rem,6.2cqw)] leading-[1.8]">{page.text}</p>
       <p className="text-center text-sm font-bold text-lab-ink/40">
         {page.pageNumber} / {total}
       </p>
@@ -57,12 +57,12 @@ export function TextPage({ page, total, side }: { page: StoryPage; total: number
 
 export function ImagePage({ page, side }: { page: StoryPage; side?: 'left' | 'right' }) {
   return (
-    <Paper side={side} className="items-center justify-center p-3 sm:p-5">
+    <Paper side={side} className="items-center justify-center p-[2.5cqw]">
       <img
         src={page.imageUrl}
         alt={`איור לעמוד ${page.pageNumber}`}
         draggable={false}
-        className="max-h-full w-full rounded-xl border-[3px] border-lab-ink/80 object-contain shadow-md"
+        className="aspect-[4/3] max-h-full w-full rounded-xl border-[3px] border-lab-ink/80 object-cover shadow-md"
       />
     </Paper>
   );

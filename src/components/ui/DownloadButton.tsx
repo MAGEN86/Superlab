@@ -9,10 +9,11 @@ interface DownloadButtonProps {
   variant?: ButtonVariant;
   className?: string;
   compact?: boolean;
+  disabled?: boolean;
 }
 
 /** Download button with "preparing…" / "done ✅" feedback. */
-export function DownloadButton({ label, onDownload, variant = 'white', className = '', compact = false }: DownloadButtonProps) {
+export function DownloadButton({ label, onDownload, variant = 'white', className = '', compact = false, disabled = false }: DownloadButtonProps) {
   const [state, setState] = useState<'idle' | 'busy' | 'done' | 'error'>('idle');
 
   const run = async () => {
@@ -38,7 +39,7 @@ export function DownloadButton({ label, onDownload, variant = 'white', className
   const text = state === 'busy' ? 'מכין...' : state === 'done' ? 'הורד!' : state === 'error' ? 'אופס, נסו שוב' : label;
 
   return (
-    <Button3D variant={variant} onClick={run} disabled={state === 'busy'} className={className} aria-label={compact ? label : undefined}>
+    <Button3D variant={variant} onClick={run} disabled={disabled || state === 'busy'} className={className} aria-label={compact ? label : undefined}>
       {icon}
       <span className={compact ? 'hidden sm:inline' : ''}>{text}</span>
     </Button3D>

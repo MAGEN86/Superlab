@@ -51,12 +51,12 @@ export function Gallery({ heroes, onOpen, onAdventure, onDelete, onCreate }: Gal
               <button
                 type="button"
                 onClick={() => onOpen(hero)}
-                className="relative overflow-hidden rounded-2xl"
+                className="flex flex-col gap-2"
                 aria-label={`פתח את הכרטיס של ${hero.name}`}
               >
-                <img src={hero.imageUrl} alt="" className="aspect-square w-full object-cover transition-transform hover:scale-105" />
-                <span className="font-display absolute inset-x-2 bottom-2 rounded-xl border-2 border-lab-ink bg-lab-yellow px-2 py-1 text-xl font-black">
-                  {hero.name}
+                <span className="font-display rounded-xl border-2 border-lab-ink bg-lab-yellow px-2 py-1 text-xl font-black">{hero.name}</span>
+                <span className="overflow-hidden rounded-2xl">
+                  <img src={hero.imageUrl} alt="" className="aspect-square w-full object-cover transition-transform hover:scale-105" />
                 </span>
               </button>
               <p className="text-center text-lg font-bold">

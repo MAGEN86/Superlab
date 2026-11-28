@@ -91,7 +91,6 @@ export function StoryStudio({ hero, initialStory, onBack, onSaved }: StoryStudio
   if (story) {
     return (
       <div className="flex flex-col gap-4">
-        {backButton}
         {notice && <p className="rounded-2xl bg-lab-orange/30 p-3 text-center font-bold">{notice}</p>}
         <StoryBook story={story} hero={hero} onNewStory={() => setStory(null)} onBack={onBack} />
       </div>
