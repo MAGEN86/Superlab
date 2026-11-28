@@ -101,7 +101,8 @@ export interface StorySettings {
   villain?: string;
   tone: StoryTone;
   /** Number of book pages, 3–5. */
-  pageCount: 3 | 4 | 5;
+  /** 3, 5 or 10 in the story form; 4 still exists in older saved stories. */
+  pageCount: 3 | 4 | 5 | 10;
 }
 
 export interface StoryPage {

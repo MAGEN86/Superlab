@@ -47,10 +47,11 @@ src/
     translate.ts         Offline Hebrew→English dictionary for free-text items in Mock Mode
     imageUtils.ts        Compresses AI images to small JPEG so heroes fit in localStorage
     download.ts          Download hero image (SVG → PNG) and whole story as .zip (built-in zip writer, UTF-8 names)
-    speechService.ts     Gemini TTS for "הקרא לי" (tone styles in verified "Say …:" form, cache, 1 retry, prefetch).
+    speechService.ts     Gemini TTS for "הקרא לי" (PLAIN Hebrew text only – no "Say …:" style, it gets read aloud; cache, 1 retry, prefetch).
                          Uses getSpeechProvider(): any Gemini key, even in demo mode. Device voice ONLY if it is Hebrew.
-    activityPages.ts     Coloring page + dot-to-dot (A4 PNG): AI line art when live images are on, else traced in-browser
-    lineArt.ts           Pure image algorithms (edges, silhouette, contour, dots) – unit tested
+    activityPages.ts     Coloring page (A4 PNG): AI line art when live images are on, else traced in-browser; 1024 px,
+                         bold lines (thicken), no specks, tiny holes filled. (Dot-to-dot was removed on request.)
+    lineArt.ts           Pure image algorithms (edges, dark-line extraction, thicken, cleanup) – unit tested
     fill.ts              Tap-to-color bucket fill (walls from the original line art)
     print.ts             Print one image on an A4 page via a hidden iframe
     random.ts            Seeded RNG / ids (mock output is deterministic per draft + variant)
@@ -63,10 +64,10 @@ src/
     Creator/             4-step wizard (animals → powers → outfit → name & style); AnimalGrid with two slots.
                          No live preview (emoji sketches looked bad) – keep it that way.
     HeroCard/            Hero reveal: Hebrew name ABOVE a near-full-screen picture (never over it), activity tiles
-                         (📖 סיפור / 🖍️ דף צביעה / ✏️ חיבור נקודות) + small download / redraw / edit. Heroes auto-save.
-    Activities/          ActivityStudio: ColoringBoard (tap-to-color on screen, print, download) + DotsBoard (levels, print)
+                         (📖 סיפור / 🖍️ דף צביעה) + small download / redraw / edit. Heroes auto-save.
+    Activities/          ActivityStudio → ColoringBoard (tap-to-color on screen, print, download)
     Gallery/             Saved heroes grid
-    StoryStudio/         Story form (3 picture questions) + StoryBook: a big real book – 2:1 spread of square pages with
+    StoryStudio/         Story form (3 picture questions; length 3 / 5 / 10 pages) + StoryBook: a big real book – 2:1 spread of square pages with
                          3D page turns around the spine (md+), single page on phones, side arrows, fullscreen button;
                          BookPages = cover/text/image/end pages
     VideoStudio/         Short video builder + FallbackMovie – FROZEN (FEATURES.video = false), code + tests kept
@@ -84,7 +85,7 @@ Tests live next to the code they test as `*.test.ts(x)`.
   character stays consistent across scenes.
 - Every image/video prompt ends with the hero's style anchor (`STYLE_ANCHORS` in `promptBuilder.ts`): `comic` (default),
   `pixar` (the exact sentence from the ai-character-consistency skill) `epic`, `anime`, `watercolor`, `clay`, `pixel` or `crayon`. Tests lock the pixar sentence.
-- Exception: coloring / dot-to-dot prompts (`buildColoringPrompt`) end with `COLORING_PAGE_ANCHOR` (black & white
+- Exception: coloring-page prompts (`buildColoringPrompt`) end with `COLORING_PAGE_ANCHOR` (black & white
   line art) instead of the color style anchor.
 - Empty hero name → plain `defaultHeroName` ("תוכי-צבי"), never a blended made-up word. "הצע לי שם" uses whole animal names.
 - Safety: violent / scary input is softened to a comic, friendly version before it reaches any model.

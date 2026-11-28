@@ -44,10 +44,10 @@ export function mockDescription(draft: HeroDraft, seed: number): string {
 
 const clamp = (n: number): StarRating => Math.min(5, Math.max(1, n)) as StarRating;
 
-const STRONG_ANIMALS = new Set(['lion', 'elephant', 'shark', 'crocodile', 'dragon', 'tiger', 'horse', 'kangaroo']);
-const FAST_ANIMALS = new Set(['eagle', 'horse', 'shark', 'deer', 'rabbit', 'dolphin', 'tiger', 'kangaroo', 'bee']);
-const WISE_ANIMALS = new Set(['owl', 'elephant', 'dolphin', 'octopus', 'turtle', 'dragon']);
-const FUNNY_ANIMALS = new Set(['parrot', 'monkey', 'penguin', 'kangaroo', 'panda', 'rabbit', 'cat']);
+const STRONG_ANIMALS = new Set(['lion', 'elephant', 'shark', 'crocodile', 'dragon', 'tiger', 'horse', 'kangaroo', 'bear', 'rhino', 'hippo', 'whale', 'dinosaur']);
+const FAST_ANIMALS = new Set(['eagle', 'horse', 'shark', 'deer', 'rabbit', 'dolphin', 'tiger', 'kangaroo', 'bee', 'fox', 'zebra', 'squirrel', 'bat', 'butterfly']);
+const WISE_ANIMALS = new Set(['owl', 'elephant', 'dolphin', 'octopus', 'turtle', 'dragon', 'whale', 'fox', 'raccoon']);
+const FUNNY_ANIMALS = new Set(['parrot', 'monkey', 'penguin', 'kangaroo', 'panda', 'rabbit', 'cat', 'dog', 'frog', 'sloth', 'hippo', 'koala', 'flamingo']);
 
 export function mockStats(draft: HeroDraft, seed: number): PowerStats {
   const rng = createRng(seed ^ 0x9e3779b9);

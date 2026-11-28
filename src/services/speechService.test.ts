@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { getLiveProvider, getSpeechProvider } from './aiService';
 import type { LiveProvider } from './providers/types';
-import { liveSpeechAvailable, SPEECH_STYLES, synthesizeSpeech } from './speechService';
+import { liveSpeechAvailable, synthesizeSpeech } from './speechService';
 
 type SpeechFn = NonNullable<LiveProvider['generateSpeech']>;
 
@@ -23,12 +23,12 @@ describe('speechService', () => {
     await expect(synthesizeSpeech('שלום', { provider: noSpeech })).resolves.toBeNull();
   });
 
-  it('sends the tone style + chosen voice, and caches the same page', async () => {
+  it('sends only the Hebrew text + chosen voice (no instruction that could be read aloud), and caches', async () => {
     const { provider, impl } = providerWithSpeech();
     await synthesizeSpeech('לילה טוב', { provider, tone: 'bedtime', voice: 'Aoede' });
     await synthesizeSpeech('לילה טוב', { provider, tone: 'bedtime', voice: 'Aoede' });
     expect(impl).toHaveBeenCalledTimes(1);
-    expect(impl.mock.calls[0][0]).toEqual({ text: 'לילה טוב', voice: 'Aoede', style: SPEECH_STYLES.bedtime });
+    expect(impl.mock.calls[0][0]).toEqual({ text: 'לילה טוב', voice: 'Aoede' });
     // a different voice is a different recording
     await synthesizeSpeech('לילה טוב', { provider, tone: 'bedtime', voice: 'Puck' });
     expect(impl).toHaveBeenCalledTimes(2);
@@ -56,7 +56,4 @@ describe('speechService', () => {
     vi.useRealTimers();
   });
 
-  it('every style uses the verified "Say …" form (not read aloud)', () => {
-    Object.values(SPEECH_STYLES).forEach((style) => expect(style.startsWith('Say ')).toBe(true));
-  });
 });

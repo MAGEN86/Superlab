@@ -31,6 +31,18 @@ const POWER_ACTIONS: Record<string, { he: string; en: string }> = {
   'שליטה באש ומים': { he: 'הוא סובב מערבולת של אש ומים, והן יצרו יחד ענן נוצץ וורוד!', en: 'swirling a sparkly whirlpool of fire and water magic' },
   'מהירות על': { he: 'הוא רץ סביב כולם כל כך מהר, שכולם התגלגלו מצחוק מהרוח!', en: 'zooming around in a blur with lightning trails' },
   'ריקוד מהפנט': { he: 'הוא התחיל לרקוד ריקוד מהפנט, ותוך שנייה כולם רקדו איתו!', en: 'doing a hypnotizing dance that makes everyone dance along' },
+  'קרח ושלג': { he: 'הוא נשף נשיפה קרירה, וכל הבלגן הפך לפסלי שלג מצחיקים!', en: 'blowing a sparkly cloud of snow that turns the mess into funny snowmen' },
+  'שיגור': { he: 'פוף! הוא נעלם ממקום אחד והופיע בדיוק איפה שצריך!', en: 'teleporting in a pop of colorful sparkles' },
+  'מגן כוח': { he: 'הוא פתח בועת מגן זוהרת, וכל מה שעף עליה קפץ חזרה כמו כדור!', en: 'holding up a glowing bubble shield as soft balls bounce off it' },
+  'גדל וקטן': { he: 'הוא גדל להיות ענק – ואז התכווץ לגודל של נמלה, וכולם צחקו!', en: 'growing giant with a big friendly grin' },
+  'מדבר עם חיות': { he: 'הוא קרא לכל החיות, וכולן באו לעזור ביחד!', en: 'calling a happy crowd of animals to help' },
+  'קפיצת על': { he: 'הוא קפץ קפיצה כל כך גבוהה, שהגיע עד העננים!', en: 'making a huge happy jump up to the clouds' },
+  'פרחים וצמחים': { he: 'הוא נגע באדמה, ופרחים ענקיים צמחו וסידרו הכול מחדש!', en: 'making giant colorful flowers and vines grow by magic' },
+  'שליטה במזג האוויר': { he: 'הוא הניף יד, ורוח נעימה וקשת ענקית הופיעו בשמיים!', en: 'summoning a giant rainbow and a gentle breeze' },
+  'גוף גמיש': { he: 'הידיים שלו נמתחו ונמתחו, עד שהגיעו לכל מקום!', en: 'stretching super long rubbery arms to grab everything' },
+  'ריפוי': { he: 'נצנוצי ריפוי ורודים יצאו ממנו, וכולם הרגישו מיד טוב יותר!', en: 'spreading pink healing sparkles that make everyone smile' },
+  'כוח מגנט': { he: 'הוא הפעיל כוח מגנט, וכל החלקים המפוזרים עפו אליו בבת אחת!', en: 'pulling scattered things together with a friendly magnet power' },
+  'שירת קסם': { he: 'הוא שר שיר קסום, ותווים זוהרים ריחפו באוויר והרגיעו את כולם!', en: 'singing a magic song with glowing music notes floating around' },
 };
 
 const stripEmoji = (text: string) => text.replace(/\p{Extended_Pictographic}|️/gu, '').trim();
@@ -51,7 +63,8 @@ function arenaInfo(settings: StorySettings) {
 export function beatsFor(count: number): StoryBeat[] {
   if (count <= 3) return ['intro', 'power', 'ending'];
   if (count === 4) return ['intro', 'challenge', 'power', 'ending'];
-  return ['intro', 'challenge', 'try', 'power', 'ending'];
+  if (count <= 5) return ['intro', 'challenge', 'try', 'power', 'ending'];
+  return ['intro', 'explore', 'helper', 'challenge', 'try', 'twist', 'teamwork', 'power', 'party', 'ending'];
 }
 
 const INTRO: Record<StoryTone, (n: string, a: string, b: string, place: string) => string> = {
@@ -118,6 +131,36 @@ export function mockStoryPlan(hero: Hero, settings: StorySettings): StoryPlan {
         return { beat, text: CHALLENGE[tone](n, villainHe), scene: { ...base, action: `looking surprised as a ${villainEn} appears` } };
       case 'try':
         return { beat, text: TRY[tone](n), scene: { ...base, action: 'slipping on a banana peel in a funny slapstick moment' } };
+      case 'explore':
+        return {
+          beat,
+          text: `${n} יצא לסיבוב ${arena.placeHe}. הוא הריח, הקשיב והסתכל לכל הכיוונים – הכנפיים, הזנב והרגליים של ה${a} וה${b} עזרו לו לגלות דברים מדהימים.`,
+          scene: { ...base, action: 'exploring curiously with a big smile, looking around' },
+        };
+      case 'helper':
+        return {
+          beat,
+          text: `בדרך ${n} פגש חבר קטן וחמוד שאיבד את הכדור שלו. "אני אעזור לך!" אמר ${n}, ותוך רגע הכדור חזר. החבר החדש קפץ משמחה.`,
+          scene: { ...base, action: 'kindly helping a tiny cute friend find a lost ball' },
+        };
+      case 'twist':
+        return {
+          beat,
+          text: `אבל ${villainHe} לא ויתר! הוא ניסה תעלול חדש ומצחיק, ועשה בלגן גדול עוד יותר. ${n} גירד בראש: "הממ... צריך תוכנית חכמה."`,
+          scene: { ...base, action: `scratching his head thoughtfully while a ${villainEn} makes a silly mess` },
+        };
+      case 'teamwork':
+        return {
+          beat,
+          text: `החבר הקטן לחש ל${n} רעיון מבריק. "ביחד אנחנו חזקים יותר!" הם אמרו, ונתנו כיף ענק.`,
+          scene: { ...base, action: 'giving a high five to a tiny cute friend, planning together' },
+        };
+      case 'party':
+        return {
+          beat,
+          text: `${villainHe} צחק ואמר: "סליחה על הבלגן, רק רציתי חברים!" אז כולם עשו מסיבה עם בלונים, עוגה וריקודים.`,
+          scene: { ...base, action: `celebrating at a colorful party with balloons and the now-friendly ${villainEn}` },
+        };
       case 'power': {
         const lead = settings.pageCount === 3 ? `פתאום הופיע ${villainHe}! ` : '';
         return {

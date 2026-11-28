@@ -8,7 +8,7 @@ import { Confetti } from '../ui/Confetti';
 import { DownloadButton } from '../ui/DownloadButton';
 import { StarRating } from '../ui/StarRating';
 
-export type HeroActivity = 'story' | 'color' | 'dots';
+export type HeroActivity = 'story' | 'color';
 
 interface HeroCardProps {
   hero: Hero;
@@ -23,7 +23,6 @@ const emojiOf = (label: string, list: readonly { labelHe: string; emoji: string 
 const ACTIVITIES: readonly { id: HeroActivity; emoji: string; label: string; hint: string; cls: string }[] = [
   { id: 'story', emoji: '📖', label: 'סיפור', hint: 'ספר מאויר עם הגיבור', cls: 'bg-lab-pink text-white' },
   { id: 'color', emoji: '🖍️', label: 'דף צביעה', hint: 'לצבוע במסך או להדפיס', cls: 'bg-lab-yellow' },
-  { id: 'dots', emoji: '✏️', label: 'חיבור נקודות', hint: 'מציירים לפי המספרים', cls: 'bg-lab-sky' },
 ];
 
 /**
@@ -79,7 +78,7 @@ export function HeroCard({ hero, onActivity, onRegenerate, onEdit }: HeroCardPro
       {/* What next? */}
       <section className="flex w-full max-w-4xl flex-col gap-3" aria-label="מה עושים עם הגיבור?">
         <h3 className="font-display text-center text-2xl font-black sm:text-3xl">🎉 מה עושים עכשיו עם {hero.name}?</h3>
-        <div className="grid grid-cols-3 gap-2 sm:gap-4">
+        <div className="grid grid-cols-2 gap-3 sm:gap-4">
           {ACTIVITIES.map((act, i) => (
             <motion.button
               key={act.id}
@@ -87,7 +86,7 @@ export function HeroCard({ hero, onActivity, onRegenerate, onEdit }: HeroCardPro
               onClick={() => onActivity(act.id)}
               initial={{ y: 30, opacity: 0 }}
               animate={{ y: 0, opacity: 1 }}
-              whileHover={{ y: -4, rotate: i === 1 ? 0 : i === 0 ? 1.5 : -1.5 }}
+              whileHover={{ y: -4, rotate: i === 0 ? 1.5 : -1.5 }}
               whileTap={{ scale: 0.94 }}
               transition={{ type: 'spring', stiffness: 300, damping: 18, delay: reduceMotion ? 0 : 0.35 + i * 0.1 }}
               className={`flex min-h-[120px] flex-col items-center justify-center gap-1 rounded-3xl border-[3px] border-lab-ink p-2 text-center shadow-pop sm:min-h-[150px] ${act.cls}`}

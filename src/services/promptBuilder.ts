@@ -37,7 +37,7 @@ export const FALLBACK_POWER = 'a secret sparkly super-power';
 export const FALLBACK_GEAR = 'a fun custom gadget';
 export const DEFAULT_PERSONALITY = 'cheerful, brave and a little goofy';
 
-const WINGED = new Set(['eagle', 'parrot', 'owl', 'dragon', 'bee', 'butterfly', 'bat', 'bird', 'dove', 'peacock', 'flamingo']);
+const WINGED = new Set(['eagle', 'parrot', 'owl', 'dragon', 'bee', 'butterfly', 'bat', 'bird', 'dove', 'peacock', 'flamingo', 'ladybug']);
 
 /**
  * English translations of the child's free-text items, produced by the Live text model.
@@ -158,12 +158,12 @@ export function buildHeroImagePrompt(bible: CharacterBible): string {
 
 /** Fixed anchor for printable pages – replaces the color style anchor (a coloring page must have no color). */
 export const COLORING_PAGE_ANCHOR =
-  "black and white coloring book page for young children, thick clean black outlines, large simple areas to color, no shading, no gray, no color, no text, pure white background, kid-friendly";
+  "simple black and white coloring book page for children aged 3 to 6, very thick bold black outlines like a marker, clean closed shapes, large simple areas to color, few details, no shading, no hatching, no gray, no color, no text, pure white background, kid-friendly";
 
 /** Line-art prompt for the coloring page / dot-to-dot (same character, from the CharacterBible). */
 export function buildColoringPrompt(bible: CharacterBible): string {
   return sanitizePrompt(
-    `${bible.visualSummary} ${bible.costumeAndGear} Full body, centered, facing the viewer, the whole character visible with space around it. Same character design as the reference image. ${COLORING_PAGE_ANCHOR}.`,
+    `${bible.visualSummary} ${bible.costumeAndGear} Full body, centered, facing the viewer, cute simplified cartoon version, the whole character visible with space around it. Same character design as the reference image. ${COLORING_PAGE_ANCHOR}.`,
   );
 }
 

@@ -4,7 +4,20 @@ import { creatureMarkup, esc, svgToDataUrl, type HeroImageInput } from './heroIm
 
 /** Mock Mode story scene: 16:9 SVG with the arena, the SAME hero drawing as the card, and the beat's action. */
 
-export type StoryBeat = 'intro' | 'challenge' | 'try' | 'power' | 'ending';
+export type StoryBeat =
+  | 'intro'
+  | 'explore'
+  | 'helper'
+  | 'challenge'
+  | 'try'
+  | 'twist'
+  | 'teamwork'
+  | 'power'
+  | 'party'
+  | 'ending';
+
+/** Extra beats of long (10-page) stories reuse the picture layout of a similar beat. */
+const LAYOUT_OF: Partial<Record<StoryBeat, StoryBeat>> = { explore: 'intro', helper: 'intro', twist: 'challenge', teamwork: 'power', party: 'ending' };
 
 export interface SceneImageInput {
   arena: StoryArenaId;
@@ -58,7 +71,7 @@ function beatLayer(input: SceneImageInput, rng: Rng): { heroX: number; heroY: nu
   const villain = (x: number, y: number, size: number, rotate = 0) =>
     `<text x="${x}" y="${y}" font-size="${size}" text-anchor="middle" transform="rotate(${rotate} ${x} ${y})">${esc(input.villainEmoji)}</text>`;
 
-  switch (input.beat) {
+  switch (LAYOUT_OF[input.beat] ?? input.beat) {
     case 'intro':
       return { heroX: 400, heroY: 225, heroScale: 0.75, heroRotate: 0, extra: `<text x="560" y="140" font-size="48">👋</text>` };
     case 'challenge':

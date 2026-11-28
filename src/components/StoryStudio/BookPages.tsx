@@ -46,8 +46,11 @@ export function TitlePage({ hero }: { hero: Hero }) {
 
 export function TextPage({ page, total, side }: { page: StoryPage; total: number; side?: 'left' | 'right' }) {
   return (
-    <Paper side={side} className="justify-between p-5 sm:p-8">
-      <p className="font-display overflow-y-auto text-[max(1.1rem,6.2cqw)] leading-[1.8]">{page.text}</p>
+    <Paper side={side} className="p-5 sm:p-8">
+      {/* Text sits in the vertical middle of the page, aligned to the right (start in RTL). */}
+      <div className="flex min-h-0 flex-1 flex-col justify-center overflow-y-auto">
+        <p className="font-display text-start text-[max(1.1rem,6.2cqw)] leading-[1.8]">{page.text}</p>
+      </div>
       <p className="text-center text-sm font-bold text-lab-ink/40">
         {page.pageNumber} / {total}
       </p>
@@ -78,7 +81,9 @@ export function SinglePage({ page, total }: { page: StoryPage; total: number }) 
         draggable={false}
         className="aspect-video w-full rounded-xl border-[3px] border-lab-ink/80 object-cover"
       />
-      <p className="font-display flex-1 overflow-y-auto px-1 text-[max(1.05rem,5.5cqw)] leading-[1.8]">{page.text}</p>
+      <div className="flex min-h-0 flex-1 flex-col justify-center overflow-y-auto px-1">
+        <p className="font-display text-start text-[max(1.05rem,5.5cqw)] leading-[1.8]">{page.text}</p>
+      </div>
       <p className="text-center text-sm font-bold text-lab-ink/40">
         {page.pageNumber} / {total}
       </p>

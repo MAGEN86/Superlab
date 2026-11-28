@@ -1,7 +1,6 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { FlaskConical, Images, Settings } from 'lucide-react';
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
-import type { ActivityKind } from './components/Activities/ActivityStudio';
 import { Creator } from './components/Creator/Creator';
 import { Gallery } from './components/Gallery/Gallery';
 import { HeroCard } from './components/HeroCard/HeroCard';
@@ -30,7 +29,7 @@ type View =
   | { name: 'card'; hero: Hero }
   | { name: 'gallery' }
   | { name: 'adventure'; hero: Hero }
-  | { name: 'activity'; hero: Hero; kind: ActivityKind };
+  | { name: 'activity'; hero: Hero };
 
 function toDraft(hero: Hero): HeroDraft {
   const { animals, fusionLayout, artStyle, name, powers, outfit, colors, personality } = hero;
@@ -162,7 +161,7 @@ export default function App() {
           <HeroCard
             hero={view.hero}
             onActivity={(activity) =>
-              setView(activity === 'story' ? { name: 'adventure', hero: view.hero } : { name: 'activity', hero: view.hero, kind: activity })
+              setView(activity === 'story' ? { name: 'adventure', hero: view.hero } : { name: 'activity', hero: view.hero })
             }
             onRegenerate={() => runGeneration(toDraft(view.hero), { id: view.hero.id, variant: view.hero.variant + 1 })}
             onEdit={() => setView({ name: 'create', draft: toDraft(view.hero), heroId: view.hero.id })}
@@ -181,7 +180,7 @@ export default function App() {
 
         <Suspense fallback={<ScreenLoading />}>
           {view.name === 'activity' && (
-            <ActivityStudio hero={view.hero} initial={view.kind} onBack={() => setView({ name: 'card', hero: view.hero })} />
+            <ActivityStudio hero={view.hero} onBack={() => setView({ name: 'card', hero: view.hero })} />
           )}
 
           {view.name === 'adventure' && (

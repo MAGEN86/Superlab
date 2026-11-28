@@ -138,7 +138,7 @@ export function pcmToWav(pcm: Uint8Array, sampleRate: number): Uint8Array<ArrayB
   return out;
 }
 
-/** Gemini TTS: style goes in front as "Say …: text" (verified not to be read aloud). */
+/** Gemini TTS. Callers send plain text only – a "Say …:" style prefix is sometimes read aloud in English. */
 async function generateGeminiSpeech(config: GeminiConfig, headers: Record<string, string>, request: SpeechRequest): Promise<string> {
   const prompt = request.style ? `${request.style}: ${request.text}` : request.text;
   const data = await fetchJson<GeminiResponse>(

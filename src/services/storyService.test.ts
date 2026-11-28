@@ -17,7 +17,7 @@ const settings = (overrides: Partial<StorySettings> = {}): StorySettings => ({
 const makeHero = (): Promise<Hero> => generateHero(kikiDraft(), { mockDelayMs: 0, provider: null });
 
 describe('generateStory – Mock Mode', () => {
-  it.each([3, 4, 5] as const)('creates exactly %i pages', async (pageCount) => {
+  it.each([3, 4, 5, 10] as const)('creates exactly %i pages', async (pageCount) => {
     const story = await generateStory(await makeHero(), settings({ pageCount }), { provider: null, mockDelayMs: 0 });
     expect(story.pages).toHaveLength(pageCount);
     expect(story.pages.map((p) => p.pageNumber)).toEqual(Array.from({ length: pageCount }, (_, i) => i + 1));

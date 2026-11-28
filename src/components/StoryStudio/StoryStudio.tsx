@@ -54,7 +54,7 @@ export function StoryStudio({ hero, initialStory, onBack, onSaved }: StoryStudio
   const [villain, setVillain] = useState('');
   const [showVillain, setShowVillain] = useState(false);
   const [tone, setTone] = useState<StoryTone>('funny');
-  const [pageCount, setPageCount] = useState<StorySettings['pageCount']>(4);
+  const [pageCount, setPageCount] = useState<StorySettings['pageCount']>(5);
   const [story, setStory] = useState<Story | null>(initialStory ?? null);
   const [progress, setProgress] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);

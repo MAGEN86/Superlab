@@ -8,14 +8,10 @@ import { DEFAULT_TTS_VOICE, loadSettings } from './storage';
  * Returns null when no AI voice is available → the hook uses the device voice instead.
  */
 
-/** Delivery styles per story tone. Format "Say …" is verified not to be read aloud. */
-export const SPEECH_STYLES: Record<StoryTone | 'default', string> = {
-  default: 'Say warmly and clearly, like a friendly storyteller for young children',
-  funny: 'Say cheerfully and playfully, like a funny, energetic storyteller for young children',
-  adventurous: 'Say with excitement and wonder, like a heroic adventure storyteller for young children',
-  bedtime: 'Say softly, slowly and calmly, like a soothing bedtime storyteller, almost whispering',
-};
-
+/**
+ * No delivery-style instruction is sent: tests showed Gemini TTS sometimes reads an English
+ * "Say …:" instruction aloud (in English) before the Hebrew text. Plain text is always read correctly.
+ */
 /** Voices offered to parents (Gemini prebuilt voices). */
 export const VOICES: readonly { id: string; labelHe: string; emoji: string }[] = [
   { id: 'Kore', labelHe: 'קורה – ברור ויציב', emoji: '🎙️' },
@@ -50,12 +46,11 @@ export async function synthesizeSpeech(text: string, options: SpeechOptions = {}
   if (!provider?.generateSpeech) return null;
 
   const voice = options.voice ?? loadSettings().ttsVoice ?? DEFAULT_TTS_VOICE;
-  const style = SPEECH_STYLES[options.tone ?? 'default'];
-  const key = `${voice}|${style}|${text}`;
+  const key = `${voice}|${text}`;
 
   let pending = cache.get(key);
   if (!pending) {
-    const request = { text, voice, style };
+    const request = { text, voice };
     const generate = provider.generateSpeech.bind(provider);
     // One quiet retry: a single busy/slow moment should not cost the child the Hebrew voice.
     pending = generate(request).catch(() => new Promise<string>((resolve) => setTimeout(resolve, RETRY_MS)).then(() => generate(request)));

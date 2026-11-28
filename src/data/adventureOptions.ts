@@ -71,7 +71,7 @@ export const STORY_TONES: readonly { id: StoryTone; labelHe: string; emoji: stri
 
 export const VILLAIN_IDEAS = ['רובוט שובב 🤖', 'ענן גשם רטנן 🌧️', 'מכשף שאיבד את המשקפיים 🧙', 'דינוזאור שמפחד מעכברים 🦖'];
 
-export const PAGE_COUNTS = [3, 4, 5] as const;
+export const PAGE_COUNTS = [3, 5, 10] as const;
 
 export interface VideoActionOption {
   id: VideoActionId;
