@@ -123,10 +123,10 @@ describe('lab server – accounts and approval', () => {
 
   it('status tells who is signed in and approved – and never leaks secrets', async () => {
     const anon = await handleLab(req('/api/lab?action=status'), ENV, deps);
-    expect(await anon.json()).toEqual({ ai: true, auth: true, signedIn: false, approved: false });
+    expect(await anon.json()).toEqual({ ai: true, auth: true, open: false, signedIn: false, approved: false });
     const kid = await handleLab(req('/api/lab?action=status', { token: 'kid-token' }), ENV, deps);
     const text = await kid.text();
-    expect(JSON.parse(text)).toEqual({ ai: true, auth: true, signedIn: true, approved: false });
+    expect(JSON.parse(text)).toEqual({ ai: true, auth: true, open: false, signedIn: true, approved: false });
     for (const secret of ['gemini-secret', 'service-secret', 'bot-token', 'approve-secret']) expect(text).not.toContain(secret);
   });
 });
@@ -162,5 +162,37 @@ describe('lab server – AI calls', () => {
   it('helpers: allowlist and HTML escaping', () => {
     expect([...allowedModels(ENV)].sort()).toEqual(['gemini-image-model', 'text-model']);
     expect(escapeHtml('<b>"x"</b>')).toBe('&lt;b&gt;&quot;x&quot;&lt;/b&gt;');
+  });
+});
+
+describe('lab server – open mode (accounts not set up yet)', () => {
+  const OPEN_ENV: LabEnv = { ...ENV, SUPABASE_URL: '', SUPABASE_SERVICE_ROLE_KEY: '', MAX_IMAGES_PER_DAY_OPEN: '1' };
+  const call = (model: string, ip: string) =>
+    handleLab(
+      new Request(`https://lab.test/api/lab?action=generate&model=${model}&method=generateContent`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-forwarded-for': ip },
+        body: textBody,
+      }),
+      OPEN_ENV,
+      deps,
+    );
+
+  it('lets everyone use the AI without signing in, with the tighter picture cap', async () => {
+    const status = await handleLab(req('/api/lab?action=status'), OPEN_ENV, deps);
+    expect(await status.json()).toMatchObject({ ai: true, auth: false, open: true });
+    expect((await call('text-model', '5.5.5.5')).status).toBe(200);
+    expect((await call('gemini-image-model', '5.5.5.5')).status).toBe(200);
+    expect((await call('gemini-image-model', '6.6.6.6')).status).toBe(429); // MAX_IMAGES_PER_DAY_OPEN = 1
+    expect((await call('gemini-ultra', '5.5.5.5')).status).toBe(400); // still only the app's models
+  });
+
+  it('closes automatically once accounts are configured', async () => {
+    const res = await handleLab(
+      new Request('https://lab.test/api/lab?action=generate&model=text-model&method=generateContent', { method: 'POST', body: textBody }),
+      ENV,
+      deps,
+    );
+    expect(res.status).toBe(401);
   });
 });

@@ -10,7 +10,7 @@ import { createOpenAiProvider } from './providers/openai';
 import type { LiveProvider } from './providers/types';
 import { hashString, newId } from './random';
 import { softenList, softenText } from './safety';
-import { currentAccessToken, LAB_API } from './auth';
+import { accountsEnabled, currentAccessToken, LAB_API } from './auth';
 import { loadSettings } from './storage';
 
 /**
@@ -36,7 +36,8 @@ export function activeProvider(): AiProvider {
   const env = import.meta.env;
   const settings = loadSettings();
   if (settings.demoMode) return 'mock';
-  if (isProxyMode()) return currentAccessToken() ? 'gemini' : 'mock';
+  // Accounts not set up yet → the server is in open mode (live for everyone); otherwise only signed-in users.
+  if (isProxyMode()) return !accountsEnabled() || currentAccessToken() ? 'gemini' : 'mock';
   const wanted = env.VITE_AI_PROVIDER;
   if (wanted === 'mock') return 'mock';
   if (wanted === 'gemini') return env.VITE_GEMINI_API_KEY ? 'gemini' : 'mock';
@@ -58,7 +59,7 @@ export function getSpeechProvider(): LiveProvider | null {
   const live = getLiveProvider();
   if (live?.generateSpeech) return live;
   const env = import.meta.env;
-  const proxyReady = isProxyMode() && Boolean(currentAccessToken());
+  const proxyReady = isProxyMode() && (!accountsEnabled() || Boolean(currentAccessToken()));
   if (!env.VITE_GEMINI_API_KEY && !proxyReady) return null;
   const gemini = geminiFromEnv();
   return gemini.generateSpeech ? gemini : null;

@@ -8,6 +8,11 @@
 
 ההגדרה לוקחת בערך 20 דקות, פעם אחת.
 
+> 🔓 **מצב פתוח זמני:** כל עוד Supabase לא מוגדר ב-Vercel (אין `SUPABASE_SERVICE_ROLE_KEY` / `VITE_SUPABASE_URL`),
+> האתר **חי לכולם בלי התחברות** – כל מי שנכנס משתמש ב-AI על חשבונכם, עם מגבלה של 20 ציורים ליום
+> (`MAX_IMAGES_PER_DAY_OPEN`) ו-30 בקשות לדקה למבקר. ברגע שמגדירים את Supabase ועושים Redeploy – האתר נסגר
+> אוטומטית למשתמשים מאושרים בלבד. **הגדירו תקרת תקציב ב-Google (שלב 5) לפני שמשתפים את הקישור.**
+
 ---
 
 ## שלב 1 – Supabase (מסד נתונים + התחברות)
@@ -58,6 +63,7 @@ Vercel → הפרויקט → **Settings → Environment Variables**. **מוחק
 | `VITE_GEMINI_IMAGE_MODEL` | `gemini-3.1-flash-image` |
 | `VITE_GEMINI_TTS_MODEL` | `gemini-3.8-flash-lite-tts` |
 | `MAX_IMAGES_PER_DAY` / `MAX_REQUESTS_PER_MINUTE` | לא חובה (ברירת מחדל 40 / 30) |
+| `MAX_IMAGES_PER_DAY_OPEN` | לא חובה – מגבלת ציורים ליום במצב הפתוח (ברירת מחדל 20) |
 
 ליצירת `APPROVE_SECRET` – מריצים ב-PowerShell ומעתיקים את התוצאה:
 ```powershell

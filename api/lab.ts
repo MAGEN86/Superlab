@@ -8,6 +8,10 @@ import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
  *  GET  /api/lab?action=approve&user=…&sig=…         → owner's Telegram button: approves the user (HTML page)
  *  POST /api/lab?action=generate&model=…             → one Gemini `generateContent` call (approved users only)
  *
+ * OPEN MODE (temporary, decided by the owner): while accounts are not configured on the server
+ * (no SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY) anyone may use the AI, with tighter limits per visitor
+ * (MAX_IMAGES_PER_DAY_OPEN, default 20 per server instance). Configuring Supabase closes it automatically.
+ *
  * Identity = the user's Supabase session (Authorization: Bearer <access token>, Google sign-in).
  * Approval = `profiles.approved`, changed only here with the service-role key (users can't approve themselves).
  *
@@ -200,7 +204,7 @@ const isImageRequest = (model: string, body: Record<string, unknown>) => {
 async function status(request: Request, env: LabEnv, deps: LabDeps): Promise<Response> {
   const user = await sessionUser(request, env, deps);
   const approved = user ? await isApproved(user, env, deps) : false;
-  return json(200, { ai: Boolean(env.GEMINI_API_KEY), auth: authReady(env), signedIn: Boolean(user), approved });
+  return json(200, { ai: Boolean(env.GEMINI_API_KEY), auth: authReady(env), open: !authReady(env), signedIn: Boolean(user), approved });
 }
 
 async function requestAccess(request: Request, env: LabEnv, deps: LabDeps): Promise<Response> {
@@ -252,15 +256,20 @@ async function approve(request: Request, env: LabEnv, deps: LabDeps): Promise<Re
 
 async function generate(request: Request, env: LabEnv, deps: LabDeps): Promise<Response> {
   if (!env.GEMINI_API_KEY) return json(503, { error: 'AI is not configured on the server' });
-  const user = await sessionUser(request, env, deps);
-  if (!user) return json(401, { error: 'sign in first' });
-  if (!(await isApproved(user, env, deps))) return json(403, { error: 'waiting for approval' });
+  // Open mode: accounts not set up yet → everyone may use the AI (tighter limits below).
+  const open = !authReady(env);
+  const user = open ? null : await sessionUser(request, env, deps);
+  if (!open) {
+    if (!user) return json(401, { error: 'sign in first' });
+    if (!(await isApproved(user, env, deps))) return json(403, { error: 'waiting for approval' });
+  }
+  const visitor = user?.id ?? `ip:${request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'local'}`;
 
   const url = new URL(request.url);
   const model = url.searchParams.get('model') ?? '';
   const method = url.searchParams.get('method') ?? 'generateContent';
   if (method !== 'generateContent' || !allowedModels(env).has(model)) return json(400, { error: 'model or method not allowed' });
-  if (overMinuteLimit(user.id, deps.now(), intEnv(env.MAX_REQUESTS_PER_MINUTE, 30))) return json(429, { error: 'too many requests, try again in a minute' });
+  if (overMinuteLimit(visitor, deps.now(), intEnv(env.MAX_REQUESTS_PER_MINUTE, 30))) return json(429, { error: 'too many requests, try again in a minute' });
 
   const raw = await request.text();
   if (raw.length > MAX_BODY_BYTES) return json(413, { error: 'request too large' });
@@ -275,7 +284,8 @@ async function generate(request: Request, env: LabEnv, deps: LabDeps): Promise<R
   }
   const source = parsed as Record<string, unknown>;
   const body = Object.fromEntries(ALLOWED_FIELDS.filter((k) => k in source).map((k) => [k, source[k]]));
-  if (isImageRequest(model, body) && !takeImage(deps.now(), intEnv(env.MAX_IMAGES_PER_DAY, 40))) {
+  const imageCap = open ? intEnv(env.MAX_IMAGES_PER_DAY_OPEN, 20) : intEnv(env.MAX_IMAGES_PER_DAY, 40);
+  if (isImageRequest(model, body) && !takeImage(deps.now(), imageCap)) {
     return json(429, { error: 'daily picture limit reached' });
   }
 

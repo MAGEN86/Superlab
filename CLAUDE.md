@@ -110,6 +110,8 @@ Tests live next to the code they test as `*.test.ts(x)`.
   `AuthGate` lets the user in. Each user's heroes/books/coloring are scoped locally (`setStorageScope`) and synced to the
   cloud (`services/cloud.ts`). Gemini calls go to `/api/lab?action=generate` with the session token. No settings panel.
   Without `VITE_SUPABASE_URL` (local dev) there is no sign-in and the app opens directly. Video is never proxied.
+- OPEN MODE (temporary, the owner's decision): while Supabase is not configured on the server, `/api/lab` serves AI to
+  everyone without sign-in (per-IP rate limit, `MAX_IMAGES_PER_DAY_OPEN` = 20). Configuring Supabase closes it automatically.
   The Vercel build fails on purpose if `VITE_GEMINI_API_KEY` / `VITE_OPENAI_API_KEY` is set there.
 
 ## Visual direction (from `Sample/` reference images & videos – decided with the user)
