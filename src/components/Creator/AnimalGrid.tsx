@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion';
-import { Check, X } from 'lucide-react';
+import { Check } from 'lucide-react';
 import { useState } from 'react';
 import { visibleAnimals } from '../../data/catalog';
 import { CUSTOM_ANIMAL_EMOJI } from '../../data/options';
@@ -68,11 +68,6 @@ export function AnimalGrid({ value, onChange }: AnimalGridProps) {
       <span className={`mt-0.5 max-w-[85%] truncate text-xs font-black sm:text-sm ${animal ? '' : 'text-lab-ink/50'}`}>
         {animal?.nameHe ?? `חיה ${index + 1}`}
       </span>
-      {animal && (
-        <span className="absolute -top-1 -end-1 flex size-8 items-center justify-center rounded-full bg-white shadow" aria-hidden>
-          <X className="size-4" strokeWidth={3} />
-        </span>
-      )}
     </motion.button>
   );
 
