@@ -45,6 +45,8 @@ export function Creator({ initial, onLaunch }: CreatorProps) {
   const [nameAttempt, setNameAttempt] = useState(0);
 
   const [first, second] = animals;
+  // Step 1: once the flasks scroll away, the bottom bar shows the chosen animals next to "Next".
+  const [flasksHidden, setFlasksHidden] = useState(false);
   const ready = first !== null && second !== null;
   const isLast = step === STEPS.length - 1;
 
@@ -143,7 +145,7 @@ export function Creator({ initial, onLaunch }: CreatorProps) {
           >
             {step === 0 && (
               <>
-                <AnimalGrid value={animals} onChange={setAnimals}>
+                <AnimalGrid value={animals} onChange={setAnimals} onFlasksHiddenChange={setFlasksHidden}>
                   {/* Right under the two slots – not after the long list of animals. */}
                   <div className="flex justify-center">
                     <Button3D variant="sky" onClick={surpriseMe}>
@@ -151,8 +153,9 @@ export function Creator({ initial, onLaunch }: CreatorProps) {
                       תפתיע אותי! 🎲
                     </Button3D>
                   </div>
-                  {first && second && <FusionPicker first={first} second={second} value={fusionLayout} onChange={setFusionLayout} />}
                 </AnimalGrid>
+                {/* Head / body: at the bottom of the page, after choosing the animals. */}
+                {first && second && <FusionPicker first={first} second={second} value={fusionLayout} onChange={setFusionLayout} />}
               </>
             )}
 
@@ -292,6 +295,35 @@ export function Creator({ initial, onLaunch }: CreatorProps) {
             <ArrowRight className="size-6" aria-hidden />
             הקודם
           </Button3D>
+        ) : step === 0 && flasksHidden && (first || second) ? (
+          <span className="flex min-w-0 items-center gap-1 text-white" aria-label="החיות שבחרתם">
+            {[first, second].map((animal, i) => (
+              <span key={i} className="contents">
+                {i === 1 && (
+                  <span className="text-lg font-black text-lab-neon" aria-hidden>
+                    +
+                  </span>
+                )}
+                {animal ? (
+                  <button
+                    type="button"
+                    onClick={() => setAnimals(i === 0 ? [null, second] : [first, null])}
+                    aria-label={`הסר את ${animal.nameHe}`}
+                    className="flex min-h-11 min-w-0 items-center gap-1 rounded-full bg-white/10 px-2 text-sm font-bold hover:bg-white/20 sm:px-3"
+                  >
+                    <span className="text-2xl leading-none" aria-hidden>
+                      {animal.emoji}
+                    </span>
+                    <span className="hidden truncate sm:inline">{animal.nameHe}</span>
+                  </button>
+                ) : (
+                  <span className="flex size-11 items-center justify-center rounded-full border-2 border-dashed border-white/30 text-xl opacity-60 grayscale" aria-label={`חיה ${i + 1} – עוד לא נבחרה`}>
+                    🐾
+                  </span>
+                )}
+              </span>
+            ))}
+          </span>
         ) : (
           <span />
         )}

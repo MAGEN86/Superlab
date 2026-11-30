@@ -11,29 +11,39 @@ export type AnimalSlots = [AnimalChoice | null, AnimalChoice | null];
 interface AnimalGridProps {
   value: AnimalSlots;
   onChange: (next: AnimalSlots) => void;
-  /** Shown right under the two slots (surprise button, head / body choice) – not at the end of the long list. */
+  /** Shown right under the two flasks (surprise button) – not at the end of the long list. */
   children?: ReactNode;
+  /** Tells the parent when the flasks scroll out of view (it then shows the choice in the bottom bar). */
+  onFlasksHiddenChange?: (hidden: boolean) => void;
 }
 
 /**
  * Two big slots + one grid of animals. Tapping an animal fills the active slot
  * (the first empty one by default); tapping a filled slot empties it.
  */
-export function AnimalGrid({ value, onChange, children }: AnimalGridProps) {
+export function AnimalGrid({ value, onChange, children, onFlasksHiddenChange }: AnimalGridProps) {
   const [first, second] = value;
   const [customOpen, setCustomOpen] = useState(false);
   const [customText, setCustomText] = useState('');
   const activeSlot: 0 | 1 | null = first === null ? 0 : second === null ? 1 : null;
 
-  // When the big slots scroll away under the header, a slim pill with the choice slides in instead.
+  // When the flasks scroll away under the header, the parent shows the choice in its bottom bar instead.
   const slotsRef = useRef<HTMLDivElement>(null);
-  const [slotsHidden, setSlotsHidden] = useState(false);
+  const reportRef = useRef(onFlasksHiddenChange);
+  useEffect(() => {
+    reportRef.current = onFlasksHiddenChange;
+  }, [onFlasksHiddenChange]);
   useEffect(() => {
     const el = slotsRef.current;
     if (!el) return;
+    let last: boolean | null = null;
     const check = () => {
       const headerH = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--header-h')) || 64;
-      setSlotsHidden(el.getBoundingClientRect().bottom < headerH);
+      const hidden = el.getBoundingClientRect().bottom < headerH;
+      if (hidden !== last) {
+        last = hidden;
+        reportRef.current?.(hidden);
+      }
     };
     check();
     window.addEventListener('scroll', check, { passive: true });
@@ -41,6 +51,7 @@ export function AnimalGrid({ value, onChange, children }: AnimalGridProps) {
     return () => {
       window.removeEventListener('scroll', check);
       window.removeEventListener('resize', check);
+      reportRef.current?.(false);
     };
   }, []);
 
@@ -61,93 +72,71 @@ export function AnimalGrid({ value, onChange, children }: AnimalGridProps) {
     setCustomOpen(false);
   };
 
-  const slot = (animal: AnimalChoice | null, index: 0 | 1) => (
-    <motion.button
-      type="button"
-      onClick={() => animal && onChange(index === 0 ? [null, second] : [first, null])}
-      aria-label={animal ? `הסר את ${animal.nameHe}` : `חיה ${index + 1} – עוד לא נבחרה`}
-      animate={{ scale: activeSlot === index ? 1.06 : 1 }}
-      transition={{ type: 'spring', stiffness: 300, damping: 20 }}
-      className={`relative flex size-20 flex-col items-center justify-center rounded-full border-[4px] sm:size-28 ${
-        animal ? 'border-lab-ink bg-lab-yellow shadow-pop' : 'border-dashed border-lab-ink/40 bg-white'
-      } ${activeSlot === index ? 'ring-4 ring-lab-purple' : ''}`}
-    >
-      <AnimatePresence mode="wait">
-        <motion.span
-          key={animal?.nameHe ?? 'empty'}
-          initial={{ scale: 0, rotate: -30 }}
-          animate={{ scale: 1, rotate: 0 }}
-          exit={{ scale: 0 }}
-          transition={{ type: 'spring', stiffness: 300, damping: 20 }}
-          className={animal ? 'text-4xl leading-none sm:text-5xl' : 'text-3xl leading-none opacity-30 grayscale sm:text-4xl'}
+  /** A lab flask: the chosen animal floats in the colored liquid; empty = a faint paw print waiting. */
+  const slot = (animal: AnimalChoice | null, index: 0 | 1) => {
+    const active = activeSlot === index;
+    const liquid = index === 0 ? 'from-cyan-300/80 to-cyan-500/80' : 'from-pink-300/80 to-pink-500/80';
+    return (
+      <button
+        type="button"
+        onClick={() => animal && onChange(index === 0 ? [null, second] : [first, null])}
+        aria-label={animal ? `הסר את ${animal.nameHe}` : `חיה ${index + 1} – עוד לא נבחרה`}
+        className="group flex flex-col items-center gap-1"
+      >
+        {/* neck */}
+        <span
+          className={`h-3 w-9 rounded-t-md border-[3px] border-b-0 sm:h-4 sm:w-11 ${active ? 'border-lab-purple' : 'border-lab-ink/70'}`}
           aria-hidden
+        />
+        {/* body */}
+        <span
+          className={`relative -mt-1 flex h-24 w-20 items-center justify-center overflow-hidden rounded-b-[2rem] rounded-t-xl border-[3px] bg-white/70 sm:h-28 sm:w-24 ${
+            active ? 'border-lab-purple shadow-[0_0_0_4px_rgb(124_58_237_/_0.2)]' : 'border-lab-ink/70'
+          }`}
         >
-          {/* Empty slot: a soft paw print waiting for an animal (fits inside the circle). */}
-          {animal?.emoji ?? '🐾'}
-        </motion.span>
-      </AnimatePresence>
-      <span className={`mt-0.5 max-w-[85%] truncate text-xs font-black sm:text-sm ${animal ? '' : 'text-lab-ink/50'}`}>
-        {animal?.nameHe ?? `חיה ${index + 1}`}
-      </span>
-    </motion.button>
-  );
+          <motion.span
+            className={`absolute inset-x-0 bottom-0 bg-gradient-to-t ${liquid}`}
+            initial={false}
+            animate={{ height: animal ? '62%' : '22%' }}
+            transition={{ type: 'spring', stiffness: 120, damping: 18 }}
+            aria-hidden
+          />
+          {/* bubbles */}
+          {animal && (
+            <span className="absolute bottom-3 start-3 size-1.5 animate-ping rounded-full bg-white/80" aria-hidden />
+          )}
+          <AnimatePresence mode="wait">
+            <motion.span
+              key={animal?.nameHe ?? 'empty'}
+              initial={{ y: 20, opacity: 0, scale: 0.6 }}
+              animate={{ y: 0, opacity: 1, scale: 1 }}
+              exit={{ y: -10, opacity: 0, scale: 0.6 }}
+              transition={{ type: 'spring', stiffness: 300, damping: 20 }}
+              className={`relative ${animal ? 'text-4xl sm:text-5xl' : 'text-2xl opacity-30 grayscale sm:text-3xl'} leading-none`}
+              aria-hidden
+            >
+              {animal?.emoji ?? '🐾'}
+            </motion.span>
+          </AnimatePresence>
+        </span>
+        <span className={`max-w-[6rem] truncate text-sm font-black ${animal ? '' : 'text-lab-ink/50'}`}>
+          {animal?.nameHe ?? `חיה ${index + 1}`}
+        </span>
+      </button>
+    );
+  };
 
   return (
     <div className="flex flex-col gap-5">
-      <div ref={slotsRef} className="flex items-center justify-center gap-4 sm:gap-8">
+      <div ref={slotsRef} className="flex items-end justify-center gap-3 sm:gap-6">
         {slot(first, 0)}
-        <span className="text-3xl font-black text-lab-purple sm:text-4xl" aria-hidden>
-          ➕
+        <span className="mb-12 text-3xl leading-none sm:mb-14 sm:text-4xl" aria-hidden>
+          ⚗️
         </span>
         {slot(second, 1)}
       </div>
 
       {children}
-
-      {/* Slim reminder of the choice while scrolling through the animals (tap an animal in it to cancel it). */}
-      <AnimatePresence>
-        {slotsHidden && (
-          <motion.div
-            initial={{ y: -16, opacity: 0 }}
-            animate={{ y: 0, opacity: 1 }}
-            exit={{ y: -16, opacity: 0 }}
-            transition={{ type: 'spring', stiffness: 400, damping: 30 }}
-            className="fixed inset-x-0 top-[calc(var(--header-h,4rem)+0.5rem)] z-30 flex justify-center px-3"
-          >
-            <div className="flex items-center gap-1.5 rounded-full border-2 border-lab-neon/70 bg-lab-night/90 p-1 text-white shadow-[0_0_18px_rgb(34_211_238_/_0.35)] backdrop-blur">
-              {[first, second].map((animal, i) => (
-                <span key={i} className="contents">
-                  {i === 1 && (
-                    <span className="px-0.5 text-lg font-black text-lab-neon" aria-hidden>
-                      +
-                    </span>
-                  )}
-                  {animal ? (
-                    <button
-                      type="button"
-                      onClick={() => onChange(i === 0 ? [null, second] : [first, null])}
-                      aria-label={`הסר את ${animal.nameHe}`}
-                      className="flex min-h-10 items-center gap-1.5 rounded-full bg-white/10 px-3 text-sm font-bold hover:bg-white/20"
-                    >
-                      <span className="text-xl leading-none" aria-hidden>
-                        {animal.emoji}
-                      </span>
-                      {animal.nameHe}
-                    </button>
-                  ) : (
-                    <span className="flex min-h-10 items-center gap-1.5 rounded-full border-2 border-dashed border-white/30 px-3 text-sm font-bold text-white/60">
-                      <span className="text-xl leading-none opacity-50 grayscale" aria-hidden>
-                        🐾
-                      </span>
-                      חיה {i + 1}
-                    </span>
-                  )}
-                </span>
-              ))}
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
 
       <div className="grid grid-cols-4 gap-2 sm:grid-cols-6 sm:gap-3 lg:grid-cols-8">
         {visibleAnimals().map((animal) => {
