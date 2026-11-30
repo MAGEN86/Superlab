@@ -105,25 +105,25 @@ export function Creator({ initial, onLaunch }: CreatorProps) {
     <div className="mx-auto flex max-w-4xl flex-col gap-3 sm:gap-5">
       <SecretLabSign />
       {/* Progress: tap a done step to go back */}
-      <ol className="flex items-center justify-center gap-2 sm:gap-4" aria-label="שלבי היצירה">
+      <ol className="flex items-center justify-center gap-1 sm:gap-4" aria-label="שלבי היצירה">
         {STEPS.map((s, i) => {
           const done = i < step;
           const current = i === step;
           return (
-            <li key={s.title} className="flex items-center gap-1 sm:gap-3">
+            <li key={s.title} className="flex items-center gap-0.5 sm:gap-3">
               <button
                 type="button"
                 onClick={() => (done || (i > step && ready) ? goTo(i) : undefined)}
                 disabled={!done && !(i > step && ready)}
                 aria-current={current ? 'step' : undefined}
                 aria-label={`שלב ${i + 1}: ${s.title}`}
-                className={`flex size-11 items-center justify-center rounded-full border-[3px] text-xl transition-all sm:size-14 sm:text-2xl ${
+                className={`flex size-10 items-center justify-center rounded-full border-[3px] text-lg transition-all max-[359px]:size-9 max-[359px]:text-base sm:size-14 sm:text-2xl ${
                   current ? 'scale-110 border-lab-ink bg-lab-yellow shadow-pop-sm' : done ? 'border-lab-ink bg-lab-green' : 'border-lab-ink/20 bg-white opacity-60'
                 }`}
               >
                 <span aria-hidden>{done ? '✅' : s.emoji}</span>
               </button>
-              {i < STEPS.length - 1 && <span className={`h-1 w-2 rounded-full sm:w-8 ${done ? 'bg-lab-green' : 'bg-cyan-200/30'}`} aria-hidden />}
+              {i < STEPS.length - 1 && <span className={`h-1 w-1.5 rounded-full sm:w-8 ${done ? 'bg-lab-green' : 'bg-cyan-200/30'}`} aria-hidden />}
             </li>
           );
         })}

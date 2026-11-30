@@ -30,6 +30,12 @@
     min-height: 100%;
   }
 
+  /* Safety net: nothing may make phones scroll sideways (a too-wide element would widen the whole page). */
+  html,
+  body {
+    overflow-x: clip;
+  }
+
   body {
     @apply font-sans text-lab-ink antialiased;
     /* One look for the whole app: soft lab purple + neon cyan glow over a faint lab grid. */

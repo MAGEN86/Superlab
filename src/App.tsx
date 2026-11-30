@@ -156,7 +156,8 @@ export default function App({ account }: AppProps = {}) {
               aria-pressed={settings.sounds}
               aria-label={settings.sounds ? 'להשתיק צלילים' : 'להפעיל צלילים'}
               title={settings.sounds ? 'להשתיק צלילים' : 'להפעיל צלילים'}
-              className="flex size-11 items-center justify-center rounded-2xl border-[3px] border-lab-neon/50 bg-white/10 text-white hover:bg-white/20 sm:size-[52px]"
+              // Signed in on a phone: sound lives in the account menu (keeps the header one row on narrow phones).
+              className={`${account ? 'hidden sm:flex' : 'flex'} size-11 items-center justify-center rounded-2xl border-[3px] border-lab-neon/50 bg-white/10 text-white hover:bg-white/20 sm:size-[52px]`}
             >
               {settings.sounds ? <Volume2 className="size-6" aria-hidden /> : <VolumeX className="size-6 text-white/60" aria-hidden />}
             </button>
@@ -167,14 +168,22 @@ export default function App({ account }: AppProps = {}) {
                 aria-current={view.name === 'admin' ? 'page' : undefined}
                 aria-label="דף ניהול"
                 title="דף ניהול"
-                className={`flex size-11 items-center justify-center rounded-2xl border-[3px] sm:size-[52px] ${
+                className={`hidden size-11 items-center justify-center rounded-2xl border-[3px] sm:flex sm:size-[52px] ${
                   view.name === 'admin' ? 'border-lab-ink bg-lab-yellow text-lab-ink' : 'border-lab-neon/50 bg-white/10 text-white hover:bg-white/20'
                 }`}
               >
                 <ShieldCheck className="size-6" aria-hidden />
               </button>
             )}
-            {account && <AccountChip user={account.user} onSignOut={account.onSignOut} />}
+            {account && (
+              <AccountChip
+                user={account.user}
+                onSignOut={account.onSignOut}
+                sounds={settings.sounds}
+                onToggleSounds={() => updateSettings({ ...settings, sounds: !settings.sounds })}
+                onAdmin={showAdmin ? () => setView({ name: 'admin' }) : undefined}
+              />
+            )}
           </div>
         </div>
       </header>
