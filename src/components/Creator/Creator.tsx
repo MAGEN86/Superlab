@@ -1,15 +1,16 @@
 import { AnimatePresence, motion } from 'framer-motion';
-import { ArrowLeft, ArrowRight, Dices, Repeat2, Rocket, Wand2 } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Dices, Rocket, Wand2 } from 'lucide-react';
 import { useState } from 'react';
 import { visibleAnimals, visibleGear, visiblePersonality, visiblePowers, visibleWear } from '../../data/catalog';
 import { ART_STYLES, GEAR, PERSONALITY_IDEAS, WEAR } from '../../data/options';
 import { suggestHeroName } from '../../services/aiService';
 import { playSound } from '../../services/sound';
-import type { AnimalChoice, ArtStyle, FusionLayout, HeroDraft } from '../../types/hero';
+import type { ArtStyle, FusionLayout, HeroDraft } from '../../types/hero';
 import { Button3D } from '../ui/Button3D';
 import { CreditCost } from '../ui/CreditCost';
 import { LabGuide } from '../ui/LabGuide';
 import { SecretLabSign } from '../ui/SecretLab';
+import { FusionPicker } from './FusionPicker';
 import { AnimalGrid, type AnimalSlots } from './AnimalGrid';
 import { ColorPicker } from './ColorPicker';
 import { MultiChipPicker } from './MultiChipPicker';
@@ -94,13 +95,6 @@ export function Creator({ initial, onLaunch }: CreatorProps) {
     }
   };
 
-  const layoutText = (a: AnimalChoice, b: AnimalChoice) =>
-    fusionLayout === 'free'
-      ? `🌀 ${a.nameHe} ו${b.nameHe} מעורבבים`
-      : fusionLayout === 'top-bottom'
-        ? `⬆️ ראש של ${a.nameHe} · ⬇️ גוף של ${b.nameHe}`
-        : `⬆️ ראש של ${b.nameHe} · ⬇️ גוף של ${a.nameHe}`;
-
   return (
     <div className="mx-auto flex max-w-4xl flex-col gap-3 sm:gap-5">
       <SecretLabSign />
@@ -149,36 +143,16 @@ export function Creator({ initial, onLaunch }: CreatorProps) {
           >
             {step === 0 && (
               <>
-                <AnimalGrid value={animals} onChange={setAnimals} />
-                <div className="flex flex-wrap items-center justify-center gap-3">
-                  <Button3D variant="sky" onClick={surpriseMe}>
-                    <Dices className="size-6" aria-hidden />
-                    תפתיע אותי! 🎲
-                  </Button3D>
-                </div>
-                {ready && (
-                  <div className="flex flex-col items-center gap-3 rounded-2xl bg-lab-cream p-4">
-                    <p className="text-center text-lg font-bold">{layoutText(first, second)}</p>
-                    <div className="flex flex-wrap justify-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setFusionLayout((l) => (l === 'top-bottom' ? 'bottom-top' : 'top-bottom'))}
-                        className="btn-3d bg-white text-base"
-                      >
-                        <Repeat2 className="size-5" aria-hidden />
-                        להחליף למעלה ולמטה
-                      </button>
-                      <button
-                        type="button"
-                        aria-pressed={fusionLayout === 'free'}
-                        onClick={() => setFusionLayout((l) => (l === 'free' ? 'top-bottom' : 'free'))}
-                        className={`btn-3d text-base ${fusionLayout === 'free' ? 'bg-lab-purple text-white' : 'bg-white'}`}
-                      >
-                        🌀 לערבב חופשי
-                      </button>
-                    </div>
+                <AnimalGrid value={animals} onChange={setAnimals}>
+                  {/* Right under the two slots – not after the long list of animals. */}
+                  <div className="flex justify-center">
+                    <Button3D variant="sky" onClick={surpriseMe}>
+                      <Dices className="size-6" aria-hidden />
+                      תפתיע אותי! 🎲
+                    </Button3D>
                   </div>
-                )}
+                  {first && second && <FusionPicker first={first} second={second} value={fusionLayout} onChange={setFusionLayout} />}
+                </AnimalGrid>
               </>
             )}
 

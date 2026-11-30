@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { Check } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { visibleAnimals } from '../../data/catalog';
 import { CUSTOM_ANIMAL_EMOJI } from '../../data/options';
 import type { AnimalChoice } from '../../types/hero';
@@ -11,17 +11,38 @@ export type AnimalSlots = [AnimalChoice | null, AnimalChoice | null];
 interface AnimalGridProps {
   value: AnimalSlots;
   onChange: (next: AnimalSlots) => void;
+  /** Shown right under the two slots (surprise button, head / body choice) – not at the end of the long list. */
+  children?: ReactNode;
 }
 
 /**
  * Two big slots + one grid of animals. Tapping an animal fills the active slot
  * (the first empty one by default); tapping a filled slot empties it.
  */
-export function AnimalGrid({ value, onChange }: AnimalGridProps) {
+export function AnimalGrid({ value, onChange, children }: AnimalGridProps) {
   const [first, second] = value;
   const [customOpen, setCustomOpen] = useState(false);
   const [customText, setCustomText] = useState('');
   const activeSlot: 0 | 1 | null = first === null ? 0 : second === null ? 1 : null;
+
+  // When the big slots scroll away under the header, a slim pill with the choice slides in instead.
+  const slotsRef = useRef<HTMLDivElement>(null);
+  const [slotsHidden, setSlotsHidden] = useState(false);
+  useEffect(() => {
+    const el = slotsRef.current;
+    if (!el) return;
+    const check = () => {
+      const headerH = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--header-h')) || 64;
+      setSlotsHidden(el.getBoundingClientRect().bottom < headerH);
+    };
+    check();
+    window.addEventListener('scroll', check, { passive: true });
+    window.addEventListener('resize', check);
+    return () => {
+      window.removeEventListener('scroll', check);
+      window.removeEventListener('resize', check);
+    };
+  }, []);
 
   const place = (animal: AnimalChoice) => {
     // Tapping an already-chosen animal removes it.
@@ -73,14 +94,60 @@ export function AnimalGrid({ value, onChange }: AnimalGridProps) {
 
   return (
     <div className="flex flex-col gap-5">
-      {/* The two chosen animals stay in view (under the header) while scrolling through the animals. */}
-      <div className="sticky top-[calc(var(--header-h,4rem)+0.5rem)] z-20 -mx-2 flex items-center justify-center gap-4 rounded-3xl bg-white/90 py-2 shadow-soft backdrop-blur sm:-mx-3 sm:gap-8">
+      <div ref={slotsRef} className="flex items-center justify-center gap-4 sm:gap-8">
         {slot(first, 0)}
         <span className="text-3xl font-black text-lab-purple sm:text-4xl" aria-hidden>
           ➕
         </span>
         {slot(second, 1)}
       </div>
+
+      {children}
+
+      {/* Slim reminder of the choice while scrolling through the animals (tap an animal in it to cancel it). */}
+      <AnimatePresence>
+        {slotsHidden && (
+          <motion.div
+            initial={{ y: -16, opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+            exit={{ y: -16, opacity: 0 }}
+            transition={{ type: 'spring', stiffness: 400, damping: 30 }}
+            className="fixed inset-x-0 top-[calc(var(--header-h,4rem)+0.5rem)] z-30 flex justify-center px-3"
+          >
+            <div className="flex items-center gap-1.5 rounded-full border-2 border-lab-neon/70 bg-lab-night/90 p-1 text-white shadow-[0_0_18px_rgb(34_211_238_/_0.35)] backdrop-blur">
+              {[first, second].map((animal, i) => (
+                <span key={i} className="contents">
+                  {i === 1 && (
+                    <span className="px-0.5 text-lg font-black text-lab-neon" aria-hidden>
+                      +
+                    </span>
+                  )}
+                  {animal ? (
+                    <button
+                      type="button"
+                      onClick={() => onChange(i === 0 ? [null, second] : [first, null])}
+                      aria-label={`הסר את ${animal.nameHe}`}
+                      className="flex min-h-10 items-center gap-1.5 rounded-full bg-white/10 px-3 text-sm font-bold hover:bg-white/20"
+                    >
+                      <span className="text-xl leading-none" aria-hidden>
+                        {animal.emoji}
+                      </span>
+                      {animal.nameHe}
+                    </button>
+                  ) : (
+                    <span className="flex min-h-10 items-center gap-1.5 rounded-full border-2 border-dashed border-white/30 px-3 text-sm font-bold text-white/60">
+                      <span className="text-xl leading-none opacity-50 grayscale" aria-hidden>
+                        🐾
+                      </span>
+                      חיה {i + 1}
+                    </span>
+                  )}
+                </span>
+              ))}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <div className="grid grid-cols-4 gap-2 sm:grid-cols-6 sm:gap-3 lg:grid-cols-8">
         {visibleAnimals().map((animal) => {

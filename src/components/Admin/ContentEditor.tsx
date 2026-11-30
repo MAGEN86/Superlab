@@ -1,4 +1,4 @@
-import { Eye, EyeOff, Plus, Trash2 } from 'lucide-react';
+import { Plus, Trash2, Undo2, X } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { builtInItems, builtInPersonality } from '../../data/catalog';
 import type { AppConfig, CatalogItem, CatalogKind } from '../../types/appConfig';
@@ -61,49 +61,14 @@ function ItemList({ kind, enHint, draft, onChange }: { kind: CatalogKind; enHint
   const remove = (id: string) => update({ added: list.added.filter((i) => i.id !== id), hidden: list.hidden.filter((h) => h !== id) });
   const add = (item: CatalogItem) => update({ added: [...list.added, item] });
 
-  const row = (item: CatalogItem, custom: boolean) => {
-    const off = hidden.has(item.id);
-    return (
-      <li key={item.id} className={`flex items-center gap-3 px-4 py-2 ${off ? 'bg-lab-ink/5 text-lab-ink/40' : ''}`}>
-        <span className="text-3xl" aria-hidden>
-          {item.emoji}
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className={`block font-bold ${off ? 'line-through' : ''}`}>{item.labelHe}</span>
-          <span className="block truncate text-sm text-lab-ink/60" dir="ltr">
-            {item.labelEn}
-          </span>
-        </span>
-        {custom && <span className="rounded-full bg-lab-purple/15 px-2 py-0.5 text-xs font-bold text-lab-purple">✨ חדש</span>}
-        <button
-          type="button"
-          onClick={() => toggle(item.id)}
-          aria-label={off ? `להציג את ${item.labelHe}` : `להסתיר את ${item.labelHe}`}
-          title={off ? 'מוסתר – לחצו להציג' : 'מוצג – לחצו להסתיר'}
-          className="flex size-12 items-center justify-center rounded-xl border-2 border-lab-ink/20 bg-white hover:bg-lab-mist"
-        >
-          {off ? <EyeOff className="size-6" aria-hidden /> : <Eye className="size-6 text-lab-green" aria-hidden />}
-        </button>
-        {custom && (
-          <button
-            type="button"
-            onClick={() => remove(item.id)}
-            aria-label={`למחוק את ${item.labelHe}`}
-            className="flex size-12 items-center justify-center rounded-xl border-2 border-lab-ink/20 bg-white text-red-600 hover:bg-red-50"
-          >
-            <Trash2 className="size-6" aria-hidden />
-          </button>
-        )}
-      </li>
-    );
-  };
+  const items: RemovableItem[] = [
+    ...list.added.map((i) => ({ key: i.id, emoji: i.emoji, title: i.labelHe, subtitle: i.labelEn, custom: true })),
+    ...builtIn.map((i) => ({ key: i.id, emoji: i.emoji, title: i.labelHe, subtitle: i.labelEn, custom: false })),
+  ];
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[1fr_22rem]">
-      <ul className="card-comic max-h-[32rem] divide-y-2 divide-lab-ink/10 overflow-auto p-0" aria-label="הרשימה">
-        {list.added.map((i) => row(i, true))}
-        {builtIn.map((i) => row(i, false))}
-      </ul>
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
+      <RemovableList items={items} hidden={hidden} onToggle={toggle} onDeleteForever={remove} />
       <AddItemForm enHint={enHint} onAdd={add} />
     </div>
   );
@@ -165,40 +130,15 @@ function PersonalityList({ draft, onChange }: { draft: AppConfig; onChange: (nex
     setEmoji('');
   };
 
-  const row = (p: string, custom: boolean) => {
-    const off = hidden.has(p);
-    return (
-      <li key={p} className={`flex items-center gap-3 px-4 py-2 ${off ? 'bg-lab-ink/5 text-lab-ink/40' : ''}`}>
-        <span className={`flex-1 font-bold ${off ? 'line-through' : ''}`}>{p}</span>
-        {custom && <span className="rounded-full bg-lab-purple/15 px-2 py-0.5 text-xs font-bold text-lab-purple">✨ חדש</span>}
-        <button
-          type="button"
-          onClick={() => toggle(p)}
-          aria-label={off ? `להציג את ${p}` : `להסתיר את ${p}`}
-          className="flex size-12 items-center justify-center rounded-xl border-2 border-lab-ink/20 bg-white hover:bg-lab-mist"
-        >
-          {off ? <EyeOff className="size-6" aria-hidden /> : <Eye className="size-6 text-lab-green" aria-hidden />}
-        </button>
-        {custom && (
-          <button
-            type="button"
-            onClick={() => update({ added: list.added.filter((a) => a !== p), hidden: list.hidden.filter((h) => h !== p) })}
-            aria-label={`למחוק את ${p}`}
-            className="flex size-12 items-center justify-center rounded-xl border-2 border-lab-ink/20 bg-white text-red-600 hover:bg-red-50"
-          >
-            <Trash2 className="size-6" aria-hidden />
-          </button>
-        )}
-      </li>
-    );
-  };
+  const items: RemovableItem[] = [
+    ...list.added.map((p) => ({ key: p, title: p, custom: true })),
+    ...builtInPersonality().map((p) => ({ key: p, title: p, custom: false })),
+  ];
+  const deleteForever = (p: string) => update({ added: list.added.filter((a) => a !== p), hidden: list.hidden.filter((h) => h !== p) });
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[1fr_22rem]">
-      <ul className="card-comic max-h-[32rem] divide-y-2 divide-lab-ink/10 overflow-auto p-0" aria-label="רעיונות לאופי">
-        {list.added.map((p) => row(p, true))}
-        {builtInPersonality().map((p) => row(p, false))}
-      </ul>
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
+      <RemovableList items={items} hidden={hidden} onToggle={toggle} onDeleteForever={deleteForever} />
       <form onSubmit={submit} className="card-comic flex flex-col gap-3 self-start p-4">
         <h3 className="font-display text-xl font-black">➕ רעיון חדש לאופי</h3>
         <label className="flex flex-col gap-1 font-bold">
@@ -214,6 +154,108 @@ function PersonalityList({ draft, onChange }: { draft: AppConfig; onChange: (nex
           להוסיף
         </Button3D>
       </form>
+    </div>
+  );
+}
+
+interface RemovableItem {
+  key: string;
+  emoji?: string;
+  title: string;
+  subtitle?: string;
+  /** Added by the owner (can also be deleted for good); built-in items can only be removed / restored. */
+  custom: boolean;
+}
+
+/**
+ * What the kids can choose + a "removed" section. Removing hides the item from the creator (old heroes that
+ * used it keep working); "↩️ להחזיר" brings it back; owner-added items can also be deleted for good.
+ */
+function RemovableList({
+  items,
+  hidden,
+  onToggle,
+  onDeleteForever,
+}: {
+  items: RemovableItem[];
+  hidden: Set<string>;
+  onToggle: (key: string) => void;
+  onDeleteForever: (key: string) => void;
+}) {
+  const shown = items.filter((i) => !hidden.has(i.key));
+  const removed = items.filter((i) => hidden.has(i.key));
+
+  const label = (i: RemovableItem) => (
+    <>
+      {i.emoji && (
+        <span className="text-3xl" aria-hidden>
+          {i.emoji}
+        </span>
+      )}
+      <span className="min-w-0 flex-1">
+        <span className="block font-bold">{i.title}</span>
+        {i.subtitle && (
+          <span className="block truncate text-sm text-lab-ink/60" dir="ltr">
+            {i.subtitle}
+          </span>
+        )}
+      </span>
+      {i.custom && <span className="rounded-full bg-lab-purple/15 px-2 py-0.5 text-xs font-bold text-lab-purple">✨ שלי</span>}
+    </>
+  );
+
+  return (
+    <div className="flex min-w-0 flex-col gap-3">
+      <p className="text-sm font-bold text-lab-ink/70">✅ מופיעים לילדים: {shown.length}</p>
+      <ul className="card-comic max-h-[32rem] divide-y-2 divide-lab-ink/10 overflow-auto p-0" aria-label="מופיעים לילדים">
+        {shown.map((i) => (
+          <li key={i.key} className="flex items-center gap-3 px-3 py-2">
+            {label(i)}
+            <button
+              type="button"
+              onClick={() => onToggle(i.key)}
+              aria-label={`להסיר את ${i.title}`}
+              className="flex min-h-11 shrink-0 items-center gap-1 rounded-xl border-2 border-red-200 bg-white px-3 text-sm font-bold text-red-700 hover:bg-red-50"
+            >
+              <Trash2 className="size-5" aria-hidden />
+              להסיר
+            </button>
+          </li>
+        ))}
+      </ul>
+
+      {removed.length > 0 && (
+        <details className="card-comic p-0" open>
+          <summary className="flex min-h-12 cursor-pointer items-center gap-2 px-4 font-bold text-lab-ink/80">🗑️ הוסרו ({removed.length})</summary>
+          <ul className="divide-y-2 divide-lab-ink/10 border-t-2 border-lab-ink/10" aria-label="הוסרו">
+            {removed.map((i) => (
+              <li key={i.key} className="flex items-center gap-3 bg-lab-ink/5 px-3 py-2 text-lab-ink/60">
+                {label(i)}
+                <button
+                  type="button"
+                  onClick={() => onToggle(i.key)}
+                  aria-label={`להחזיר את ${i.title}`}
+                  className="flex min-h-11 shrink-0 items-center gap-1 rounded-xl border-2 border-lab-green/40 bg-white px-3 text-sm font-bold text-green-800 hover:bg-green-50"
+                >
+                  <Undo2 className="size-5" aria-hidden />
+                  להחזיר
+                </button>
+                {i.custom && (
+                  <button
+                    type="button"
+                    onClick={() => onDeleteForever(i.key)}
+                    aria-label={`למחוק לגמרי את ${i.title}`}
+                    title="מחיקה לגמרי"
+                    className="flex size-11 shrink-0 items-center justify-center rounded-xl border-2 border-red-200 bg-white text-red-600 hover:bg-red-50"
+                  >
+                    <X className="size-5" aria-hidden />
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
     </div>
   );
 }

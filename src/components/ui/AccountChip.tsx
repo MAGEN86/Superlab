@@ -128,8 +128,8 @@ export function AccountChip({ user, onSignOut, sounds, onToggleSounds, onAdmin }
             title={`להתנתק, ${user.name}?`}
             text="הגיבורים והספרים שמורים בחשבון ומחכים לכניסה הבאה."
             options={[
+              // The dialog adds its own "✋ ביטול" button.
               { label: '👋 כן, להתנתק', variant: 'orange', onClick: onSignOut },
-              { label: 'ביטול', variant: 'white', onClick: () => setAsking(false) },
             ]}
             onCancel={() => setAsking(false)}
           />

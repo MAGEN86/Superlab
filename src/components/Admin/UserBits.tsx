@@ -67,8 +67,8 @@ export function AccessButton({ user, onChanged }: { user: AdminUser; onChanged: 
             title={`לחסום את ${who}?`}
             text="לא תהיה לו/ה יותר גישה למעבדה וליצירות. היצירות לא נמחקות, ואפשר לאשר שוב בכל רגע."
             options={[
+              // The dialog adds its own "✋ ביטול" button.
               { label: '⛔ כן, לחסום', variant: 'orange', onClick: () => void change(false) },
-              { label: 'ביטול', variant: 'white', onClick: () => setAsking(false) },
             ]}
             onCancel={() => setAsking(false)}
           />

@@ -30,9 +30,6 @@ export function LabGuide({ tips }: LabGuideProps) {
         whileTap={{ scale: 0.85, rotate: 12 }}
       >
         <span aria-hidden>🦉</span>
-        <span className="absolute -top-2 -end-1 text-2xl" aria-hidden>
-          🥼
-        </span>
       </motion.button>
       <AnimatePresence mode="wait">
         <motion.p
