@@ -60,6 +60,9 @@ function SignInScreen() {
         <GoogleIcon />
         {busy ? 'פותחים את Google...' : 'התחברות עם Google'}
       </button>
+      <a href="/privacy.html" className="inline-flex min-h-12 items-center gap-1 text-sm text-cyan-100/80 underline underline-offset-4">
+        <span aria-hidden>🔒</span> מדיניות פרטיות
+      </a>
     </LabDoor>
   );
 }

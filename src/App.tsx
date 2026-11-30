@@ -220,6 +220,12 @@ export default function App({ account }: AppProps = {}) {
         </Suspense>
       </main>
 
+      <footer className="py-6 text-center">
+        <a href="/privacy.html" className="inline-flex min-h-12 items-center gap-1 text-sm font-semibold text-lab-ink/60 underline-offset-4 hover:underline">
+          <span aria-hidden>🔒</span> מדיניות פרטיות
+        </a>
+      </footer>
+
       <AnimatePresence>{loadingEmojis && <LabLoader emojis={loadingEmojis} />}</AnimatePresence>
     </div>
   );

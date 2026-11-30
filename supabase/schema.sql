@@ -18,7 +18,7 @@ alter table public.profiles enable row level security;
 
 drop policy if exists "read own profile" on public.profiles;
 create policy "read own profile" on public.profiles
-  for select using (auth.uid() = id);
+  for select to authenticated using (auth.uid() = id);
 -- No insert/update/delete policies: only the server (service role) and the trigger below change profiles,
 -- so nobody can approve themselves.
 
@@ -42,12 +42,18 @@ drop trigger if exists on_auth_user_created on auth.users;
 create trigger on_auth_user_created
   after insert on auth.users
   for each row execute function public.handle_new_user();
+-- Only the trigger runs it – not callable through the API.
+revoke all on function public.handle_new_user() from public, anon, authenticated;
 
--- Approved check used by the data policies.
-create or replace function public.is_approved()
+-- Approved check used by the data policies. Lives in a private schema (not exposed by the API).
+create schema if not exists private;
+grant usage on schema private to authenticated;
+create or replace function private.is_approved()
 returns boolean language sql stable security definer set search_path = public as $$
   select coalesce((select approved from public.profiles where id = auth.uid()), false);
 $$;
+revoke all on function private.is_approved() from public, anon;
+grant execute on function private.is_approved() to authenticated;
 
 -- ---------- heroes / stories / coloring pages (JSON documents, one row each) ----------
 create table if not exists public.heroes (
@@ -81,15 +87,21 @@ alter table public.coloring_pages enable row level security;
 
 drop policy if exists "own heroes" on public.heroes;
 create policy "own heroes" on public.heroes
-  for all using (auth.uid() = user_id and public.is_approved())
-  with check (auth.uid() = user_id and public.is_approved());
+  for all to authenticated
+  using (auth.uid() = user_id and private.is_approved())
+  with check (auth.uid() = user_id and private.is_approved());
 
 drop policy if exists "own stories" on public.stories;
 create policy "own stories" on public.stories
-  for all using (auth.uid() = user_id and public.is_approved())
-  with check (auth.uid() = user_id and public.is_approved());
+  for all to authenticated
+  using (auth.uid() = user_id and private.is_approved())
+  with check (auth.uid() = user_id and private.is_approved());
 
 drop policy if exists "own coloring" on public.coloring_pages;
 create policy "own coloring" on public.coloring_pages
-  for all using (auth.uid() = user_id and public.is_approved())
-  with check (auth.uid() = user_id and public.is_approved());
+  for all to authenticated
+  using (auth.uid() = user_id and private.is_approved())
+  with check (auth.uid() = user_id and private.is_approved());
+
+-- Older version of the approved check (after the policies above stopped using it).
+drop function if exists public.is_approved();
