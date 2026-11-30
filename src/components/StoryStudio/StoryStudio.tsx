@@ -2,12 +2,12 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowRight, BookOpen } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { ARENAS, CUSTOM_ARENA, PAGE_COUNTS, STORY_LOADING_MESSAGES, STORY_TONES, VILLAIN_IDEAS } from '../../data/adventureOptions';
-import { creditsMissing, noCreditsMessage, refreshCredits } from '../../services/appConfig';
+import { creditsMissing, refreshCredits } from '../../services/appConfig';
 import { saveStory } from '../../services/storage';
 import { generateStory } from '../../services/storyService';
 import type { Hero, Story, StoryArenaId, StorySettings, StoryTone } from '../../types/hero';
 import { Button3D } from '../ui/Button3D';
-import { CreditCost } from '../ui/CreditCost';
+import { CreditCost, NoCreditsNotice } from '../ui/CreditCost';
 import { LabLoader } from '../ui/LabLoader';
 import { StoryBook } from './StoryBook';
 
@@ -60,14 +60,17 @@ export function StoryStudio({ hero, initialStory, onBack, onSaved }: StoryStudio
   const [story, setStory] = useState<Story | null>(initialStory ?? null);
   const [progress, setProgress] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  /** Credits missing for the chosen book (shown with a "ask for more" button next to the create button). */
+  const [missing, setMissing] = useState<number | null>(null);
 
   const canCreate = arena !== 'custom' || customArena.trim().length > 0;
 
   const create = async () => {
     setNotice(null);
+    setMissing(null);
     const missing = creditsMissing(pageCount); // one picture per page
     if (missing > 0) {
-      setNotice(noCreditsMessage(missing));
+      setMissing(missing);
       return;
     }
     setProgress('');
@@ -189,6 +192,8 @@ export function StoryStudio({ hero, initialStory, onBack, onSaved }: StoryStudio
           </button>
         )}
       </div>
+
+      {missing !== null && <NoCreditsNotice missing={missing} onClose={() => setMissing(null)} />}
 
       {/* Sticky: always reachable on phones without scrolling to the end of the form. */}
       <div className="sticky bottom-[max(0.5rem,env(safe-area-inset-bottom))] z-30 rounded-3xl bg-lab-night/75 p-2 shadow-soft backdrop-blur">

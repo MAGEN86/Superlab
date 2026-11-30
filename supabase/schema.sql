@@ -286,3 +286,6 @@ returns table (
 $$;
 revoke all on function public.admin_user_stats() from public, anon, authenticated;
 grant execute on function public.admin_user_stats() to service_role;
+
+-- When the user last asked the owner for more credits (Telegram "add credits" buttons work once per request).
+alter table public.profiles add column if not exists credit_request_at timestamptz;

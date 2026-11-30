@@ -6,13 +6,13 @@ import { Gallery } from './components/Gallery/Gallery';
 import { HeroCard } from './components/HeroCard/HeroCard';
 import { FloatingDecor } from './components/ui/FloatingDecor';
 import { AccountChip } from './components/ui/AccountChip';
-import { CreditBalance } from './components/ui/CreditCost';
+import { CreditBalance, NoCreditsNotice } from './components/ui/CreditCost';
 import { LabLoader } from './components/ui/LabLoader';
 import { SecretLabBackdrop } from './components/ui/SecretLab';
 import { useAppConfig } from './hooks/useAppConfig';
 import { useHeroes } from './hooks/useHeroes';
 import { generateHero, isMockMode } from './services/aiService';
-import { creditsMissing, isAdmin, noCreditsMessage, refreshCredits } from './services/appConfig';
+import { creditsMissing, isAdmin, refreshCredits } from './services/appConfig';
 import { isOutOfCredits } from './services/providers/types';
 import type { LabUser } from './services/auth';
 import { loadSettings, saveSettings, type AppSettings } from './services/storage';
@@ -54,6 +54,8 @@ export default function App({ account }: AppProps = {}) {
   const [view, setView] = useState<View>({ name: 'create' });
   const [loadingEmojis, setLoadingEmojis] = useState<[string, string] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** Credits missing for the last action (shown with an "ask for more" button). */
+  const [missingCredits, setMissingCredits] = useState<number | null>(null);
   const [settings, setSettings] = useState<AppSettings>(loadSettings);
   const mock = isMockMode();
   const { announcement } = useAppConfig();
@@ -84,9 +86,10 @@ export default function App({ account }: AppProps = {}) {
   /** options.id = replace that hero; no id = a new hero (also for "keep the old one" copies). */
   const runGeneration = async (draft: HeroDraft, options?: { id?: string; variant: number }) => {
     setError(null);
+    setMissingCredits(null);
     const missing = creditsMissing(1);
     if (missing > 0) {
-      setError(noCreditsMessage(missing));
+      setMissingCredits(missing);
       window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
     }
@@ -99,7 +102,8 @@ export default function App({ account }: AppProps = {}) {
       setView({ name: 'card', hero });
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (err) {
-      setError(isOutOfCredits(err) ? noCreditsMessage(1) : '😅 אופס! משהו השתבש במעבדה. נסו שוב.');
+      if (isOutOfCredits(err)) setMissingCredits(1);
+      else setError('😅 אופס! משהו השתבש במעבדה. נסו שוב.');
     } finally {
       setLoadingEmojis(null);
       void refreshCredits();
@@ -114,6 +118,7 @@ export default function App({ account }: AppProps = {}) {
         type="button"
         onClick={() => {
           setError(null);
+          setMissingCredits(null);
           setView(target === 'create' ? { name: 'create' } : { name: 'gallery' });
         }}
         aria-current={active ? 'page' : undefined}
@@ -210,6 +215,11 @@ export default function App({ account }: AppProps = {}) {
       {/* The story book gets (almost) the whole width of big screens. */}
       <main className={`mx-auto px-4 pt-6 ${view.name === 'adventure' ? 'max-w-[1900px]' : 'max-w-7xl'}`}>
         <AnimatePresence>
+          {missingCredits !== null && (
+            <div className="mx-auto mb-4 max-w-xl">
+              <NoCreditsNotice missing={missingCredits} onClose={() => setMissingCredits(null)} />
+            </div>
+          )}
           {error && (
             <motion.p
               role="alert"

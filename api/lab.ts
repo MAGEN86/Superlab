@@ -10,6 +10,9 @@ import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
  *  GET  /api/lab?action=config                       → app settings + content (public), { admin, credits } for the user
  *                                                      (the first call of a new user gives the welcome credits)
  *  GET  /api/lab?action=credits                      → { credits } of the signed-in user
+ *  POST /api/lab?action=request-credits              → "I need more credits": Telegram to the owner with +5 / +14 / +30
+ *                                                      buttons (once an hour per user)
+ *  GET  /api/lab?action=grant-credits&user&amount&t&sig → the owner's Telegram button (signed, works once per request)
  *  admin-* actions                                   → the owner's admin page (ADMIN_EMAIL only, checked on every call):
  *       GET admin-overview / admin-activity / admin-user / admin-story / admin-coloring,
  *       POST admin-config (save settings + content) / admin-access (approve or block a user) /
@@ -54,6 +57,7 @@ interface SessionUser {
 interface Profile {
   approved: boolean;
   credits?: number;
+  credit_request_at?: string | null;
   notified_at: string | null;
   email: string | null;
   name: string | null;
@@ -127,7 +131,7 @@ async function sessionUser(request: Request, env: LabEnv, deps: LabDeps): Promis
 }
 
 async function loadProfile(userId: string, env: LabEnv, deps: LabDeps): Promise<Profile | null> {
-  const res = await deps.fetch(`${supabaseUrl(env)}/rest/v1/profiles?id=eq.${encodeURIComponent(userId)}&select=approved,notified_at,email,name,credits`, {
+  const res = await deps.fetch(`${supabaseUrl(env)}/rest/v1/profiles?id=eq.${encodeURIComponent(userId)}&select=approved,notified_at,email,name,credits,credit_request_at`, {
     headers: serviceHeaders(env),
   });
   if (!res.ok) return null;
@@ -163,7 +167,14 @@ async function isApproved(user: SessionUser, env: LabEnv, deps: LabDeps): Promis
   return Boolean(profile?.approved);
 }
 
-async function sendTelegram(env: LabEnv, deps: LabDeps, text: string, buttonText: string, buttonUrl: string): Promise<boolean> {
+async function sendTelegram(
+  env: LabEnv,
+  deps: LabDeps,
+  text: string,
+  buttonText: string,
+  buttonUrl: string,
+  moreButtons: { text: string; url: string }[] = [],
+): Promise<boolean> {
   if (!env.TELEGRAM_BOT_TOKEN || !env.TELEGRAM_CHAT_ID) return false;
   const res = await deps.fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/sendMessage`, {
     method: 'POST',
@@ -171,11 +182,20 @@ async function sendTelegram(env: LabEnv, deps: LabDeps, text: string, buttonText
     body: JSON.stringify({
       chat_id: env.TELEGRAM_CHAT_ID,
       text,
-      reply_markup: { inline_keyboard: [[{ text: buttonText, url: buttonUrl }]] },
+      reply_markup: { inline_keyboard: [[{ text: buttonText, url: buttonUrl }, ...moreButtons]] },
     }),
   });
   return res.ok;
 }
+
+/** Signature of a Telegram "add credits" button: user + amount + the request's time (so it works once). */
+export function creditSignature(userId: string, amount: number, requestedAt: number, secret: string): string {
+  return createHmac('sha256', secret).update(`credits:${userId}:${amount}:${requestedAt}`).digest('hex');
+}
+
+/** The amounts the owner can add with one tap (5 = a book of 5 pages, 14 = the welcome gift). */
+export const CREDIT_BUTTONS = [5, 14, 30] as const;
+const CREDIT_REQUEST_EVERY_MS = 60 * 60_000;
 
 /* ---------- app config (admin page: content + settings) ---------- */
 
@@ -574,6 +594,67 @@ async function getConfig(request: Request, env: LabEnv, deps: LabDeps): Promise<
   return json(200, { config, admin: isAdminUser(user, env), credits: user ? await creditsOf(user, env, deps) : null });
 }
 
+/** "I need more credits" → one Telegram message to the owner with quick-add buttons (at most once an hour). */
+async function requestCredits(request: Request, env: LabEnv, deps: LabDeps): Promise<Response> {
+  const user = await sessionUser(request, env, deps);
+  if (!user) return json(401, { error: 'sign in first' });
+  const profile = await loadProfile(user.id, env, deps);
+  if (!profile?.approved) return json(403, { error: 'waiting for approval' });
+  const last = profile.credit_request_at ? Date.parse(profile.credit_request_at) : 0;
+  if (last && deps.now() - last < CREDIT_REQUEST_EVERY_MS) return json(200, { sent: false, alreadyAsked: true });
+  if (!env.APPROVE_SECRET) return json(503, { error: 'requests are not configured' });
+
+  const now = deps.now();
+  if (!(await updateProfile(user.id, { credit_request_at: new Date(now).toISOString() }, env, deps))) return json(502, { error: 'could not save' });
+  const origin = new URL(request.url).origin;
+  const link = (amount: number) =>
+    `${origin}/api/lab?action=grant-credits&user=${encodeURIComponent(user.id)}&amount=${amount}&t=${now}&sig=${creditSignature(user.id, amount, now, env.APPROVE_SECRET!)}`;
+  const [firstAmount, ...rest] = CREDIT_BUTTONS;
+  const sent = await sendTelegram(
+    env,
+    deps,
+    `🪙 בקשה לעוד קרדיטים\n👤 ${user.name}\n✉️ ${user.email}\nיתרה עכשיו: ${profile.credits ?? 0}\n\nכמה להוסיף?`,
+    `+${firstAmount}`,
+    link(firstAmount),
+    rest.map((amount) => ({ text: `+${amount}`, url: link(amount) })),
+  );
+  if (!sent) {
+    await updateProfile(user.id, { credit_request_at: null }, env, deps); // let them try again
+    return json(502, { error: 'could not send' });
+  }
+  await logActivity(env, deps, user.id, 'credits', `🙋 ביקש/ה עוד קרדיטים · יתרה ${profile.credits ?? 0}`);
+  return json(200, { sent: true });
+}
+
+/** The owner's Telegram button: adds the credits (signed link, works once per request). */
+async function grantCredits(request: Request, env: LabEnv, deps: LabDeps): Promise<Response> {
+  const url = new URL(request.url);
+  const userId = url.searchParams.get('user') ?? '';
+  const amount = Number(url.searchParams.get('amount'));
+  const t = Number(url.searchParams.get('t'));
+  const sig = url.searchParams.get('sig') ?? '';
+  const valid =
+    userId &&
+    env.APPROVE_SECRET &&
+    authReady(env) &&
+    (CREDIT_BUTTONS as readonly number[]).includes(amount) &&
+    Number.isFinite(t) &&
+    safeEqual(sig, creditSignature(userId, amount, t, env.APPROVE_SECRET));
+  if (!valid) return html(403, '⛔ קישור לא תקין', 'אפשר להוסיף קרדיטים רק מהכפתור בהודעת הטלגרם.');
+  const profile = await loadProfile(userId, env, deps);
+  if (!profile) return html(404, '🤔 משתמש לא נמצא', 'ייתכן שהחשבון נמחק.');
+  const who = profile.name || profile.email || 'המשתמש';
+  // Once per request: the button belongs to this exact request time.
+  if (!profile.credit_request_at || Date.parse(profile.credit_request_at) !== t) {
+    return html(200, '✔️ כבר טופל', `הבקשה הזו של ${who} כבר טופלה. יתרה: ${profile.credits ?? 0}.`);
+  }
+  const balance = await rpcNumber(env, deps, 'add_credits', { uid: userId, amount });
+  if (balance === null || balance < 0) return html(500, '😕 משהו השתבש', 'נסו ללחוץ שוב בעוד רגע.');
+  await updateProfile(userId, { credit_request_at: null }, env, deps);
+  await logActivity(env, deps, userId, 'credits', `+${amount} · טלגרם · יתרה ${balance}`);
+  return html(200, '✅ נוספו קרדיטים!', `${who} קיבל/ה ${amount} קרדיטים. יתרה עכשיו: ${balance}.`);
+}
+
 async function getCredits(request: Request, env: LabEnv, deps: LabDeps): Promise<Response> {
   const user = await sessionUser(request, env, deps);
   if (!user) return json(401, { error: 'sign in first' });
@@ -720,6 +801,8 @@ export async function handleLab(request: Request, env: LabEnv, deps: LabDeps = {
     if (request.method === 'POST' && action === 'generate') return await generate(request, env, deps);
     if (request.method === 'GET' && action === 'config') return await getConfig(request, env, deps);
     if (request.method === 'GET' && action === 'credits') return await getCredits(request, env, deps);
+    if (request.method === 'POST' && action === 'request-credits') return await requestCredits(request, env, deps);
+    if (request.method === 'GET' && action === 'grant-credits') return await grantCredits(request, env, deps);
     if (action.startsWith('admin-')) return await adminAction(action, request, env, deps);
     return json(404, { error: 'unknown action' });
   } catch {

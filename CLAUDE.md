@@ -132,6 +132,9 @@ Tests live next to the code they test as `*.test.ts(x)`.
   atomic, before drawing; refunded if the picture fails; 402 when short). The client checks first (`creditsMissing`),
   shows prices (`CreditCost`) and the balance (`CreditBalance`), never turns a 402 into a mock hero. New users get
   `signupGift` (default 14) once (`grant_welcome`). The owner changes anyone's credits (own too) on the admin page.
+  "🙋 לבקש עוד קרדיטים" (`RequestCreditsButton`: in `NoCreditsNotice` and the header balance) → `request-credits` →
+  Telegram to the owner with +5 / +14 / +30 buttons (`grant-credits`, HMAC-signed, valid once per request via
+  `profiles.credit_request_at`; at most one request an hour).
 - Read-aloud recordings are kept in IndexedDB (`saveSpeech`, newest 300 pages) – each page is paid for once per device.
 - OPEN MODE (temporary, the owner's decision): while Supabase is not configured on the server, `/api/lab` serves AI to
   everyone without sign-in (per-IP rate limit, `MAX_IMAGES_PER_DAY_OPEN` = 20). Configuring Supabase closes it automatically.

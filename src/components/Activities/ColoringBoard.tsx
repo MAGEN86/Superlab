@@ -12,18 +12,31 @@ import { Button3D } from '../ui/Button3D';
 import { DownloadButton } from '../ui/DownloadButton';
 import { playSound } from '../../services/sound';
 
+/** 24 colors in rainbow order (light and dark shades) – 6 per row on phones, 4 per row beside the page on big screens. */
 const PALETTE = [
   { hex: '#ef4444', he: 'אדום' },
+  { hex: '#b91c1c', he: 'אדום כהה' },
+  { hex: '#f9a8d4', he: 'ורוד בהיר' },
+  { hex: '#ec4899', he: 'ורוד' },
+  { hex: '#fdba74', he: 'אפרסק' },
   { hex: '#fb923c', he: 'כתום' },
+  { hex: '#fef08a', he: 'צהוב בהיר' },
   { hex: '#facc15', he: 'צהוב' },
+  { hex: '#ca8a04', he: 'זהב' },
+  { hex: '#86efac', he: 'ירוק בהיר' },
   { hex: '#22c55e', he: 'ירוק' },
+  { hex: '#15803d', he: 'ירוק כהה' },
+  { hex: '#14b8a6', he: 'טורקיז' },
   { hex: '#38bdf8', he: 'תכלת' },
   { hex: '#2563eb', he: 'כחול' },
+  { hex: '#1e3a8a', he: 'כחול כהה' },
+  { hex: '#c4b5fd', he: 'סגול בהיר' },
   { hex: '#7c3aed', he: 'סגול' },
-  { hex: '#ec4899', he: 'ורוד' },
-  { hex: '#a16207', he: 'חום' },
   { hex: '#fcd9b6', he: 'בז׳' },
-  { hex: '#9ca3af', he: 'אפור' },
+  { hex: '#a16207', he: 'חום' },
+  { hex: '#78350f', he: 'חום כהה' },
+  { hex: '#d1d5db', he: 'אפור בהיר' },
+  { hex: '#6b7280', he: 'אפור' },
   { hex: '#111827', he: 'שחור' },
 ] as const;
 const ERASER = '#ffffff';
@@ -37,7 +50,7 @@ export function ColoringBoard({ hero }: { hero: Hero }) {
   const undoRef = useRef<ImageData[]>([]);
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
-  const [color, setColor] = useState<string>(PALETTE[2].hex);
+  const [color, setColor] = useState<string>('#facc15'); // yellow
   const [undoCount, setUndoCount] = useState(0);
   const [splash, setSplash] = useState<{ x: number; y: number; color: string; id: number } | null>(null);
 

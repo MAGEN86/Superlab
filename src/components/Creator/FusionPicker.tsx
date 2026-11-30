@@ -21,12 +21,22 @@ function Totem({ head, body }: { head: AnimalChoice; body: AnimalChoice }) {
   );
 }
 
+/** "ראש של אריה" / "גוף של תמנון" – both parts named, so each card is clear. */
+function HeadBody({ head, body }: { head: AnimalChoice; body: AnimalChoice }) {
+  return (
+    <>
+      <span>⬆️ ראש של {head.nameHe}</span>
+      <span>⬇️ גוף של {body.nameHe}</span>
+    </>
+  );
+}
+
 /**
  * "Who is the head and who is the body?" – three picture cards instead of text + toggle buttons.
  * Cards keep their size when picked (purple frame + corner ✓), so nothing jumps.
  */
 export function FusionPicker({ first, second, value, onChange }: FusionPickerProps) {
-  const card = (layout: FusionLayout, picture: ReactNode, caption: string, label: string) => {
+  const card = (layout: FusionLayout, picture: ReactNode, caption: ReactNode, label: string) => {
     const on = value === layout;
     return (
       <button
@@ -43,7 +53,7 @@ export function FusionPicker({ first, second, value, onChange }: FusionPickerPro
         }`}
       >
         {picture}
-        <span className={`text-xs font-bold leading-tight sm:text-sm ${on ? 'text-lab-purple' : 'text-lab-ink/70'}`}>{caption}</span>
+        <span className={`flex flex-col text-xs font-bold leading-tight sm:text-sm ${on ? 'text-lab-purple' : 'text-lab-ink/80'}`}>{caption}</span>
         {on && (
           <span className="absolute -top-2 -end-2 flex size-6 items-center justify-center rounded-full border-2 border-white bg-lab-purple text-white shadow" aria-hidden>
             <Check className="size-4" strokeWidth={3} />
@@ -59,8 +69,8 @@ export function FusionPicker({ first, second, value, onChange }: FusionPickerPro
         🧩 מי יהיה הראש ומי הגוף?
       </h3>
       <div className="grid grid-cols-3 gap-2 sm:gap-3" role="radiogroup" aria-labelledby="fusion-title">
-        {card('top-bottom', <Totem head={first} body={second} />, `ראש של ${first.nameHe}`, `ראש של ${first.nameHe}, גוף של ${second.nameHe}`)}
-        {card('bottom-top', <Totem head={second} body={first} />, `ראש של ${second.nameHe}`, `ראש של ${second.nameHe}, גוף של ${first.nameHe}`)}
+        {card('top-bottom', <Totem head={first} body={second} />, <HeadBody head={first} body={second} />, `ראש של ${first.nameHe}, גוף של ${second.nameHe}`)}
+        {card('bottom-top', <Totem head={second} body={first} />, <HeadBody head={second} body={first} />, `ראש של ${second.nameHe}, גוף של ${first.nameHe}`)}
         {card(
           'free',
           <span className="text-4xl leading-none sm:text-5xl" aria-hidden>

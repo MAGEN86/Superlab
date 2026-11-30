@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { allowedModels, approveSignature, escapeHtml, handleLab, resetLabState, sanitizeConfig, type LabEnv } from '../lab.ts';
+import { allowedModels, approveSignature, creditSignature, escapeHtml, handleLab, resetLabState, sanitizeConfig, type LabEnv } from '../lab.ts';
 
 const ENV: LabEnv = {
   GEMINI_API_KEY: 'gemini-secret',
@@ -17,8 +17,8 @@ const ENV: LabEnv = {
 
 interface FakeDb {
   users: Record<string, { id: string; email: string; name: string }>;
-  profiles: Record<string, { approved: boolean; notified_at: string | null; email: string; name: string; credits?: number; welcome_given?: boolean }>;
-  telegram: { text: string; url: string }[];
+  profiles: Record<string, { approved: boolean; notified_at: string | null; email: string; name: string; credits?: number; welcome_given?: boolean; credit_request_at?: string | null }>;
+  telegram: { text: string; url: string; urls: string[] }[];
   google: string[];
   activity: { user_id: string; kind: string; detail: string | null }[];
   config: unknown;
@@ -90,7 +90,8 @@ function fakeServices(db: FakeDb) {
     }
     if (url.startsWith('https://api.telegram.org/botbot-token/sendMessage')) {
       const body = JSON.parse(init?.body as string);
-      db.telegram.push({ text: body.text, url: body.reply_markup.inline_keyboard[0][0].url });
+      const row = body.reply_markup.inline_keyboard[0] as { url: string }[];
+      db.telegram.push({ text: body.text, url: row[0].url, urls: row.map((b) => b.url) });
       return Response.json({ ok: true });
     }
     if (url.startsWith('https://generativelanguage.googleapis.com/')) {
@@ -374,5 +375,50 @@ describe('lab server – credits', () => {
       'נקבע ל-7 · מנהל · יתרה 7',
       '+50 · מנהל · יתרה 50',
     ]);
+  });
+});
+
+describe('lab server – asking the owner for more credits', () => {
+  const ask = () => handleLab(req('/api/lab?action=request-credits', { method: 'POST', token: 'kid-token' }), ENV, deps);
+  const open = (url: string) => handleLab(new Request(url), ENV, deps);
+
+  beforeEach(() => {
+    db.profiles['kid-1'].approved = true;
+    db.profiles['kid-1'].credits = 0;
+  });
+
+  it('sends ONE Telegram message with +5 / +14 / +30 buttons; asking again within the hour does not spam', async () => {
+    expect(await (await ask()).json()).toEqual({ sent: true });
+    expect(db.telegram).toHaveLength(1);
+    expect(db.telegram[0].text).toContain('Noa');
+    expect(db.telegram[0].urls).toHaveLength(3);
+    expect(db.telegram[0].urls[1]).toContain('amount=14');
+    expect(await (await ask()).json()).toEqual({ sent: false, alreadyAsked: true });
+    expect(db.telegram).toHaveLength(1);
+  });
+
+  it('a button adds the credits once; a second tap or a forged link adds nothing', async () => {
+    await ask();
+    const plus14 = db.telegram[0].urls[1];
+    const first = await open(plus14);
+    expect(first.status).toBe(200);
+    expect(await first.text()).toContain('14');
+    expect(db.profiles['kid-1'].credits).toBe(14);
+    await open(plus14); // second tap
+    await open(db.telegram[0].urls[2]); // another button of the same request
+    expect(db.profiles['kid-1'].credits).toBe(14);
+    const t = Date.now();
+    const forged = await open(`https://lab.test/api/lab?action=grant-credits&user=kid-1&amount=30&t=${t}&sig=${creditSignature('kid-1', 30, t, 'wrong-secret')}`);
+    expect(forged.status).toBe(403);
+    const oddAmount = await open(`https://lab.test/api/lab?action=grant-credits&user=kid-1&amount=999&t=${t}&sig=${creditSignature('kid-1', 999, t, 'approve-secret')}`);
+    expect(oddAmount.status).toBe(403);
+    expect(db.profiles['kid-1'].credits).toBe(14);
+  });
+
+  it('only signed-in, approved users can ask', async () => {
+    expect((await handleLab(req('/api/lab?action=request-credits', { method: 'POST' }), ENV, deps)).status).toBe(401);
+    db.profiles['kid-1'].approved = false;
+    expect((await ask()).status).toBe(403);
+    expect(db.telegram).toHaveLength(0);
   });
 });

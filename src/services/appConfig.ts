@@ -88,6 +88,20 @@ export function noCreditsMessage(missing: number): string {
     : `🪙 חסרים עוד ${missing} קרדיטים בשביל זה. בקשו ממנהל המעבדה להוסיף קרדיטים, או בחרו ספר קצר יותר.`;
 }
 
+export type CreditRequestResult = 'sent' | 'already' | 'failed';
+
+/** "I need more credits" → the lab server sends the owner a Telegram message with quick-add buttons. */
+export async function requestMoreCredits(): Promise<CreditRequestResult> {
+  try {
+    const res = await fetch(`${LAB_API}?action=request-credits`, { method: 'POST', headers: authHeaders() });
+    if (!res.ok) return 'failed';
+    const data = (await res.json()) as { sent?: boolean; alreadyAsked?: boolean };
+    return data.sent ? 'sent' : data.alreadyAsked ? 'already' : 'failed';
+  } catch {
+    return 'failed';
+  }
+}
+
 /** Re-reads the balance after something was drawn. Never throws. */
 export async function refreshCredits(): Promise<void> {
   if (credits === null) return;

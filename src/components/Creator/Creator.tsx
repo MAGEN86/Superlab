@@ -40,13 +40,17 @@ export function Creator({ initial, onLaunch }: CreatorProps) {
   const [name, setName] = useState(initial?.name ?? '');
   const [powers, setPowers] = useState<string[]>(initial?.powers ?? []);
   const [outfit, setOutfit] = useState<string[]>(initial?.outfit ?? []);
+  // Wear and gear share one `outfit` list; free-text items typed on the weapons step are remembered here,
+  // so each step shows only its own "משהו אחר" items.
+  const [customGear, setCustomGear] = useState<string[]>([]);
+  const wearLabels = WEAR.map((w) => w.labelHe);
+  const gearLabels = GEAR.map((g) => g.labelHe);
+  const customWear = outfit.filter((o) => !wearLabels.includes(o) && !gearLabels.includes(o) && !customGear.includes(o));
   const [colors, setColors] = useState<string[]>(initial?.colors ?? ['#ef4444', '#2563eb', '#facc15']);
   const [personality, setPersonality] = useState(initial?.personality ?? '');
   const [nameAttempt, setNameAttempt] = useState(0);
 
   const [first, second] = animals;
-  // Step 1: once the flasks scroll away, the bottom bar shows the chosen animals next to "Next".
-  const [flasksHidden, setFlasksHidden] = useState(false);
   const ready = first !== null && second !== null;
   const isLast = step === STEPS.length - 1;
 
@@ -145,7 +149,7 @@ export function Creator({ initial, onLaunch }: CreatorProps) {
           >
             {step === 0 && (
               <>
-                <AnimalGrid value={animals} onChange={setAnimals} onFlasksHiddenChange={setFlasksHidden}>
+                <AnimalGrid value={animals} onChange={setAnimals}>
                   {/* Right under the two slots – not after the long list of animals. */}
                   <div className="flex justify-center">
                     <Button3D variant="sky" onClick={surpriseMe}>
@@ -180,7 +184,7 @@ export function Creator({ initial, onLaunch }: CreatorProps) {
                   onChange={setOutfit}
                   addPlaceholder="מה עוד הוא לובש?"
                   customEmoji="🎁"
-                  knownLabels={GEAR.map((g) => g.labelHe)}
+                  knownLabels={[...gearLabels, ...customGear]}
                 />
                 <div className="flex flex-col items-center gap-3 border-t-2 border-dashed border-lab-ink/15 pt-5">
                   <p className="text-lg font-bold">🎨 צבעי התלבושת (עד 3)</p>
@@ -193,11 +197,14 @@ export function Creator({ initial, onLaunch }: CreatorProps) {
               <MultiChipPicker
                 options={visibleGear()}
                 selected={outfit}
-                onChange={setOutfit}
-                addPlaceholder="איזה גאדג'ט המצאתם?"
+                onChange={(next) => {
+                  const added = next.filter((o) => !outfit.includes(o) && !gearLabels.includes(o));
+                  if (added.length) setCustomGear((g) => [...g, ...added]);
+                  setOutfit(next);
+                }}
+                addPlaceholder="איזה נשק או גאדג'ט המצאתם?"
                 customEmoji="✨"
-                knownLabels={WEAR.map((w) => w.labelHe)}
-                allowCustom={false}
+                knownLabels={[...wearLabels, ...customWear]}
               />
             )}
 
@@ -288,15 +295,20 @@ export function Creator({ initial, onLaunch }: CreatorProps) {
         </AnimatePresence>
       </section>
 
-      {/* Navigation – "back" on the right, "next" on the left (RTL). Sticky: always reachable on phones too. */}
-      <div className="sticky bottom-[max(0.5rem,env(safe-area-inset-bottom))] z-30 flex items-center justify-between gap-3 rounded-3xl bg-lab-night/75 p-2 shadow-soft backdrop-blur">
+      {/* Navigation (RTL): "back" on the right, the chosen animals in the middle (every step), "next" on the left.
+          Sticky: always reachable on phones too. */}
+      <div className="sticky bottom-[max(0.5rem,env(safe-area-inset-bottom))] z-30 grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 rounded-3xl bg-lab-night/80 p-2 shadow-soft backdrop-blur sm:gap-3">
         {step > 0 ? (
-          <Button3D variant="white" onClick={() => goTo(step - 1)}>
+          <Button3D variant="white" onClick={() => goTo(step - 1)} aria-label="הקודם" className="px-3 sm:px-5">
             <ArrowRight className="size-6" aria-hidden />
-            הקודם
+            <span className="hidden sm:inline">הקודם</span>
           </Button3D>
-        ) : step === 0 && flasksHidden && (first || second) ? (
-          <span className="flex min-w-0 items-center gap-1 text-white" aria-label="החיות שבחרתם">
+        ) : (
+          <span />
+        )}
+
+        {first || second ? (
+          <span className="flex min-w-0 items-center justify-center gap-1 text-white" aria-label="החיות שבחרתם">
             {[first, second].map((animal, i) => (
               <span key={i} className="contents">
                 {i === 1 && (
@@ -305,17 +317,27 @@ export function Creator({ initial, onLaunch }: CreatorProps) {
                   </span>
                 )}
                 {animal ? (
-                  <button
-                    type="button"
-                    onClick={() => setAnimals(i === 0 ? [null, second] : [first, null])}
-                    aria-label={`הסר את ${animal.nameHe}`}
-                    className="flex min-h-11 min-w-0 items-center gap-1 rounded-full bg-white/10 px-2 text-sm font-bold hover:bg-white/20 sm:px-3"
-                  >
-                    <span className="text-2xl leading-none" aria-hidden>
-                      {animal.emoji}
+                  step === 0 ? (
+                    <button
+                      type="button"
+                      onClick={() => setAnimals(i === 0 ? [null, second] : [first, null])}
+                      aria-label={`הסר את ${animal.nameHe}`}
+                      className="flex min-h-11 min-w-0 items-center gap-1 rounded-full bg-white/10 px-2 text-sm font-bold hover:bg-white/20 sm:px-3"
+                    >
+                      <span className="text-2xl leading-none" aria-hidden>
+                        {animal.emoji}
+                      </span>
+                      <span className="hidden truncate lg:inline">{animal.nameHe}</span>
+                    </button>
+                  ) : (
+                    <span className="flex min-h-11 min-w-0 items-center gap-1 rounded-full bg-white/10 px-2 text-sm font-bold sm:px-3" title={animal.nameHe}>
+                      <span className="text-2xl leading-none" aria-hidden>
+                        {animal.emoji}
+                      </span>
+                      <span className="hidden truncate lg:inline">{animal.nameHe}</span>
+                      <span className="sr-only lg:hidden">{animal.nameHe}</span>
                     </span>
-                    <span className="hidden truncate sm:inline">{animal.nameHe}</span>
-                  </button>
+                  )
                 ) : (
                   <span className="flex size-11 items-center justify-center rounded-full border-2 border-dashed border-white/30 text-xl opacity-60 grayscale" aria-label={`חיה ${i + 1} – עוד לא נבחרה`}>
                     🐾
@@ -327,14 +349,16 @@ export function Creator({ initial, onLaunch }: CreatorProps) {
         ) : (
           <span />
         )}
+
         {isLast ? (
-          <Button3D variant="pink" size="lg" onClick={launch} disabled={!ready}>
+          <Button3D variant="pink" size="lg" onClick={launch} disabled={!ready} aria-label="שגרו את הגיבור!" className="px-3 sm:px-6">
             <Rocket className="size-6" aria-hidden />
-            שגרו את הגיבור! 🚀
+            <span className="hidden sm:inline">שגרו את הגיבור!</span>
+            <span className="sm:hidden">שגרו!</span>
             <CreditCost pictures={1} />
           </Button3D>
         ) : (
-          <Button3D variant="yellow" size="lg" onClick={() => goTo(step + 1)} disabled={step === 0 && !ready}>
+          <Button3D variant="yellow" size="lg" onClick={() => goTo(step + 1)} disabled={step === 0 && !ready} className="px-3 sm:px-6">
             {step === 0 && !ready ? 'בחרו שתי חיות' : 'הבא'}
             <ArrowLeft className="size-6" aria-hidden />
           </Button3D>
