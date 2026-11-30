@@ -63,8 +63,9 @@ export function createGeminiProvider(config: GeminiConfig): LiveProvider {
     name: 'gemini',
     canGenerateImages: Boolean(config.imageModel),
 
-    async generateJson(instructions, input) {
-      const models = [config.textModel, config.textFallbackModel].filter((m): m is string => Boolean(m));
+    async generateJson(instructions, input, options = {}) {
+      const fast = [config.textModel, config.textFallbackModel];
+      const models = (options.quality === 'best' ? fast.reverse() : fast).filter((m): m is string => Boolean(m));
       let lastError: unknown;
       for (const model of [...new Set(models)]) {
         try {
@@ -74,7 +75,7 @@ export function createGeminiProvider(config: GeminiConfig): LiveProvider {
             body: JSON.stringify({
               systemInstruction: { parts: [{ text: instructions }] },
               contents: [{ role: 'user', parts: [{ text: input }] }],
-              generationConfig: { responseMimeType: 'application/json', temperature: 0.9 },
+              generationConfig: { responseMimeType: 'application/json', temperature: options.temperature ?? 0.9 },
             }),
           }, TEXT_TIMEOUT_MS);
           const text = data.candidates?.[0]?.content?.parts?.map((p) => p.text ?? '').join('') ?? '';

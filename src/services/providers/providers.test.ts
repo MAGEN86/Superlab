@@ -93,6 +93,19 @@ describe('Gemini provider', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
+  it("quality 'best' asks the stronger model first, with the given temperature (niqqud)", async () => {
+    const fetchMock = vi.fn().mockImplementation(async () => jsonResponse({ candidates: [{ content: { parts: [{ text: '{"text":"x"}' }] } }] }));
+    vi.stubGlobal('fetch', fetchMock);
+    const provider = createGeminiProvider({ apiKey: 'k', textModel: 'fast-lite', textFallbackModel: 'strong', imageModel: '' });
+    await provider.generateJson('r', 'i', { quality: 'best', temperature: 0.1 });
+    expect(fetchMock.mock.calls[0][0]).toContain('/strong:generateContent');
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body).generationConfig.temperature).toBe(0.1);
+    // default stays fast-first and creative
+    await provider.generateJson('r', 'i');
+    expect(fetchMock.mock.calls[1][0]).toContain('/fast-lite:generateContent');
+    expect(JSON.parse(fetchMock.mock.calls[1][1].body).generationConfig.temperature).toBe(0.9);
+  });
+
   it('throws AiError on HTTP errors', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse({ error: 'bad key' }, 401)));
     await expect(gemini().generateJson('r', 'i')).rejects.toBeInstanceOf(AiError);

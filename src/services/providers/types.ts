@@ -25,13 +25,20 @@ export interface SpeechRequest {
   style?: string;
 }
 
+export interface TextOptions {
+  /** 'best' = the stronger (slower) text model first, e.g. for niqqud. Default: the fast model first. */
+  quality?: 'fast' | 'best';
+  /** Lower = more exact (niqqud); default 0.9 (creative stories). */
+  temperature?: number;
+}
+
 /** Transport layer for one AI vendor. Higher-level logic (prompts, validation) lives in services/. */
 export interface LiveProvider {
   name: 'gemini' | 'openai';
   /** False when live images are switched off (e.g. no billing) – callers use mock art without trying. */
   canGenerateImages: boolean;
   /** Returns the model's raw JSON text for the given instructions + user input. */
-  generateJson(instructions: string, input: string): Promise<string>;
+  generateJson(instructions: string, input: string, options?: TextOptions): Promise<string>;
   /** Returns a data: URL image. */
   generateImage(request: ImageRequest): Promise<string>;
   /** Optional AI text-to-speech. Returns a playable object URL (audio/wav). Absent → device voice. */

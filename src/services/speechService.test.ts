@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { getLiveProvider, getSpeechProvider } from './aiService';
 import type { LiveProvider } from './providers/types';
-import { liveSpeechAvailable, synthesizeSpeech } from './speechService';
+import { addNiqqud, isSameTextWithNiqqud, liveSpeechAvailable, synthesizeSpeech } from './speechService';
 
 type SpeechFn = NonNullable<LiveProvider['generateSpeech']>;
 
@@ -56,4 +56,40 @@ describe('speechService', () => {
     vi.useRealTimers();
   });
 
+  it('reads the page WITH niqqud (the child still sees plain text), one text call per page', async () => {
+    const { provider, impl } = providerWithSpeech();
+    const json = vi.fn<LiveProvider['generateJson']>().mockResolvedValue(JSON.stringify({ text: 'הַסֵּפֶר שֶׁל דָּנִי.' }));
+    provider.generateJson = json;
+    await synthesizeSpeech('הספר של דני.', { provider, voice: 'Kore' });
+    await synthesizeSpeech('הספר של דני.', { provider, voice: 'Kore' });
+    expect(json).toHaveBeenCalledTimes(1);
+    expect(json.mock.calls[0][1]).toBe('הספר של דני.');
+    expect(json.mock.calls[0][2]).toEqual({ quality: 'best', temperature: 0.1 });
+    expect(impl).toHaveBeenCalledTimes(1);
+    expect(impl.mock.calls[0][0]).toEqual({ text: 'הַסֵּפֶר שֶׁל דָּנִי.', voice: 'Kore' });
+  });
+
+  it('falls back to the plain text when the AI changed words, broke the JSON, failed or was too slow', async () => {
+    const provider = providerWithSpeech().provider;
+    provider.generateJson = vi.fn().mockResolvedValue(JSON.stringify({ text: 'הַסֵּפֶר שֶׁל יוֹסִי.' }));
+    await expect(addNiqqud('הספר של דני.', provider)).resolves.toBe('הספר של דני.');
+    provider.generateJson = vi.fn().mockResolvedValue('not json');
+    await expect(addNiqqud('הספר של דני.', provider)).resolves.toBe('הספר של דני.');
+    provider.generateJson = vi.fn().mockRejectedValue(new Error('429'));
+    await expect(addNiqqud('הספר של דני.', provider)).resolves.toBe('הספר של דני.');
+    provider.generateJson = vi.fn().mockReturnValue(new Promise(() => {}));
+    await expect(addNiqqud('הספר של דני.', provider, 10)).resolves.toBe('הספר של דני.');
+    // No Hebrew → no call at all.
+    const json = vi.fn();
+    provider.generateJson = json;
+    await expect(addNiqqud('Hello 123', provider)).resolves.toBe('Hello 123');
+    expect(json).not.toHaveBeenCalled();
+  });
+
+  it('isSameTextWithNiqqud accepts only added marks', () => {
+    expect(isSameTextWithNiqqud('שָׁלוֹם', 'שָׁלוֹם')).toBe(false); // nothing added
+    expect(isSameTextWithNiqqud('שלום, דני!', 'שָׁלוֹם, דָּנִי!')).toBe(true);
+    expect(isSameTextWithNiqqud('שלום דני', 'שָׁלוֹם')).toBe(false); // a word dropped
+    expect(isSameTextWithNiqqud('שלום', 'שלום')).toBe(false);
+  });
 });

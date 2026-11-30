@@ -104,7 +104,7 @@ export function SecretLabSign() {
         <p className="font-display text-xl font-black tracking-wide sm:text-2xl">המעבדה הסודית</p>
         <p className="text-sm font-bold text-cyan-200/80">כניסה למדענים צעירים בלבד</p>
       </div>
-      <span className="absolute -top-3 -start-6 -rotate-12 rounded-md border-2 border-red-500 bg-red-500/15 px-2 text-sm font-black text-red-400">
+      <span className="absolute -top-3 -start-6 rotate-12 rounded-md border-2 border-red-500 bg-red-500/15 px-2 text-sm font-black text-red-400">
         סודי ביותר
       </span>
     </div>

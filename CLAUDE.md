@@ -55,6 +55,8 @@ src/
     imageUtils.ts        Compresses AI images to small JPEG so heroes fit in localStorage
     download.ts          Download hero image (SVG → PNG) and whole story as .zip (built-in zip writer, UTF-8 names)
     speechService.ts     Gemini TTS for "הקרא לי" (PLAIN Hebrew text only – no "Say …:" style, it gets read aloud; cache, 1 retry, prefetch).
+                         Each page first gets full niqqud (addNiqqud: stronger text model, temperature 0.1, letters verified,
+                         12 s timeout → plain text).
                          Uses getSpeechProvider(): any Gemini key, even in demo mode. Device voice ONLY if it is Hebrew.
     activityPages.ts     Coloring page = the hero picture itself converted to line art by the AI (image-to-image,
                          same composition & details) – see .claude/skills/coloring-page. Without AI: traced hero +

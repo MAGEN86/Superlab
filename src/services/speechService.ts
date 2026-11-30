@@ -6,6 +6,10 @@ import { DEFAULT_TTS_VOICE, loadSettings } from './storage';
 /**
  * AI read-aloud ("הקרא לי") via Gemini TTS, with an in-memory cache so re-reading a page is free.
  * Returns null when no AI voice is available → the hook uses the device voice instead.
+ *
+ * Pronunciation: Hebrew without vowels is ambiguous (סֵפֶר / סַפָּר), so every page first gets full niqqud from
+ * one small text call (`addNiqqud`). The child still sees the plain text – only the voice gets the vowels.
+ * If the AI changed any letter, failed or was slow, the plain text is read as before.
  */
 
 /**
@@ -24,6 +28,51 @@ export const VOICES: readonly { id: string; labelHe: string; emoji: string }[] =
 
 const cache = new Map<string, Promise<string>>();
 const RETRY_MS = 1200;
+/** A child is waiting – if the niqqud step is slower than this, read the plain text. */
+export const NIQQUD_TIMEOUT_MS = 12_000;
+
+const NIQQUD_INSTRUCTIONS = [
+  "You add full Hebrew niqqud (vowel points, dagesh, shin/sin dots) to children's story text so a text-to-speech voice pronounces every word correctly.",
+  'Rules: keep every letter, word, space, punctuation mark and line break exactly as given – only ADD niqqud marks.',
+  "Do not translate, fix, shorten or add words. Use the most natural reading for a children's story in modern Israeli Hebrew.",
+  'Return JSON only: {"text": "<the same text with full niqqud>"}',
+].join('\n');
+
+/** Hebrew vowel points, cantillation and dots (U+0591–U+05C7). */
+const NIQQUD_MARKS = /[֑-ׇ]/g;
+const HAS_NIQQUD = /[֑-ׇ]/;
+/** The text's letters only – to check the AI added marks and changed nothing else. */
+const lettersOf = (text: string) => text.replace(NIQQUD_MARKS, '').replace(/[^\p{L}\p{N}]/gu, '');
+
+/** Same text, with niqqud added (no letter changed)? */
+export function isSameTextWithNiqqud(original: string, vocalized: string): boolean {
+  return vocalized !== original && HAS_NIQQUD.test(vocalized) && lettersOf(vocalized) === lettersOf(original);
+}
+
+/**
+ * Adds niqqud with the provider's text model. Never throws: returns the original text on any problem
+ * (no Hebrew, bad JSON, changed letters, too slow).
+ */
+export async function addNiqqud(text: string, provider: LiveProvider, timeoutMs = NIQQUD_TIMEOUT_MS): Promise<string> {
+  if (!/[א-ת]/.test(text)) return text;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const raw = await Promise.race([
+      // The stronger text model: niqqud quality is the whole point. Low temperature = one exact reading.
+      provider.generateJson(NIQQUD_INSTRUCTIONS, text, { quality: 'best', temperature: 0.1 }),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error('niqqud timeout')), timeoutMs);
+      }),
+    ]);
+    const parsed = JSON.parse(raw) as { text?: unknown };
+    const vocalized = typeof parsed.text === 'string' ? parsed.text.trim() : '';
+    return isSameTextWithNiqqud(text, vocalized) ? vocalized : text;
+  } catch {
+    return text;
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 export function clearSpeechCache(): void {
   cache.forEach((p) => p.then((url) => URL.revokeObjectURL?.(url)).catch(() => {}));
@@ -50,10 +99,12 @@ export async function synthesizeSpeech(text: string, options: SpeechOptions = {}
 
   let pending = cache.get(key);
   if (!pending) {
-    const request = { text, voice };
     const generate = provider.generateSpeech.bind(provider);
-    // One quiet retry: a single busy/slow moment should not cost the child the Hebrew voice.
-    pending = generate(request).catch(() => new Promise<string>((resolve) => setTimeout(resolve, RETRY_MS)).then(() => generate(request)));
+    pending = addNiqqud(text, provider).then((spoken) => {
+      const request = { text: spoken, voice };
+      // One quiet retry: a single busy/slow moment should not cost the child the Hebrew voice.
+      return generate(request).catch(() => new Promise<string>((resolve) => setTimeout(resolve, RETRY_MS)).then(() => generate(request)));
+    });
     cache.set(key, pending);
     // Failed requests must not stay cached.
     pending.catch(() => cache.delete(key));
