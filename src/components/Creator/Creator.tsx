@@ -297,9 +297,9 @@ export function Creator({ initial, onLaunch }: CreatorProps) {
 
       {/* Navigation (RTL): "back" on the right, the chosen animals in the middle (every step), "next" on the left.
           Sticky: always reachable on phones too. */}
-      <div className="sticky bottom-[max(0.5rem,env(safe-area-inset-bottom))] z-30 grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 rounded-3xl bg-lab-night/80 p-2 shadow-soft backdrop-blur sm:gap-3">
+      <div className="sticky bottom-[max(0.5rem,env(safe-area-inset-bottom))] z-30 grid grid-cols-[1fr_auto_1fr] items-center gap-1.5 rounded-3xl bg-lab-night/80 p-2 shadow-soft backdrop-blur sm:gap-3">
         {step > 0 ? (
-          <Button3D variant="white" onClick={() => goTo(step - 1)} aria-label="הקודם" className="px-3 sm:px-5">
+          <Button3D variant="white" onClick={() => goTo(step - 1)} aria-label="הקודם" className="justify-self-start px-3 sm:px-5">
             <ArrowRight className="size-6" aria-hidden />
             <span className="hidden sm:inline">הקודם</span>
           </Button3D>
@@ -308,7 +308,7 @@ export function Creator({ initial, onLaunch }: CreatorProps) {
         )}
 
         {first || second ? (
-          <span className="flex min-w-0 items-center justify-center gap-1 text-white" aria-label="החיות שבחרתם">
+          <span className="flex min-w-0 items-center justify-center gap-0.5 text-white sm:gap-1" aria-label="החיות שבחרתם">
             {[first, second].map((animal, i) => (
               <span key={i} className="contents">
                 {i === 1 && (
@@ -322,7 +322,7 @@ export function Creator({ initial, onLaunch }: CreatorProps) {
                       type="button"
                       onClick={() => setAnimals(i === 0 ? [null, second] : [first, null])}
                       aria-label={`הסר את ${animal.nameHe}`}
-                      className="flex min-h-11 min-w-0 items-center gap-1 rounded-full bg-white/10 px-2 text-sm font-bold hover:bg-white/20 sm:px-3"
+                      className="flex min-h-11 min-w-0 items-center gap-1 rounded-full bg-white/10 px-1.5 text-sm font-bold hover:bg-white/20 sm:px-3"
                     >
                       <span className="text-2xl leading-none" aria-hidden>
                         {animal.emoji}
@@ -330,7 +330,7 @@ export function Creator({ initial, onLaunch }: CreatorProps) {
                       <span className="hidden truncate lg:inline">{animal.nameHe}</span>
                     </button>
                   ) : (
-                    <span className="flex min-h-11 min-w-0 items-center gap-1 rounded-full bg-white/10 px-2 text-sm font-bold sm:px-3" title={animal.nameHe}>
+                    <span className="flex min-h-11 min-w-0 items-center gap-1 rounded-full bg-white/10 px-1.5 text-sm font-bold sm:px-3" title={animal.nameHe}>
                       <span className="text-2xl leading-none" aria-hidden>
                         {animal.emoji}
                       </span>
@@ -351,14 +351,16 @@ export function Creator({ initial, onLaunch }: CreatorProps) {
         )}
 
         {isLast ? (
-          <Button3D variant="pink" size="lg" onClick={launch} disabled={!ready} aria-label="שגרו את הגיבור!" className="px-3 sm:px-6">
+          // Phones: just the rocket (keeps the animals in the middle of the bar steady); the price shows from sm up.
+          <Button3D variant="pink" size="lg" onClick={launch} disabled={!ready} aria-label="שגרו את הגיבור!" className="min-w-[6.75rem] justify-self-end px-4 sm:min-w-0 sm:px-6">
             <Rocket className="size-6" aria-hidden />
             <span className="hidden sm:inline">שגרו את הגיבור!</span>
-            <span className="sm:hidden">שגרו!</span>
-            <CreditCost pictures={1} />
+            <span className="hidden sm:inline-flex">
+              <CreditCost pictures={1} />
+            </span>
           </Button3D>
         ) : (
-          <Button3D variant="yellow" size="lg" onClick={() => goTo(step + 1)} disabled={step === 0 && !ready} className="px-3 sm:px-6">
+          <Button3D variant="yellow" size="lg" onClick={() => goTo(step + 1)} disabled={step === 0 && !ready} className="min-w-[6.75rem] justify-self-end px-2.5 sm:min-w-0 sm:px-6">
             {step === 0 && !ready ? 'בחרו שתי חיות' : 'הבא'}
             <ArrowLeft className="size-6" aria-hidden />
           </Button3D>
