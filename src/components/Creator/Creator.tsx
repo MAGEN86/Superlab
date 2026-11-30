@@ -7,6 +7,7 @@ import { suggestHeroName } from '../../services/aiService';
 import { playSound } from '../../services/sound';
 import type { AnimalChoice, ArtStyle, FusionLayout, HeroDraft } from '../../types/hero';
 import { Button3D } from '../ui/Button3D';
+import { CreditCost } from '../ui/CreditCost';
 import { LabGuide } from '../ui/LabGuide';
 import { SecretLabSign } from '../ui/SecretLab';
 import { AnimalGrid, type AnimalSlots } from './AnimalGrid';
@@ -323,6 +324,7 @@ export function Creator({ initial, onLaunch }: CreatorProps) {
           <Button3D variant="pink" size="lg" onClick={launch} disabled={!ready}>
             <Rocket className="size-7" aria-hidden />
             שגרו את הגיבור! 🚀
+            <CreditCost pictures={1} />
           </Button3D>
         ) : (
           <Button3D variant="yellow" size="lg" onClick={() => goTo(step + 1)} disabled={step === 0 && !ready}>

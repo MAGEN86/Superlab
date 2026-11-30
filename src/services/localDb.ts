@@ -6,6 +6,7 @@
 export interface KvBackend {
   get(key: string): Promise<unknown>;
   set(key: string, value: unknown): Promise<void>;
+  delete?(key: string): Promise<void>;
 }
 
 const DB_NAME = 'superhero-lab';
@@ -34,6 +35,13 @@ export async function openIndexedDb(): Promise<KvBackend | null> {
           tx.oncomplete = () => resolve();
           tx.onerror = () => reject(tx.error);
           tx.onabort = () => reject(tx.error);
+        }),
+      delete: (key) =>
+        new Promise((resolve, reject) => {
+          const tx = db.transaction(STORE, 'readwrite');
+          tx.objectStore(STORE).delete(key);
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => reject(tx.error);
         }),
     };
   } catch {

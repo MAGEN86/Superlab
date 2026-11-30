@@ -286,7 +286,7 @@ function UserList({ users, adminId, onOpen, onChanged }: { users: AdminUser[]; a
               <StatusBadge user={u} />
             </div>
             <p className="text-sm text-lab-ink/70">
-              🦸 {u.heroes} · 📖 {u.stories} · 🖍️ {u.coloring} · 🎨 היום {u.images_today} · 🕒 {timeAgo(u.last_active ?? u.last_sign_in_at)} · 📅{' '}
+              🪙 {u.credits} · 🦸 {u.heroes} · 📖 {u.stories} · 🖍️ {u.coloring} · 🎨 היום {u.images_today} · 🕒 {timeAgo(u.last_active ?? u.last_sign_in_at)} · 📅{' '}
               {formatDate(u.created_at)}
             </p>
             <div className="flex flex-wrap items-center gap-2">

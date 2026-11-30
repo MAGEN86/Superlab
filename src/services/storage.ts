@@ -112,6 +112,52 @@ export async function hydrateStorage(customBackend?: KvBackend | null): Promise<
   }
 }
 
+/* ---------- read-aloud recordings (kept on this device, so each page is paid for once) ---------- */
+
+const SPEECH_INDEX = 'superhero-lab:speech-index:v1';
+/** ~300 pages (about 150 MB of audio at most); the oldest recordings are dropped first. */
+export const MAX_SPEECH_RECORDINGS = 300;
+let speechIndex: string[] | null = null;
+
+/** Short stable key for a page's text + voice. */
+export function speechKey(voice: string, text: string): string {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193);
+  return `superhero-lab:speech:v1:${voice}:${text.length}:${(h >>> 0).toString(36)}`;
+}
+
+/** A saved recording, or null (none / no IndexedDB). Never throws. */
+export async function loadSpeech(key: string): Promise<Blob | null> {
+  if (!backendTried) await hydrateStorage();
+  try {
+    const value = await backend?.get(key);
+    return value instanceof Blob ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Keeps a recording; drops the oldest beyond MAX_SPEECH_RECORDINGS. Best effort, never throws. */
+export async function saveSpeech(key: string, audio: Blob, limit = MAX_SPEECH_RECORDINGS): Promise<void> {
+  const db = backend;
+  if (!db) return;
+  try {
+    if (!speechIndex) {
+      const stored = await db.get(SPEECH_INDEX);
+      speechIndex = Array.isArray(stored) ? stored.filter((k): k is string => typeof k === 'string') : [];
+    }
+    await db.set(key, audio);
+    speechIndex = [...speechIndex.filter((k) => k !== key), key];
+    while (speechIndex.length > limit) {
+      const oldest = speechIndex.shift()!;
+      await db.delete?.(oldest);
+    }
+    await db.set(SPEECH_INDEX, speechIndex);
+  } catch {
+    // full / blocked storage just means paying for this page again next time
+  }
+}
+
 /** Waits until every background write reached IndexedDB (tests / before leaving). */
 export function flushStorage(): Promise<void> {
   return pending;
@@ -120,6 +166,7 @@ export function flushStorage(): Promise<void> {
 /** Test helper: forget the memory copy and the chosen backend. */
 export function resetStorageForTests(): void {
   memory.clear();
+  speechIndex = null;
   backend = null;
   backendTried = false;
   pending = Promise.resolve();

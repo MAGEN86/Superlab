@@ -10,12 +10,21 @@ import { currentAccessToken, LAB_API } from './auth';
 
 let config: AppConfig = DEFAULT_APP_CONFIG;
 let admin = false;
+/** The signed-in user's credits; null = credits are not used here (no accounts / local development). */
+let credits: number | null = null;
 const listeners = new Set<() => void>();
+const notify = () => listeners.forEach((l) => l());
 
 function setConfig(next: AppConfig): void {
   config = next;
   applyCatalog(next);
-  listeners.forEach((l) => l());
+  notify();
+}
+
+function setCredits(next: number | null): void {
+  if (next === credits) return;
+  credits = next;
+  notify();
 }
 
 const authHeaders = (): Record<string, string> => {
@@ -39,6 +48,7 @@ export function normalizeConfig(raw: unknown): AppConfig {
     },
     features: { ...d.features, ...r.features },
     limits: { ...d.limits, ...r.limits },
+    credits: { ...d.credits, ...r.credits },
     announcement: typeof r.announcement === 'string' ? r.announcement : '',
   };
 }
@@ -48,8 +58,9 @@ export async function loadAppConfig(): Promise<void> {
   try {
     const res = await fetch(`${LAB_API}?action=config`, { headers: authHeaders() });
     if (!res.ok) return;
-    const data = (await res.json()) as { config?: unknown; admin?: boolean };
+    const data = (await res.json()) as { config?: unknown; admin?: boolean; credits?: number | null };
     admin = Boolean(data.admin);
+    credits = typeof data.credits === 'number' ? data.credits : null;
     setConfig(normalizeConfig(data.config));
   } catch {
     // offline / local dev without the server → defaults
@@ -57,6 +68,38 @@ export async function loadAppConfig(): Promise<void> {
 }
 
 export const appConfig = (): AppConfig => config;
+
+/* ---------- credits (charged by the server: every AI picture costs config.credits.perImage) ---------- */
+
+export const currentCredits = (): number | null => credits;
+
+/** Credits for this many AI pictures (0 when pictures are free). */
+export const priceOf = (pictures: number): number => Math.max(0, pictures) * config.credits.perImage;
+
+/** Missing credits for this many pictures (0 = enough, or credits are not used here). */
+export function creditsMissing(pictures: number): number {
+  return credits === null ? 0 : Math.max(0, priceOf(pictures) - credits);
+}
+
+/** The friendly "not enough credits" message for the child. */
+export function noCreditsMessage(missing: number): string {
+  return missing === 1
+    ? '🪙 חסר עוד קרדיט אחד בשביל זה. בקשו ממנהל המעבדה להוסיף קרדיטים.'
+    : `🪙 חסרים עוד ${missing} קרדיטים בשביל זה. בקשו ממנהל המעבדה להוסיף קרדיטים, או בחרו ספר קצר יותר.`;
+}
+
+/** Re-reads the balance after something was drawn. Never throws. */
+export async function refreshCredits(): Promise<void> {
+  if (credits === null) return;
+  try {
+    const res = await fetch(`${LAB_API}?action=credits`, { headers: authHeaders() });
+    if (!res.ok) return;
+    const data = (await res.json()) as { credits?: unknown };
+    if (typeof data.credits === 'number') setCredits(data.credits);
+  } catch {
+    // keep the last known balance
+  }
+}
 /** UI hint only – the server checks every admin call itself. */
 export const isAdmin = (): boolean => admin;
 
@@ -82,6 +125,7 @@ export interface AdminUser {
   coloring: number;
   images_today: number;
   ai_week: number;
+  credits: number;
 }
 
 export interface AdminOverview {
@@ -133,6 +177,12 @@ export const adminApi = {
   story: (id: string) => adminFetch<{ story: Story }>('admin-story', { id }),
   coloring: (user: string, hero: string) => adminFetch<{ url: string }>('admin-coloring', { user, hero }),
   setAccess: (user: string, approved: boolean) => adminFetch<{ ok: boolean }>('admin-access', {}, { user, approved }),
+  /** add (may be negative) or set an exact balance. The owner may change their own credits too. */
+  async changeCredits(user: string, mode: 'add' | 'set', amount: number, isMe: boolean): Promise<number> {
+    const { credits: balance } = await adminFetch<{ credits: number }>('admin-credits', {}, { user, mode, amount });
+    if (isMe) setCredits(balance);
+    return balance;
+  },
   async saveConfig(next: AppConfig): Promise<AppConfig> {
     const data = await adminFetch<{ config: unknown }>('admin-config', {}, next);
     const saved = normalizeConfig(data.config);

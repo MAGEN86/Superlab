@@ -1,7 +1,9 @@
 import { motion } from 'framer-motion';
 import { Eraser, Printer, RotateCcw, Undo2 } from 'lucide-react';
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
+import { useCredits } from '../../hooks/useAppConfig';
 import { coloringPage, coloringSheet, type ColoringSheet } from '../../services/activityPages';
+import { creditsMissing, refreshCredits } from '../../services/appConfig';
 import { downloadImage } from '../../services/download';
 import { floodFill, hexToRgb, wallsFrom } from '../../services/fill';
 import { printImage } from '../../services/print';
@@ -47,7 +49,8 @@ export function ColoringBoard({ hero }: { hero: Hero }) {
     let alive = true;
     coloringSheet(hero)
       .then((result) => alive && setSheet(result))
-      .catch(() => alive && setFailed(true));
+      .catch(() => alive && setFailed(true))
+      .finally(() => void refreshCredits());
     return () => {
       alive = false;
     };
@@ -111,8 +114,17 @@ export function ColoringBoard({ hero }: { hero: Hero }) {
   };
 
   const colored = () => canvasRef.current?.toDataURL('image/png') ?? '';
+  // The free traced page (wide sheet) was used because there were no credits for the AI version.
+  const credits = useCredits();
+  const simpleForLackOfCredits = Boolean(sheet && sheet.width !== 1024 && credits !== null && creditsMissing(1) > 0);
 
   return (
+    <>
+      {simpleForLackOfCredits && (
+        <p role="status" className="mb-3 rounded-2xl bg-lab-yellow/30 p-3 text-center font-bold">
+          🪙 נגמרו הקרדיטים, אז הכנו דף צביעה פשוט. עם קרדיט נוסף נכין דף צביעה מהציור עצמו.
+        </p>
+      )}
     <div className="flex flex-col gap-4 lg:flex-row-reverse lg:items-start">
       {/* Palette (to the side on big screens, below the picture on phones) */}
       <div className="card-comic order-last flex flex-col gap-3 p-3 lg:order-none lg:w-64">
@@ -194,5 +206,6 @@ export function ColoringBoard({ hero }: { hero: Hero }) {
         )}
       </div>
     </div>
+    </>
   );
 }

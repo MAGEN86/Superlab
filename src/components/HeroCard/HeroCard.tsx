@@ -6,6 +6,7 @@ import { useAppConfig } from '../../hooks/useAppConfig';
 import { downloadHeroImage } from '../../services/download';
 import type { Hero } from '../../types/hero';
 import { Button3D } from '../ui/Button3D';
+import { CreditCost } from '../ui/CreditCost';
 import { playSound } from '../../services/sound';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { Confetti } from '../ui/Confetti';
@@ -120,6 +121,7 @@ export function HeroCard({ hero, onActivity, onRegenerate, onEdit }: HeroCardPro
           <Button3D variant="white" onClick={() => setAsk('redraw')} className="text-base">
             <RefreshCw className="size-6" aria-hidden />
             ציור חדש
+            <CreditCost pictures={1} />
           </Button3D>
           <Button3D variant="white" onClick={() => setAsk('edit')} className="text-base">
             <Pencil className="size-6" aria-hidden />

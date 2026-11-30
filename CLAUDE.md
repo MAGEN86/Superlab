@@ -38,7 +38,7 @@ src/
   config/features.ts     Feature switches (video frozen)
   types/hero.ts          Core types: Hero, HeroDraft, CharacterBible, Story, StoryPage, VideoClip…
   services/
-    storage.ts           Storage helper (heroes, stories, settings, saved coloring pages) – the ONLY place touching
+    storage.ts           Storage helper (+ read-aloud recordings: speechKey / loadSpeech / saveSpeech) (heroes, stories, settings, saved coloring pages) – the ONLY place touching
                          localStorage / IndexedDB. Data in IndexedDB via localDb.ts (old localStorage data moved over once),
                          loaded into memory by hydrateStorage(); localStorage fallback without IndexedDB (tests). Per-user scope + sync hooks; createBackup / restoreBackup kept (no UI now)
     appConfig.ts         The owner's settings + content (admin page): loaded at start-up from /api/lab?action=config,
@@ -127,6 +127,12 @@ Tests live next to the code they test as `*.test.ts(x)`.
   `admin-*` action re-checks the session email on the server. Config is validated by `sanitizeConfig` (server) and
   `normalizeConfig` (client); keep `src/types/appConfig.ts` and the server's `AppConfig` in sync. The daily picture
   cap is per user (activity log), set on the admin page.
+- CREDITS: every AI picture costs `config.credits.perImage` (default 1) credits – hero / redraw / edit = 1, coloring page = 1
+  (once per hero, cached), story = 1 per page; text and read-aloud are free. Charged ONLY on the server (`spend_credits`,
+  atomic, before drawing; refunded if the picture fails; 402 when short). The client checks first (`creditsMissing`),
+  shows prices (`CreditCost`) and the balance (`CreditBalance`), never turns a 402 into a mock hero. New users get
+  `signupGift` (default 14) once (`grant_welcome`). The owner changes anyone's credits (own too) on the admin page.
+- Read-aloud recordings are kept in IndexedDB (`saveSpeech`, newest 300 pages) – each page is paid for once per device.
 - OPEN MODE (temporary, the owner's decision): while Supabase is not configured on the server, `/api/lab` serves AI to
   everyone without sign-in (per-IP rate limit, `MAX_IMAGES_PER_DAY_OPEN` = 20). Configuring Supabase closes it automatically.
   The Vercel build fails on purpose if `VITE_GEMINI_API_KEY` / `VITE_OPENAI_API_KEY` is set there.

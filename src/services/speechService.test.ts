@@ -92,4 +92,21 @@ describe('speechService', () => {
     expect(isSameTextWithNiqqud('שלום דני', 'שָׁלוֹם')).toBe(false); // a word dropped
     expect(isSameTextWithNiqqud('שלום', 'שלום')).toBe(false);
   });
+  it('a page read before on this device is played from the saved recording – no AI call at all', async () => {
+    const storage = await import('./storage');
+    storage.resetStorageForTests();
+    const data = new Map<string, unknown>();
+    await storage.hydrateStorage({ get: async (k) => data.get(k), set: async (k, v) => void data.set(k, v) });
+    data.set(storage.speechKey('Kore', 'עמוד שמור'), new Blob(['wav']));
+    const createUrl = vi.fn(() => 'blob:kept');
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: createUrl }));
+    const { provider, impl } = providerWithSpeech();
+    const json = vi.fn();
+    provider.generateJson = json;
+    await expect(synthesizeSpeech('עמוד שמור', { provider, voice: 'Kore' })).resolves.toBe('blob:kept');
+    expect(impl).not.toHaveBeenCalled();
+    expect(json).not.toHaveBeenCalled();
+    storage.resetStorageForTests();
+    vi.unstubAllGlobals();
+  });
 });

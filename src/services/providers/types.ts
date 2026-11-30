@@ -52,6 +52,9 @@ export function isRasterDataUrl(url: string | undefined): url is string {
   return Boolean(url && /^data:image\/(png|jpe?g|webp);base64,/.test(url));
 }
 
+/** The lab server refused a picture: not enough credits (HTTP 402). Never replaced by a mock picture. */
+export const isOutOfCredits = (err: unknown): boolean => err instanceof AiError && err.status === 402;
+
 export class AiError extends Error {
   readonly status?: number;
   constructor(message: string, status?: number) {

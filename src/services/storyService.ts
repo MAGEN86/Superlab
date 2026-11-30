@@ -5,7 +5,7 @@ import { heroArtInput } from './mock/heroArt';
 import { renderSceneImage } from './mock/sceneImage';
 import { mockStoryPlan, type StoryPlan } from './mock/storyTexts';
 import { buildScenePrompt } from './promptBuilder';
-import { isRasterDataUrl, type LiveProvider } from './providers/types';
+import { isOutOfCredits, isRasterDataUrl, type LiveProvider } from './providers/types';
 import { hashString, newId } from './random';
 import { containsHebrew, softenText } from './safety';
 
@@ -94,10 +94,11 @@ export async function generateStory(hero: Hero, rawSettings: StorySettings, opti
 
   const art = heroArtInput(hero, hero.variant);
   const pages: StoryPage[] = [];
+  let outOfCredits = false;
   for (const [i, page] of plan.pages.entries()) {
     const imagePrompt = buildScenePrompt(hero.characterBible, page.scene);
     let imageUrl: string | null = null;
-    if (provider?.canGenerateImages) {
+    if (provider?.canGenerateImages && !outOfCredits) {
       try {
         const raw = await provider.generateImage({
           prompt: imagePrompt,
@@ -106,7 +107,8 @@ export async function generateStory(hero: Hero, rawSettings: StorySettings, opti
           referenceImage: isRasterDataUrl(hero.imageUrl) ? hero.imageUrl : undefined,
         });
         imageUrl = await compressImage(raw, 900);
-      } catch {
+      } catch (err) {
+        outOfCredits = isOutOfCredits(err);
         usedMock = true;
       }
     }

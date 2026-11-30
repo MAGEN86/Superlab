@@ -2,10 +2,12 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowRight, BookOpen } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { ARENAS, CUSTOM_ARENA, PAGE_COUNTS, STORY_LOADING_MESSAGES, STORY_TONES, VILLAIN_IDEAS } from '../../data/adventureOptions';
+import { creditsMissing, noCreditsMessage, refreshCredits } from '../../services/appConfig';
 import { saveStory } from '../../services/storage';
 import { generateStory } from '../../services/storyService';
 import type { Hero, Story, StoryArenaId, StorySettings, StoryTone } from '../../types/hero';
 import { Button3D } from '../ui/Button3D';
+import { CreditCost } from '../ui/CreditCost';
 import { LabLoader } from '../ui/LabLoader';
 import { StoryBook } from './StoryBook';
 
@@ -63,6 +65,11 @@ export function StoryStudio({ hero, initialStory, onBack, onSaved }: StoryStudio
 
   const create = async () => {
     setNotice(null);
+    const missing = creditsMissing(pageCount); // one picture per page
+    if (missing > 0) {
+      setNotice(noCreditsMessage(missing));
+      return;
+    }
     setProgress('');
     try {
       const result = await generateStory(
@@ -77,6 +84,7 @@ export function StoryStudio({ hero, initialStory, onBack, onSaved }: StoryStudio
     } catch {
       setNotice('😅 אופס! הסיפור התבלבל. נסו שוב.');
     } finally {
+      void refreshCredits();
       setProgress(null);
     }
   };
@@ -185,6 +193,7 @@ export function StoryStudio({ hero, initialStory, onBack, onSaved }: StoryStudio
       <Button3D variant="pink" size="lg" onClick={create} disabled={!canCreate} className="w-full">
         <BookOpen className="size-7" aria-hidden />
         צרו את הספר! 📖
+        <CreditCost pictures={pageCount} />
       </Button3D>
 
       <AnimatePresence>

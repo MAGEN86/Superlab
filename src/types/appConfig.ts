@@ -27,6 +27,8 @@ export interface AppConfig {
   };
   features: { story: boolean; coloring: boolean; readAloud: boolean };
   limits: { imagesPerUserPerDay: number; requestsPerMinute: number };
+  /** Credits per AI picture (0 = free) and the welcome gift of a new user. */
+  credits: { perImage: number; signupGift: number };
   /** Short message shown at the top of the lab ('' = none). */
   announcement: string;
 }
@@ -41,5 +43,7 @@ export const DEFAULT_APP_CONFIG: AppConfig = {
   },
   features: { story: true, coloring: true, readAloud: true },
   limits: { imagesPerUserPerDay: 40, requestsPerMinute: 30 },
+  // Gift = 2 heroes + 2 coloring pages + 2 books of 5 pages.
+  credits: { perImage: 1, signupGift: 14 },
   announcement: '',
 };

@@ -7,7 +7,7 @@ import { defaultHeroName, mockDescription, mockStats, suggestName } from './mock
 import { buildCharacterBible, buildHeroImagePrompt } from './promptBuilder';
 import { createGeminiProvider } from './providers/gemini';
 import { createOpenAiProvider } from './providers/openai';
-import type { LiveProvider } from './providers/types';
+import { isOutOfCredits, type LiveProvider } from './providers/types';
 import { hashString, newId } from './random';
 import { softenList, softenText } from './safety';
 import { accountsEnabled, currentAccessToken, LAB_API } from './auth';
@@ -165,7 +165,8 @@ export async function generateHero(rawDraft: HeroDraft, options: GenerateHeroOpt
         aspectRatio: '1:1',
       });
       imageUrl = await compressImage(raw);
-    } catch {
+    } catch (err) {
+      if (isOutOfCredits(err)) throw err;
       usedMock = true;
     }
   }

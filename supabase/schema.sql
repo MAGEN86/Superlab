@@ -208,3 +208,81 @@ revoke all on function public.images_today(uuid) from public, anon, authenticate
 grant execute on function public.admin_user_stats() to service_role;
 grant execute on function public.admin_overview() to service_role;
 grant execute on function public.images_today(uuid) to service_role;
+
+-- ===================== Credits (every AI picture costs credits; charged by the server) =====================
+
+alter table public.profiles add column if not exists credits integer not null default 0;
+alter table public.profiles add column if not exists welcome_given boolean not null default false;
+
+-- Take credits only if there are enough (atomic). Returns the new balance, or -1 = not enough.
+create or replace function public.spend_credits(uid uuid, amount integer)
+returns integer language plpgsql security definer set search_path = public as $$
+declare left_over integer;
+begin
+  update public.profiles set credits = credits - amount where id = uid and credits >= amount returning credits into left_over;
+  return coalesce(left_over, -1);
+end;
+$$;
+
+-- Add (or remove, with a negative amount) credits; never below 0. Returns the new balance (-1 = no such user).
+create or replace function public.add_credits(uid uuid, amount integer)
+returns integer language plpgsql security definer set search_path = public as $$
+declare balance integer;
+begin
+  update public.profiles set credits = greatest(0, credits + amount) where id = uid returning credits into balance;
+  return coalesce(balance, -1);
+end;
+$$;
+
+-- Set an exact balance (admin page). Returns the new balance (-1 = no such user).
+create or replace function public.set_credits(uid uuid, amount integer)
+returns integer language plpgsql security definer set search_path = public as $$
+declare balance integer;
+begin
+  update public.profiles set credits = greatest(0, amount) where id = uid returning credits into balance;
+  return coalesce(balance, -1);
+end;
+$$;
+
+-- The welcome gift, once per user. Returns the new balance, or -1 = already given / no such user.
+create or replace function public.grant_welcome(uid uuid, amount integer)
+returns integer language plpgsql security definer set search_path = public as $$
+declare balance integer;
+begin
+  update public.profiles set credits = credits + greatest(0, amount), welcome_given = true
+  where id = uid and not welcome_given returning credits into balance;
+  return coalesce(balance, -1);
+end;
+$$;
+
+revoke all on function public.spend_credits(uuid, integer) from public, anon, authenticated;
+revoke all on function public.add_credits(uuid, integer) from public, anon, authenticated;
+revoke all on function public.set_credits(uuid, integer) from public, anon, authenticated;
+revoke all on function public.grant_welcome(uuid, integer) from public, anon, authenticated;
+grant execute on function public.spend_credits(uuid, integer) to service_role;
+grant execute on function public.add_credits(uuid, integer) to service_role;
+grant execute on function public.set_credits(uuid, integer) to service_role;
+grant execute on function public.grant_welcome(uuid, integer) to service_role;
+
+-- Admin user list with the balance (replaces the version above).
+drop function if exists public.admin_user_stats();
+create function public.admin_user_stats()
+returns table (
+  id uuid, email text, name text, avatar_url text, approved boolean, created_at timestamptz,
+  last_sign_in_at timestamptz, last_active timestamptz,
+  heroes bigint, stories bigint, coloring bigint, images_today bigint, ai_week bigint, credits integer
+) language sql stable security definer set search_path = public as $$
+  select p.id, p.email, p.name, p.avatar_url, p.approved, p.created_at,
+    u.last_sign_in_at,
+    (select max(a.created_at) from public.activity a where a.user_id = p.id),
+    (select count(*) from public.heroes h where h.user_id = p.id),
+    (select count(*) from public.stories s where s.user_id = p.id),
+    (select count(*) from public.coloring_pages c where c.user_id = p.id),
+    (select count(*) from public.activity a where a.user_id = p.id and a.kind = 'ai-image' and a.created_at > date_trunc('day', now())),
+    (select count(*) from public.activity a where a.user_id = p.id and a.kind like 'ai-%' and a.created_at > now() - interval '7 days'),
+    p.credits
+  from public.profiles p left join auth.users u on u.id = p.id
+  order by p.created_at desc;
+$$;
+revoke all on function public.admin_user_stats() from public, anon, authenticated;
+grant execute on function public.admin_user_stats() to service_role;

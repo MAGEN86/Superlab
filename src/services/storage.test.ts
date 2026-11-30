@@ -210,3 +210,35 @@ describe('big local store (IndexedDB) – no 5 MB ceiling', () => {
     s.resetStorageForTests();
   });
 });
+
+describe('read-aloud recordings are kept on the device', () => {
+  const fakeDb = () => {
+    const data = new Map<string, unknown>();
+    return {
+      data,
+      get: async (k: string) => data.get(k),
+      set: async (k: string, v: unknown) => void data.set(k, v),
+      delete: async (k: string) => void data.delete(k),
+    };
+  };
+
+  it('saves and loads a recording; the oldest go first beyond the limit', async () => {
+    const s = await import('./storage');
+    s.resetStorageForTests();
+    const db = fakeDb();
+    await s.hydrateStorage(db);
+    const key = (n: number) => s.speechKey('Kore', `עמוד ${n}`);
+    for (let n = 1; n <= 4; n++) await s.saveSpeech(key(n), new Blob([`audio ${n}`]), 3);
+    expect(await s.loadSpeech(key(1))).toBeNull(); // dropped
+    expect(await s.loadSpeech(key(4))).toBeInstanceOf(Blob);
+    expect([...db.data.keys()].filter((k) => k.includes(':speech:v1:'))).toHaveLength(3);
+    s.resetStorageForTests();
+  });
+
+  it('the key depends on the voice and the exact text', async () => {
+    const { speechKey } = await import('./storage');
+    expect(speechKey('Kore', 'שלום')).toBe(speechKey('Kore', 'שלום'));
+    expect(speechKey('Kore', 'שלום')).not.toBe(speechKey('Puck', 'שלום'));
+    expect(speechKey('Kore', 'שלום')).not.toBe(speechKey('Kore', 'שלום!'));
+  });
+});

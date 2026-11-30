@@ -7,10 +7,16 @@ import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
  *  POST /api/lab?action=request-access               → new user: Telegram alert to the owner (once) → { approved }
  *  GET  /api/lab?action=approve&user=…&sig=…         → owner's Telegram button: approves the user (HTML page)
  *  POST /api/lab?action=generate&model=…             → one Gemini `generateContent` call (approved users only)
- *  GET  /api/lab?action=config                       → app settings + content (public) and { admin } for the owner
+ *  GET  /api/lab?action=config                       → app settings + content (public), { admin, credits } for the user
+ *                                                      (the first call of a new user gives the welcome credits)
+ *  GET  /api/lab?action=credits                      → { credits } of the signed-in user
  *  admin-* actions                                   → the owner's admin page (ADMIN_EMAIL only, checked on every call):
  *       GET admin-overview / admin-activity / admin-user / admin-story / admin-coloring,
- *       POST admin-config (save settings + content) / admin-access (approve or block a user)
+ *       POST admin-config (save settings + content) / admin-access (approve or block a user) /
+ *       admin-credits (add / remove / set a user's credits – the owner's own too)
+ *
+ * CREDITS: every AI picture costs `config.credits.perImage` credits, taken on the server BEFORE the picture is drawn
+ * (atomic `spend_credits`) and given back if drawing fails. Text and read-aloud are free. Not enough → 402.
  *
  * OPEN MODE (temporary, decided by the owner): while accounts are not configured on the server
  * (no SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY) anyone may use the AI, with tighter limits per visitor
@@ -47,6 +53,7 @@ interface SessionUser {
 
 interface Profile {
   approved: boolean;
+  credits?: number;
   notified_at: string | null;
   email: string | null;
   name: string | null;
@@ -120,7 +127,7 @@ async function sessionUser(request: Request, env: LabEnv, deps: LabDeps): Promis
 }
 
 async function loadProfile(userId: string, env: LabEnv, deps: LabDeps): Promise<Profile | null> {
-  const res = await deps.fetch(`${supabaseUrl(env)}/rest/v1/profiles?id=eq.${encodeURIComponent(userId)}&select=approved,notified_at,email,name`, {
+  const res = await deps.fetch(`${supabaseUrl(env)}/rest/v1/profiles?id=eq.${encodeURIComponent(userId)}&select=approved,notified_at,email,name,credits`, {
     headers: serviceHeaders(env),
   });
   if (!res.ok) return null;
@@ -195,6 +202,8 @@ export interface AppConfig {
   };
   features: { story: boolean; coloring: boolean; readAloud: boolean };
   limits: { imagesPerUserPerDay: number; requestsPerMinute: number };
+  /** Credits per AI picture (0 = free) and the welcome gift of a new user. */
+  credits: { perImage: number; signupGift: number };
   /** Short message shown at the top of the lab ('' = none). */
   announcement: string;
 }
@@ -207,6 +216,8 @@ export function defaultConfig(env: LabEnv): AppConfig {
     catalog: { animals: empty(), powers: empty(), wear: empty(), gear: empty(), personality: { added: [], hidden: [] } },
     features: { story: true, coloring: true, readAloud: true },
     limits: { imagesPerUserPerDay: intEnv(env.MAX_IMAGES_PER_DAY, 40), requestsPerMinute: intEnv(env.MAX_REQUESTS_PER_MINUTE, 30) },
+    // Gift = 2 heroes + 2 coloring pages + 2 books of 5 pages.
+    credits: { perImage: 1, signupGift: 14 },
     announcement: '',
   };
 }
@@ -254,6 +265,7 @@ export function sanitizeConfig(input: unknown, env: LabEnv): AppConfig {
   const personality = asObject(catalog.personality);
   const features = asObject(root.features);
   const limits = asObject(root.limits);
+  const credits = asObject(root.credits);
   const flag = (v: unknown, fallback: boolean) => (typeof v === 'boolean' ? v : fallback);
   return {
     catalog: {
@@ -271,6 +283,10 @@ export function sanitizeConfig(input: unknown, env: LabEnv): AppConfig {
     limits: {
       imagesPerUserPerDay: clampInt(limits.imagesPerUserPerDay, 0, 500, base.limits.imagesPerUserPerDay),
       requestsPerMinute: clampInt(limits.requestsPerMinute, 5, 300, base.limits.requestsPerMinute),
+    },
+    credits: {
+      perImage: clampInt(credits.perImage, 0, 20, base.credits.perImage),
+      signupGift: clampInt(credits.signupGift, 0, 1000, base.credits.signupGift),
     },
     announcement: cleanText(root.announcement, 300),
   };
@@ -318,6 +334,34 @@ function rest(env: LabEnv, deps: LabDeps, path: string, init: RequestInit = {}):
   });
 }
 
+/** Calls a numeric database function (service role). null = the database could not be reached. */
+async function rpcNumber(env: LabEnv, deps: LabDeps, fn: string, args: Record<string, unknown>): Promise<number | null> {
+  try {
+    const res = await rest(env, deps, `rpc/${fn}`, { method: 'POST', body: JSON.stringify(args) });
+    if (!res.ok) return null;
+    const n = Number(await res.json());
+    return Number.isFinite(n) ? n : null;
+  } catch {
+    return null;
+  }
+}
+
+/** A new user's welcome credits (once – the database remembers). Checked once per user per server instance. */
+const welcomeChecked = new Set<string>();
+
+async function giveWelcomeCredits(user: SessionUser, config: AppConfig, env: LabEnv, deps: LabDeps): Promise<void> {
+  if (welcomeChecked.has(user.id)) return;
+  const balance = await rpcNumber(env, deps, 'grant_welcome', { uid: user.id, amount: config.credits.signupGift });
+  if (balance === null) return; // try again next time
+  welcomeChecked.add(user.id);
+  if (balance >= 0) await logActivity(env, deps, user.id, 'credits', `+${config.credits.signupGift} מתנת הצטרפות · יתרה ${balance}`);
+}
+
+async function creditsOf(user: SessionUser, env: LabEnv, deps: LabDeps): Promise<number | null> {
+  const profile = await loadProfile(user.id, env, deps);
+  return typeof profile?.credits === 'number' ? profile.credits : null;
+}
+
 const isAdminUser = (user: SessionUser | null, env: LabEnv) =>
   Boolean(user && env.ADMIN_EMAIL && user.email && user.email.toLowerCase() === env.ADMIN_EMAIL.trim().toLowerCase());
 
@@ -332,6 +376,7 @@ export function resetLabState(): void {
   imagesPerDay.clear();
   userImages.clear();
   lastVisit.clear();
+  welcomeChecked.clear();
   sessionCache.clear();
   approvedCache.clear();
   configCache = null;
@@ -471,6 +516,17 @@ async function generate(request: Request, env: LabEnv, deps: LabDeps): Promise<R
   if (image && user && (await userImagesToday(user.id, env, deps)) >= config.limits.imagesPerUserPerDay) {
     return json(429, { error: 'daily picture limit reached' });
   }
+  // Credits: pay first (atomic), give back if the picture is not drawn.
+  const price = image && user ? config.credits.perImage : 0;
+  let creditsLeft: number | null = null;
+  if (user && price > 0) {
+    creditsLeft = await rpcNumber(env, deps, 'spend_credits', { uid: user.id, amount: price });
+    if (creditsLeft === null) return json(503, { error: 'credits are unavailable, try again soon' });
+    if (creditsLeft < 0) return json(402, { error: 'not enough credits', credits: await creditsOf(user, env, deps), price });
+  }
+  const refund = async () => {
+    if (user && price > 0) creditsLeft = await rpcNumber(env, deps, 'add_credits', { uid: user.id, amount: price });
+  };
 
   try {
     const upstream = await deps.fetch(`${GOOGLE}/${encodeURIComponent(model)}:generateContent`, {
@@ -480,6 +536,8 @@ async function generate(request: Request, env: LabEnv, deps: LabDeps): Promise<R
       signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
     });
     const text = await upstream.text();
+    // A "successful" image response without a picture also gets its credits back.
+    if (!upstream.ok || (price > 0 && !/"inlineData"|"inline_data"/.test(text))) await refund();
     if (upstream.ok && user) {
       const kind = image ? 'ai-image' : /tts/i.test(model) ? 'ai-speech' : 'ai-text';
       if (image) {
@@ -490,9 +548,14 @@ async function generate(request: Request, env: LabEnv, deps: LabDeps): Promise<R
     }
     return new Response(text, {
       status: upstream.status,
-      headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
+      headers: {
+        'Content-Type': 'application/json',
+        'Cache-Control': 'no-store',
+        ...(creditsLeft !== null ? { 'X-Credits-Left': String(creditsLeft) } : {}),
+      },
     });
   } catch {
+    await refund();
     return json(504, { error: 'AI took too long' });
   }
 }
@@ -502,12 +565,19 @@ async function generate(request: Request, env: LabEnv, deps: LabDeps): Promise<R
 async function getConfig(request: Request, env: LabEnv, deps: LabDeps): Promise<Response> {
   const user = await sessionUser(request, env, deps);
   const config = await loadConfig(env, deps);
+  if (user) await giveWelcomeCredits(user, config, env, deps);
   // A visit of an approved user (at most once per 30 minutes per server instance).
   if (user && (lastVisit.get(user.id) ?? 0) < deps.now() - 30 * 60_000 && (await isApproved(user, env, deps))) {
     lastVisit.set(user.id, deps.now());
     await logActivity(env, deps, user.id, 'visit');
   }
-  return json(200, { config, admin: isAdminUser(user, env) });
+  return json(200, { config, admin: isAdminUser(user, env), credits: user ? await creditsOf(user, env, deps) : null });
+}
+
+async function getCredits(request: Request, env: LabEnv, deps: LabDeps): Promise<Response> {
+  const user = await sessionUser(request, env, deps);
+  if (!user) return json(401, { error: 'sign in first' });
+  return json(200, { credits: await creditsOf(user, env, deps) });
 }
 
 /** The owner only: returns the admin user, or a 401/403 response. */
@@ -621,6 +691,22 @@ async function adminAction(action: string, request: Request, env: LabEnv, deps: 
     return json(200, { ok: true });
   }
 
+  if (request.method === 'POST' && action === 'admin-credits') {
+    const input = await readJsonBody(request);
+    const user = typeof input?.user === 'string' && UUID.test(input.user) ? input.user : '';
+    const mode = input?.mode === 'set' ? 'set' : input?.mode === 'add' ? 'add' : '';
+    const amount = Math.round(Number(input?.amount));
+    if (!input || !user || !mode || !Number.isFinite(amount) || Math.abs(amount) > 100_000 || (mode === 'set' && amount < 0)) {
+      return json(400, { error: 'user, mode (add / set) and amount required' });
+    }
+    const balance = await rpcNumber(env, deps, mode === 'set' ? 'set_credits' : 'add_credits', { uid: user, amount });
+    if (balance === null) return json(502, { error: 'could not save' });
+    if (balance < 0) return json(404, { error: 'no such user' });
+    const what = mode === 'set' ? `נקבע ל-${amount}` : `${amount >= 0 ? '+' : ''}${amount}`;
+    await logActivity(env, deps, user, 'credits', `${what} · מנהל · יתרה ${balance}`);
+    return json(200, { credits: balance });
+  }
+
   return json(404, { error: 'unknown action' });
 }
 
@@ -633,6 +719,7 @@ export async function handleLab(request: Request, env: LabEnv, deps: LabDeps = {
     if (request.method === 'POST' && action === 'request-access') return await requestAccess(request, env, deps);
     if (request.method === 'POST' && action === 'generate') return await generate(request, env, deps);
     if (request.method === 'GET' && action === 'config') return await getConfig(request, env, deps);
+    if (request.method === 'GET' && action === 'credits') return await getCredits(request, env, deps);
     if (action.startsWith('admin-')) return await adminAction(action, request, env, deps);
     return json(404, { error: 'unknown action' });
   } catch {

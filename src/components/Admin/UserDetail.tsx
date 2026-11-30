@@ -5,6 +5,7 @@ import { adminApi, type AdminUser, type AdminUserData } from '../../services/app
 import type { Hero, Story } from '../../types/hero';
 import { Button3D } from '../ui/Button3D';
 import { ActivityFeed } from './ActivityFeed';
+import { CreditsPanel } from './CreditsPanel';
 import { formatDate, timeAgo } from './adminFormat';
 import { AccessButton, UserAvatar } from './UserBits';
 
@@ -103,6 +104,8 @@ export function UserDetail({ user, users, isOwner, onBack, onAccessChanged }: Us
           {user.images_today} · 🤖 בקשות AI השבוע: {user.ai_week} · 🖍️ דפי צביעה: {user.coloring}
         </p>
       </section>
+
+      <CreditsPanel user={user} isMe={isOwner} onChanged={onAccessChanged} />
 
       <div className="flex flex-wrap gap-2" role="tablist" aria-label="מה להציג">
         {tabs.map((t) => (

@@ -17,11 +17,13 @@ const ENV: LabEnv = {
 
 interface FakeDb {
   users: Record<string, { id: string; email: string; name: string }>;
-  profiles: Record<string, { approved: boolean; notified_at: string | null; email: string; name: string }>;
+  profiles: Record<string, { approved: boolean; notified_at: string | null; email: string; name: string; credits?: number; welcome_given?: boolean }>;
   telegram: { text: string; url: string }[];
   google: string[];
   activity: { user_id: string; kind: string; detail: string | null }[];
   config: unknown;
+  /** Make the next calls fail: Google returns 503 / the database is down. */
+  failGoogle?: 'error' | 'db';
 }
 
 /** Fake Supabase + Telegram + Google behind one fetch. */
@@ -57,6 +59,25 @@ function fakeServices(db: FakeDb) {
       const { uid } = JSON.parse(init?.body as string);
       return Response.json(db.activity.filter((a) => a.user_id === uid && a.kind === 'ai-image').length);
     }
+    const rpc = /\/rest\/v1\/rpc\/(spend_credits|add_credits|set_credits|grant_welcome)$/.exec(url)?.[1];
+    if (rpc) {
+      if (db.failGoogle === 'db') return new Response('{}', { status: 500 });
+      const { uid, amount } = JSON.parse(init?.body as string) as { uid: string; amount: number };
+      const p = db.profiles[uid];
+      if (!p) return Response.json(-1);
+      const have = p.credits ?? 0;
+      if (rpc === 'spend_credits') {
+        if (have < amount) return Response.json(-1);
+        p.credits = have - amount;
+      } else if (rpc === 'add_credits') p.credits = Math.max(0, have + amount);
+      else if (rpc === 'set_credits') p.credits = Math.max(0, amount);
+      else {
+        if (p.welcome_given) return Response.json(-1);
+        p.credits = have + amount;
+        p.welcome_given = true;
+      }
+      return Response.json(p.credits);
+    }
     if (url === 'https://db.test/rest/v1/rpc/admin_overview') return Response.json({ users: 2 });
     if (url === 'https://db.test/rest/v1/rpc/admin_user_stats') return Response.json([{ id: 'kid-1' }]);
     if (url.startsWith('https://db.test/rest/v1/app_config')) {
@@ -75,6 +96,8 @@ function fakeServices(db: FakeDb) {
     if (url.startsWith('https://generativelanguage.googleapis.com/')) {
       expect(headers['x-goog-api-key']).toBe('gemini-secret');
       db.google.push(url);
+      if (db.failGoogle === 'error') return new Response('{"error":"busy"}', { status: 503 });
+      if (/image/.test(url)) return Response.json({ candidates: [{ content: { parts: [{ inlineData: { mimeType: 'image/png', data: 'QUJD' } }] } }] });
       return Response.json({ candidates: [] });
     }
     throw new Error(`unexpected fetch ${url}`);
@@ -87,7 +110,7 @@ const freshDb = (): FakeDb => ({
     'owner-token': { id: 'owner-1', email: 'OWNER@test.com', name: 'Owner' },
   },
   profiles: {
-    'kid-1': { approved: false, notified_at: null, email: 'kid@test.com', name: 'Noa' },
+    'kid-1': { approved: false, notified_at: null, email: 'kid@test.com', name: 'Noa', credits: 10, welcome_given: true },
     'owner-1': { approved: false, notified_at: null, email: 'owner@test.com', name: 'Owner' },
   },
   telegram: [],
@@ -282,5 +305,74 @@ describe('lab server – config and the owner’s admin page', () => {
     expect(c.features).toEqual({ story: true, coloring: false, readAloud: true });
     expect(c.catalog.personality.added).toEqual(['שמח 😀']);
     expect(c.catalog.gear).toEqual({ added: [], hidden: [] });
+  });
+});
+
+describe('lab server – credits', () => {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  type Json = any;
+  const call = (path: string, token?: string, body?: unknown) =>
+    handleLab(req(path, { method: body === undefined ? 'GET' : 'POST', token, body: body === undefined ? undefined : JSON.stringify(body) }), ENV, deps);
+  const picture = (token = 'kid-token') =>
+    handleLab(req('/api/lab?action=generate&model=gemini-image-model&method=generateContent', { method: 'POST', token, body: textBody }), ENV, deps);
+  const text = () => handleLab(req('/api/lab?action=generate&model=text-model&method=generateContent', { method: 'POST', token: 'kid-token', body: textBody }), ENV, deps);
+
+  beforeEach(() => {
+    db.profiles['kid-1'].approved = true;
+  });
+
+  it('a new user gets the welcome gift once (2 heroes + 2 coloring + 2 books of 5 = 14)', async () => {
+    db.profiles['kid-1'] = { approved: true, notified_at: null, email: 'kid@test.com', name: 'Noa', credits: 0, welcome_given: false };
+    const first: Json = await (await call('/api/lab?action=config', 'kid-token')).json();
+    expect(first.credits).toBe(14);
+    resetLabState(); // even a fresh server instance does not give it twice
+    const again: Json = await (await call('/api/lab?action=config', 'kid-token')).json();
+    expect(again.credits).toBe(14);
+    expect(db.activity.filter((a) => a.kind === 'credits')).toHaveLength(1);
+    expect(((await (await call('/api/lab?action=credits', 'kid-token')).json()) as Json).credits).toBe(14);
+  });
+
+  it('each picture costs 1 credit (told in X-Credits-Left); text is free; 0 credits = 402 and nothing is drawn', async () => {
+    db.profiles['kid-1'].credits = 1;
+    const one = await picture();
+    expect(one.status).toBe(200);
+    expect(one.headers.get('X-Credits-Left')).toBe('0');
+    expect((await text()).status).toBe(200);
+    expect(db.profiles['kid-1'].credits).toBe(0);
+    const none = await picture();
+    expect(none.status).toBe(402);
+    expect(await none.json()).toMatchObject({ error: 'not enough credits', credits: 0, price: 1 });
+    expect(db.google.filter((u) => /image/.test(u))).toHaveLength(1);
+  });
+
+  it('gives the credit back when the picture fails; with the database down nothing is drawn', async () => {
+    db.profiles['kid-1'].credits = 3;
+    db.failGoogle = 'error';
+    expect((await picture()).status).toBe(503);
+    expect(db.profiles['kid-1'].credits).toBe(3);
+    db.failGoogle = 'db';
+    expect((await picture()).status).toBe(503);
+    expect(db.google.filter((u) => /image/.test(u))).toHaveLength(1); // only the first (failed) try reached Google
+    db.failGoogle = undefined;
+  });
+
+  it('the owner adds, removes or sets credits for anyone – themself too; others cannot', async () => {
+    const user = '11111111-2222-3333-4444-555555555555';
+    const owner = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
+    db.profiles[user] = { approved: true, notified_at: null, email: 'b@test.com', name: 'B', credits: 5 };
+    db.profiles[owner] = { approved: true, notified_at: null, email: 'owner@test.com', name: 'Owner', credits: 0 };
+    const credits = async (body: unknown, token = 'owner-token') => (await (await call('/api/lab?action=admin-credits', token, body)).json()) as Json;
+    expect((await call('/api/lab?action=admin-credits', 'kid-token', { user, mode: 'add', amount: 100 })).status).toBe(403);
+    expect((await credits({ user, mode: 'add', amount: 10 })).credits).toBe(15);
+    expect((await credits({ user, mode: 'add', amount: -20 })).credits).toBe(0);
+    expect((await credits({ user, mode: 'set', amount: 7 })).credits).toBe(7);
+    expect((await call('/api/lab?action=admin-credits', 'owner-token', { user, mode: 'set', amount: -1 })).status).toBe(400);
+    expect((await credits({ user: owner, mode: 'add', amount: 50 })).credits).toBe(50);
+    expect(db.activity.filter((a) => a.kind === 'credits').map((a) => a.detail)).toEqual([
+      '+10 · מנהל · יתרה 15',
+      '-20 · מנהל · יתרה 0',
+      'נקבע ל-7 · מנהל · יתרה 7',
+      '+50 · מנהל · יתרה 50',
+    ]);
   });
 });

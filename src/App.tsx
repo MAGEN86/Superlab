@@ -5,12 +5,14 @@ import { Creator } from './components/Creator/Creator';
 import { Gallery } from './components/Gallery/Gallery';
 import { HeroCard } from './components/HeroCard/HeroCard';
 import { FloatingDecor } from './components/ui/FloatingDecor';
+import { CreditBalance } from './components/ui/CreditCost';
 import { LabLoader } from './components/ui/LabLoader';
 import { SecretLabBackdrop } from './components/ui/SecretLab';
 import { useAppConfig } from './hooks/useAppConfig';
 import { useHeroes } from './hooks/useHeroes';
 import { generateHero, isMockMode } from './services/aiService';
-import { isAdmin } from './services/appConfig';
+import { creditsMissing, isAdmin, noCreditsMessage, refreshCredits } from './services/appConfig';
+import { isOutOfCredits } from './services/providers/types';
 import type { LabUser } from './services/auth';
 import { loadSettings, saveSettings, type AppSettings } from './services/storage';
 import type { Hero, HeroDraft } from './types/hero';
@@ -69,6 +71,12 @@ export default function App({ account }: AppProps = {}) {
   /** options.id = replace that hero; no id = a new hero (also for "keep the old one" copies). */
   const runGeneration = async (draft: HeroDraft, options?: { id?: string; variant: number }) => {
     setError(null);
+    const missing = creditsMissing(1);
+    if (missing > 0) {
+      setError(noCreditsMessage(missing));
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
     setLoadingEmojis([draft.animals[0].emoji, draft.animals[1].emoji]);
     try {
       const hero = await generateHero(draft, options);
@@ -77,10 +85,11 @@ export default function App({ account }: AppProps = {}) {
       else if (!isMockMode() && hero.isMock) setError('✨ חלק מהקסם לא עבד הפעם, אז השתמשנו בציור הדגמה. אפשר לנסות "ציור חדש".');
       setView({ name: 'card', hero });
       window.scrollTo({ top: 0, behavior: 'smooth' });
-    } catch {
-      setError('😅 אופס! משהו השתבש במעבדה. נסו שוב.');
+    } catch (err) {
+      setError(isOutOfCredits(err) ? noCreditsMessage(1) : '😅 אופס! משהו השתבש במעבדה. נסו שוב.');
     } finally {
       setLoadingEmojis(null);
+      void refreshCredits();
     }
   };
 
@@ -127,6 +136,7 @@ export default function App({ account }: AppProps = {}) {
                 🎭 מצב הדגמה
               </span>
             )}
+            <CreditBalance />
             {navButton('create', 'מעבדה', <span aria-hidden>🧪</span>)}
             <button
               type="button"

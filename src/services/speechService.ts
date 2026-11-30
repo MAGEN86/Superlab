@@ -1,7 +1,7 @@
 import type { StoryTone } from '../types/hero';
 import { getSpeechProvider } from './aiService';
 import type { LiveProvider } from './providers/types';
-import { DEFAULT_TTS_VOICE, loadSettings } from './storage';
+import { DEFAULT_TTS_VOICE, loadSettings, loadSpeech, saveSpeech, speechKey } from './storage';
 
 /**
  * AI read-aloud ("הקרא לי") via Gemini TTS, with an in-memory cache so re-reading a page is free.
@@ -100,16 +100,33 @@ export async function synthesizeSpeech(text: string, options: SpeechOptions = {}
   let pending = cache.get(key);
   if (!pending) {
     const generate = provider.generateSpeech.bind(provider);
-    pending = addNiqqud(text, provider).then((spoken) => {
+    const saved = speechKey(voice, text);
+    pending = (async () => {
+      // Read before on this device? Free, instant, no AI call at all.
+      const kept = await loadSpeech(saved);
+      if (kept) return URL.createObjectURL(kept);
+      const spoken = await addNiqqud(text, provider);
       const request = { text: spoken, voice };
       // One quiet retry: a single busy/slow moment should not cost the child the Hebrew voice.
-      return generate(request).catch(() => new Promise<string>((resolve) => setTimeout(resolve, RETRY_MS)).then(() => generate(request)));
-    });
+      const url = await generate(request).catch(() => new Promise<string>((resolve) => setTimeout(resolve, RETRY_MS)).then(() => generate(request)));
+      void keepRecording(saved, url);
+      return url;
+    })();
     cache.set(key, pending);
     // Failed requests must not stay cached.
     pending.catch(() => cache.delete(key));
   }
   return pending;
+}
+
+/** Saves the new recording on this device (best effort). */
+async function keepRecording(key: string, url: string): Promise<void> {
+  try {
+    const res = await fetch(url);
+    if (res.ok) await saveSpeech(key, await res.blob());
+  } catch {
+    // not saved → this page is read by the AI again next time
+  }
 }
 
 /** Prepare the next page's voice in the background so it starts instantly. Errors are ignored. */

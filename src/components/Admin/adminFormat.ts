@@ -12,6 +12,7 @@ export const KIND_LABELS: Record<string, { emoji: string; label: string }> = {
   'ai-text': { emoji: '✍️', label: 'טקסט AI' },
   'ai-speech': { emoji: '🔊', label: 'הקראה' },
   admin: { emoji: '🛠️', label: 'שינוי בניהול' },
+  credits: { emoji: '🪙', label: 'קרדיטים' },
 };
 
 export const kindLabel = (kind: string) => KIND_LABELS[kind] ?? { emoji: '•', label: kind };
@@ -29,7 +30,7 @@ export function matchesFilter(kind: string, filter: ActivityFilter): boolean {
   if (filter === 'all') return true;
   if (filter === 'creations') return kind === 'hero' || kind === 'story' || kind === 'coloring';
   if (filter === 'ai') return kind.startsWith('ai-');
-  return kind === 'visit' || kind === 'request' || kind === 'approved' || kind === 'blocked' || kind === 'admin';
+  return kind === 'visit' || kind === 'request' || kind === 'approved' || kind === 'blocked' || kind === 'admin' || kind === 'credits';
 }
 
 const dateTime = new Intl.DateTimeFormat('he-IL', { day: 'numeric', month: 'numeric', year: '2-digit', hour: '2-digit', minute: '2-digit' });

@@ -5,6 +5,7 @@ import { heroArtInput } from './mock/heroArt';
 import { renderHeroCutout } from './mock/heroImage';
 import { buildColoringPrompt, NEGATIVE_PROMPT } from './promptBuilder';
 import { isRasterDataUrl, type LiveProvider } from './providers/types';
+import { creditsMissing } from './appConfig';
 import { loadColoring, saveColoring } from './storage';
 
 /**
@@ -89,7 +90,8 @@ async function buildLineArt(hero: Hero, provider: LiveProvider | null): Promise<
       // corrupt entry – make a new one
     }
   }
-  if (provider?.canGenerateImages) {
+  // No credits left → the free in-browser tracing below (the child still gets a page).
+  if (provider?.canGenerateImages && creditsMissing(1) === 0) {
     try {
       // Image-to-image: the hero picture itself is traced (needs a raster picture to send).
       if (!isRasterDataUrl(hero.imageUrl)) throw new Error('no raster picture to trace');

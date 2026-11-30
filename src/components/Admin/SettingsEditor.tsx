@@ -15,6 +15,7 @@ const FEATURES: readonly { id: keyof AppConfig['features']; emoji: string; label
 export function SettingsEditor({ draft, onChange }: SettingsEditorProps) {
   const setFeature = (id: keyof AppConfig['features'], on: boolean) => onChange({ ...draft, features: { ...draft.features, [id]: on } });
   const setLimit = (id: keyof AppConfig['limits'], value: number) => onChange({ ...draft, limits: { ...draft.limits, [id]: value } });
+  const setCredit = (id: keyof AppConfig['credits'], value: number) => onChange({ ...draft, credits: { ...draft.credits, [id]: value } });
 
   return (
     <div className="grid gap-4 lg:grid-cols-2">
@@ -66,6 +67,42 @@ export function SettingsEditor({ draft, onChange }: SettingsEditorProps) {
             onChange={(e) => setLimit('requestsPerMinute', Number(e.target.value))}
           />
         </label>
+      </section>
+
+      <section className="card-comic flex flex-col gap-3 p-5 lg:col-span-2">
+        <h3 className="font-display text-xl font-black">🪙 קרדיטים</h3>
+        <p className="text-sm text-lab-ink/70">
+          כל ציור של ה-AI עולה קרדיטים: גיבור = ציור אחד, דף צביעה = ציור אחד (פעם אחת לכל גיבור), ספר = ציור לכל עמוד. טקסט והקראה – חינם.
+          את הקרדיטים של כל משתמש (גם שלך) משנים בלשונית "משתמשים".
+        </p>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="flex flex-col gap-1 font-bold">
+            🎨 קרדיטים לכל ציור
+            <input
+              type="number"
+              inputMode="numeric"
+              min={0}
+              max={20}
+              className="input-kid"
+              value={draft.credits.perImage}
+              onChange={(e) => setCredit('perImage', Number(e.target.value))}
+            />
+            <span className="text-sm font-normal text-lab-ink/60">0 = ציורים בחינם.</span>
+          </label>
+          <label className="flex flex-col gap-1 font-bold">
+            🎁 מתנת הצטרפות למשתמש חדש
+            <input
+              type="number"
+              inputMode="numeric"
+              min={0}
+              max={1000}
+              className="input-kid"
+              value={draft.credits.signupGift}
+              onChange={(e) => setCredit('signupGift', Number(e.target.value))}
+            />
+            <span className="text-sm font-normal text-lab-ink/60">14 = שני גיבורים, שני דפי צביעה ושני ספרים של 5 עמודים.</span>
+          </label>
+        </div>
       </section>
 
       <section className="card-comic flex flex-col gap-3 p-5 lg:col-span-2">
