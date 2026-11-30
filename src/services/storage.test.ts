@@ -158,3 +158,55 @@ describe('accounts: per-user storage and cloud sync', () => {
     setStorageScope('');
   });
 });
+
+describe('big local store (IndexedDB) – no 5 MB ceiling', () => {
+  const hero = (id: string) => ({ id, name: id, imageUrl: 'data:image/jpeg;base64,x', animals: [] }) as unknown as import('../types/hero').Hero;
+
+  /** In-memory stand-in for IndexedDB. */
+  const fakeDb = () => {
+    const data = new Map<string, unknown>();
+    return { data, get: async (k: string) => data.get(k), set: async (k: string, v: unknown) => void data.set(k, v) };
+  };
+
+  it('moves old localStorage data over once, then keeps everything out of localStorage', async () => {
+    const s = await import('./storage');
+    s.resetStorageForTests();
+    localStorage.setItem(s.STORAGE_KEYS.heroes, JSON.stringify([hero('old')]));
+    const db = fakeDb();
+    await s.hydrateStorage(db);
+    expect(s.loadHeroes().map((h) => h.id)).toEqual(['old']);
+    expect(localStorage.getItem(s.STORAGE_KEYS.heroes)).toBeNull(); // space freed
+    expect(db.data.get(s.STORAGE_KEYS.heroes)).toEqual([hero('old')]);
+
+    // A write bigger than localStorage could ever hold still succeeds.
+    const big = { ...hero('huge'), imageUrl: `data:image/jpeg;base64,${'A'.repeat(6_000_000)}` };
+    const setItem = vi.spyOn(Storage.prototype, 'setItem');
+    expect(s.saveHero(big)).toBe(true);
+    await s.flushStorage();
+    expect(setItem).not.toHaveBeenCalled();
+    setItem.mockRestore();
+
+    // Next visit: everything comes back from the store.
+    s.resetStorageForTests();
+    await s.hydrateStorage(db);
+    expect(s.loadHeroes().map((h) => h.id)).toEqual(['huge', 'old']);
+    s.resetStorageForTests();
+  });
+
+  it('loads each user’s own copy after switching scope', async () => {
+    const s = await import('./storage');
+    s.resetStorageForTests();
+    const db = fakeDb();
+    s.setStorageScope('noa');
+    await s.hydrateStorage(db);
+    s.saveHero(hero('dragon'));
+    s.setStorageScope('ben');
+    await s.hydrateStorage();
+    expect(s.loadHeroes()).toEqual([]);
+    s.setStorageScope('noa');
+    await s.hydrateStorage();
+    expect(s.loadHeroes().map((h) => h.id)).toEqual(['dragon']);
+    s.setStorageScope('');
+    s.resetStorageForTests();
+  });
+});

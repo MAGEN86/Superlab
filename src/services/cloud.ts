@@ -1,6 +1,6 @@
 import type { Hero, Story } from '../types/hero';
 import { supabase } from './auth';
-import { replaceLocalData, setStorageScope, setSyncHandler, type SyncHandler } from './storage';
+import { hydrateStorage, replaceLocalData, setStorageScope, setSyncHandler, type SyncHandler } from './storage';
 
 /**
  * Cloud copy of each user's heroes, books and coloring pages (Supabase tables, see supabase/schema.sql).
@@ -39,6 +39,7 @@ export function cloudSyncHandler(): SyncHandler {
 export async function openUserData(userId: string): Promise<boolean> {
   const sb = supabase();
   setStorageScope(userId);
+  await hydrateStorage(); // this user's copy on this device first (works offline too)
   if (!sb) return false;
   const [heroes, stories, coloring] = await Promise.all([
     sb.from('heroes').select('data').order('updated_at', { ascending: false }),

@@ -1,12 +1,17 @@
 import type { Hero, Story } from '../types/hero';
+import { openIndexedDb, type KvBackend } from './localDb';
 
 /**
- * The ONLY module that touches localStorage.
+ * The ONLY module that touches localStorage (and, through localDb.ts, IndexedDB).
  * Every read is defensive: corrupt / missing data falls back to an empty list instead of crashing.
  *
- * Accounts: heroes, stories and coloring pages are kept per signed-in user (`setStorageScope`) and every
- * change is also sent to the cloud through the sync handler (services/cloud.ts). localStorage is the fast
- * local copy; the cloud is the source of truth on sign-in.
+ * Heroes, stories and coloring pages live in IndexedDB (no ~5 MB localStorage ceiling). The API stays
+ * synchronous: `hydrateStorage()` loads the current user's data into memory once, before the lab opens;
+ * reads come from memory and every write is persisted in the background. Without IndexedDB (tests, very
+ * old browsers) everything falls back to localStorage. Settings always stay in localStorage (tiny).
+ *
+ * Accounts: data is kept per signed-in user (`setStorageScope`) and every change is also sent to the
+ * cloud through the sync handler (services/cloud.ts). The cloud is the source of truth on sign-in.
  */
 
 export const STORAGE_KEYS = {
@@ -58,9 +63,84 @@ export function setSyncHandler(handler: SyncHandler | null): void {
 
 /** Replaces this user's local copy with the cloud data (on sign-in). */
 export function replaceLocalData(data: { heroes: Hero[]; stories: Story[]; coloring: Record<string, string> }): void {
-  writeJson(dataKey('heroes'), data.heroes);
-  writeJson(dataKey('stories'), data.stories);
-  writeJson(dataKey('coloring'), data.coloring);
+  writeData('heroes', data.heroes);
+  writeData('stories', data.stories);
+  writeData('coloring', data.coloring);
+}
+
+/* ---------- big local store (IndexedDB + memory copy) ---------- */
+
+let backend: KvBackend | null = null;
+let backendTried = false;
+const memory = new Map<string, unknown>();
+let pending: Promise<void> = Promise.resolve();
+
+/**
+ * Loads the current scope's heroes / stories / coloring into memory. Call (and await) before showing
+ * the lab, and again after `setStorageScope`. The first time, data that is still in localStorage is
+ * moved over to IndexedDB (and removed from localStorage, freeing its space).
+ * `customBackend` is for tests.
+ */
+export async function hydrateStorage(customBackend?: KvBackend | null): Promise<void> {
+  if (customBackend !== undefined) {
+    backend = customBackend;
+    backendTried = true;
+  } else if (!backendTried) {
+    backend = await openIndexedDb();
+    backendTried = true;
+  }
+  const db = backend;
+  if (!db) return;
+  await pending;
+  for (const name of ['heroes', 'stories', 'coloring'] as const) {
+    const key = dataKey(name);
+    if (memory.has(key)) continue; // already loaded – memory is always the newest copy
+    try {
+      let value = await db.get(key);
+      if (value === undefined) {
+        const legacy = readJson<unknown>(key, undefined);
+        if (legacy !== undefined) {
+          await db.set(key, legacy);
+          localStorage.removeItem(key);
+          value = legacy;
+        }
+      }
+      if (value !== undefined) memory.set(key, value);
+    } catch {
+      // unreadable → this list starts empty; the cloud copy (if any) refills it on sign-in
+    }
+  }
+}
+
+/** Waits until every background write reached IndexedDB (tests / before leaving). */
+export function flushStorage(): Promise<void> {
+  return pending;
+}
+
+/** Test helper: forget the memory copy and the chosen backend. */
+export function resetStorageForTests(): void {
+  memory.clear();
+  backend = null;
+  backendTried = false;
+  pending = Promise.resolve();
+}
+
+function readData<T>(name: DataKey, fallback: T): T {
+  const key = dataKey(name);
+  if (backend) return memory.has(key) ? (memory.get(key) as T) : fallback;
+  return readJson(key, fallback);
+}
+
+/** Returns false only when the write was refused right away (localStorage fallback full). */
+function writeData(name: DataKey, value: unknown): boolean {
+  const key = dataKey(name);
+  const db = backend;
+  if (!db) return writeJson(key, value);
+  memory.set(key, value);
+  pending = pending
+    .then(() => db.set(key, value))
+    .catch((error: unknown) => console.warn('storage: saving on this device failed', error));
+  return true;
 }
 
 function readJson<T>(key: string, fallback: T): T {
@@ -85,7 +165,7 @@ function writeJson(key: string, value: unknown): boolean {
 /* ---------- Heroes ---------- */
 
 export function loadHeroes(): Hero[] {
-  const list = readJson<unknown>(dataKey('heroes'), []);
+  const list = readData<unknown>('heroes', []);
   return Array.isArray(list) ? (list as Hero[]) : [];
 }
 
@@ -93,7 +173,7 @@ export function loadHeroes(): Hero[] {
 export function saveHero(hero: Hero): boolean {
   const rest = loadHeroes().filter((h) => h.id !== hero.id);
   sync?.heroSaved(hero);
-  return writeJson(dataKey('heroes'), [hero, ...rest]);
+  return writeData('heroes', [hero, ...rest]);
 }
 
 export function getHero(id: string): Hero | undefined {
@@ -102,12 +182,12 @@ export function getHero(id: string): Hero | undefined {
 
 /** Deletes the hero and all of its stories. */
 export function deleteHero(id: string): boolean {
-  const ok = writeJson(
-    dataKey('heroes'),
+  const ok = writeData(
+    'heroes',
     loadHeroes().filter((h) => h.id !== id),
   );
-  writeJson(
-    dataKey('stories'),
+  writeData(
+    'stories',
     loadStories().filter((s) => s.heroId !== id),
   );
   deleteColoring(id);
@@ -121,30 +201,30 @@ type ColoringStore = Record<string, string>;
 const coloringKey = (heroId: string, variant: number) => `${heroId}|${variant}`;
 
 export function loadColoring(heroId: string, variant: number): string | null {
-  const store = readJson<ColoringStore>(dataKey('coloring'), {});
+  const store = readData<ColoringStore>('coloring', {});
   const url = store && typeof store === 'object' ? store[coloringKey(heroId, variant)] : undefined;
   return typeof url === 'string' && url.startsWith('data:image/') ? url : null;
 }
 
 /** Saves the line art; older variants of the same hero are dropped. Returns false when storage is full. */
 export function saveColoring(heroId: string, variant: number, url: string): boolean {
-  const store = readJson<ColoringStore>(dataKey('coloring'), {});
+  const store = readData<ColoringStore>('coloring', {});
   const next = Object.fromEntries(Object.entries(store ?? {}).filter(([k]) => !k.startsWith(`${heroId}|`)));
   next[coloringKey(heroId, variant)] = url;
   sync?.coloringSaved(heroId, variant, url);
-  return writeJson(dataKey('coloring'), next);
+  return writeData('coloring', next);
 }
 
 export function deleteColoring(heroId: string): void {
-  const store = readJson<ColoringStore>(dataKey('coloring'), {});
+  const store = readData<ColoringStore>('coloring', {});
   if (!store || typeof store !== 'object') return;
-  writeJson(dataKey('coloring'), Object.fromEntries(Object.entries(store).filter(([k]) => !k.startsWith(`${heroId}|`))));
+  writeData('coloring', Object.fromEntries(Object.entries(store).filter(([k]) => !k.startsWith(`${heroId}|`))));
 }
 
 /* ---------- Stories ---------- */
 
 export function loadStories(heroId?: string): Story[] {
-  const list = readJson<unknown>(dataKey('stories'), []);
+  const list = readData<unknown>('stories', []);
   const stories = Array.isArray(list) ? (list as Story[]) : [];
   return heroId ? stories.filter((s) => s.heroId === heroId) : stories;
 }
@@ -152,13 +232,13 @@ export function loadStories(heroId?: string): Story[] {
 export function saveStory(story: Story): boolean {
   const rest = loadStories().filter((s) => s.id !== story.id);
   sync?.storySaved(story);
-  return writeJson(dataKey('stories'), [story, ...rest]);
+  return writeData('stories', [story, ...rest]);
 }
 
 export function deleteStory(id: string): boolean {
   sync?.storyDeleted(id);
-  return writeJson(
-    dataKey('stories'),
+  return writeData(
+    'stories',
     loadStories().filter((s) => s.id !== id),
   );
 }
@@ -188,7 +268,7 @@ export interface Backup {
 
 /** Everything the child made (heroes, books, saved coloring pages). Settings stay on this device. */
 export function createBackup(now = new Date()): Backup {
-  const coloring = readJson<Record<string, string>>(dataKey('coloring'), {});
+  const coloring = readData<Record<string, string>>('coloring', {});
   return {
     format: BACKUP_FORMAT,
     version: 1,
@@ -234,15 +314,15 @@ export function restoreBackup(text: string): RestoreResult {
   const incomingStoryIds = new Set(stories.map((s) => s.id));
   const mergedHeroes = [...heroes, ...loadHeroes().filter((h) => !incomingIds.has(h.id))];
   const mergedStories = [...stories, ...loadStories().filter((s) => !incomingStoryIds.has(s.id))];
-  if (!writeJson(dataKey('heroes'), mergedHeroes) || !writeJson(dataKey('stories'), mergedStories)) {
+  if (!writeData('heroes', mergedHeroes) || !writeData('stories', mergedStories)) {
     return { ok: false, heroes: 0, stories: 0, error: 'full' };
   }
   if (isObject(data.coloring)) {
-    const current = readJson<Record<string, string>>(dataKey('coloring'), {});
+    const current = readData<Record<string, string>>('coloring', {});
     const incoming = Object.fromEntries(
       Object.entries(data.coloring).filter(([k, v]) => typeof v === 'string' && v.startsWith('data:image/') && incomingIds.has(k.split('|')[0])),
     );
-    writeJson(dataKey('coloring'), { ...(isObject(current) ? current : {}), ...incoming }); // best effort
+    writeData('coloring', { ...(isObject(current) ? current : {}), ...incoming }); // best effort
   }
   return { ok: true, heroes: heroes.length, stories: stories.length };
 }

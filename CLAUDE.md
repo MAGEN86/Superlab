@@ -8,7 +8,8 @@ turn the hero into an illustrated story or a short video.
 - Tailwind CSS v4 (via `@tailwindcss/vite`, theme tokens in `src/index.css` `@theme`, no tailwind.config)
 - `lucide-react` icons, `framer-motion` animations
 - Vitest + jsdom + Testing Library (`npm run test`), ESLint 10 flat config (`npm run lint`)
-- Persistence: `localStorage` only, always through `src/services/storage.ts`
+- Persistence: IndexedDB for heroes / stories / coloring (no 5 MB ceiling; `localDb.ts`) + `localStorage` for
+  settings – always through `src/services/storage.ts` (sync API over a memory copy; `hydrateStorage()` before the lab opens)
 - AI: `src/services/aiService.ts` – Gemini (text / Imagen / Veo) or OpenAI, with a full **Mock Mode**
 
 > TypeScript is pinned to `~6.0` because `typescript-eslint` does not support TS 7 yet. Don't bump it
@@ -37,8 +38,9 @@ src/
   config/features.ts     Feature switches (video frozen)
   types/hero.ts          Core types: Hero, HeroDraft, CharacterBible, Story, StoryPage, VideoClip…
   services/
-    storage.ts           localStorage helper (heroes, stories, settings, saved coloring pages) – the ONLY place touching
-                         localStorage. Per-user scope + sync hooks; createBackup / restoreBackup kept (no UI now)
+    storage.ts           Storage helper (heroes, stories, settings, saved coloring pages) – the ONLY place touching
+                         localStorage / IndexedDB. Data in IndexedDB via localDb.ts (old localStorage data moved over once),
+                         loaded into memory by hydrateStorage(); localStorage fallback without IndexedDB (tests). Per-user scope + sync hooks; createBackup / restoreBackup kept (no UI now)
     auth.ts              Supabase Google sign-in, access state (off / signed-out / pending / approved), session token
     cloud.ts             Pull the user's data on sign-in, push every change (RLS-protected tables)
     aiService.ts         Public AI API; picks Live (Gemini/OpenAI) or Mock; step-by-step fallback to Mock
@@ -94,7 +96,7 @@ vercel.json              Vercel build + function settings
 Tests live next to the code they test as `*.test.ts(x)`.
 
 ## Architecture rules
-- Components never call `fetch` or `localStorage` directly – go through `services/`.
+- Components never call `fetch`, `localStorage` or `indexedDB` directly – go through `services/`.
 - `aiService` must work end-to-end with **no API keys**: Mock Mode is auto-enabled when keys are missing
   or when the parent-settings "מצב הדגמה" toggle is on.
 - Every hero stores a `characterBible` (English). All image/video prompts are built from it so the

@@ -67,7 +67,7 @@ async function rgbaOf(url: string, paper: boolean): Promise<Rgba> {
 
 const cache = new Map<string, Promise<LineArt>>();
 
-/** Ink mask → small black-on-white PNG (compresses to tens of KB, fits in localStorage). */
+/** Ink mask → small black-on-white PNG (compresses to tens of KB). */
 function linesToPng(lines: Uint8Array): string {
   const [c, ctx] = canvas(RES, RES);
   const img = ctx.createImageData(RES, RES);

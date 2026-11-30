@@ -1,6 +1,6 @@
 /**
- * Shrinks large AI images (often 1–2 MB PNG) to a small JPEG data URL so heroes fit in
- * localStorage (~5 MB). Falls back to the original on any failure or outside a real browser.
+ * Shrinks large AI images (often 1–2 MB PNG) to a small JPEG data URL so heroes stay light on the
+ * device and in the cloud. Falls back to the original on any failure or outside a real browser.
  */
 export async function compressImage(dataUrl: string, maxSize = 640, quality = 0.85): Promise<string> {
   if (!dataUrl.startsWith('data:image/') || dataUrl.startsWith('data:image/svg')) return dataUrl;

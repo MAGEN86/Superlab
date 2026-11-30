@@ -3,6 +3,7 @@ import { LogOut, RefreshCw } from 'lucide-react';
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { recheckAccess, signInWithGoogle, signOut, watchAccess, type AccessState, type LabUser } from '../services/auth';
 import { closeUserData, openUserData } from '../services/cloud';
+import { hydrateStorage } from '../services/storage';
 import { SecretLabBackdrop } from './ui/SecretLab';
 
 // The lab itself loads after the door (keeps the first download small).
@@ -122,8 +123,20 @@ function Loading({ text }: { text: string }) {
 export function AuthGate() {
   const [access, setAccess] = useState<AccessState>({ status: 'loading' });
   const [readyUser, setReadyUser] = useState<string | null>(null);
+  const [localReady, setLocalReady] = useState(false);
 
   useEffect(() => watchAccess(setAccess), []);
+
+  // No accounts (local development): just load this device's heroes.
+  const isLocal = access.status === 'off';
+  useEffect(() => {
+    if (!isLocal) return;
+    let alive = true;
+    void hydrateStorage().finally(() => alive && setLocalReady(true));
+    return () => {
+      alive = false;
+    };
+  }, [isLocal]);
 
   // Approved → load this user's heroes from the cloud before showing the lab.
   const approvedId = access.status === 'approved' ? access.user.id : null;
@@ -139,6 +152,7 @@ export function AuthGate() {
     };
   }, [approvedId]);
 
+  if (access.status === 'off' && !localReady) return <Loading text="פותחים את המעבדה..." />;
   if (access.status === 'off') return <Suspense fallback={<Loading text="פותחים את המעבדה..." />}><App /></Suspense>;
   if (access.status === 'loading') return <Loading text="פותחים את דלת המעבדה..." />;
   if (access.status === 'signed-out') return <SignInScreen />;
