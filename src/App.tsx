@@ -1,10 +1,11 @@
 import { AnimatePresence, motion } from 'framer-motion';
-import { FlaskConical, Images, LogOut, Megaphone, ShieldCheck, Volume2, VolumeX } from 'lucide-react';
+import { FlaskConical, Images, Megaphone, ShieldCheck, Volume2, VolumeX } from 'lucide-react';
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { Creator } from './components/Creator/Creator';
 import { Gallery } from './components/Gallery/Gallery';
 import { HeroCard } from './components/HeroCard/HeroCard';
 import { FloatingDecor } from './components/ui/FloatingDecor';
+import { AccountChip } from './components/ui/AccountChip';
 import { CreditBalance } from './components/ui/CreditCost';
 import { LabLoader } from './components/ui/LabLoader';
 import { SecretLabBackdrop } from './components/ui/SecretLab';
@@ -93,7 +94,8 @@ export default function App({ account }: AppProps = {}) {
     }
   };
 
-  const navButton = (target: 'create' | 'gallery', label: string, icon: ReactNode) => {
+  /** `short` = what phones show next to the icon ('' = icon only); the full label is the accessible name. */
+  const navButton = (target: 'create' | 'gallery', label: string, icon: ReactNode, short = '') => {
     const active = view.name === target;
     return (
       <button
@@ -103,12 +105,14 @@ export default function App({ account }: AppProps = {}) {
           setView(target === 'create' ? { name: 'create' } : { name: 'gallery' });
         }}
         aria-current={active ? 'page' : undefined}
-        className={`flex min-h-[52px] items-center gap-2 rounded-2xl border-[3px] border-lab-ink px-3 text-base font-bold shadow-pop-sm transition-transform active:translate-y-0.5 sm:px-4 sm:text-lg ${
+        aria-label={label}
+        className={`flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-2xl border-[3px] border-lab-ink px-2 text-base font-bold shadow-pop-sm transition-transform active:translate-y-0.5 sm:min-h-[52px] sm:min-w-[52px] sm:px-4 sm:text-lg ${
           active ? 'bg-lab-yellow text-lab-ink' : 'bg-white text-lab-ink'
         }`}
       >
         {icon}
-        {label}
+        <span className="hidden lg:inline">{label}</span>
+        {short && <span className="lg:hidden">{short}</span>}
       </button>
     );
   };
@@ -118,41 +122,44 @@ export default function App({ account }: AppProps = {}) {
       <FloatingDecor />
       {view.name === 'create' && <SecretLabBackdrop />}
       <header className="sticky top-0 z-40 border-b-[3px] border-lab-neon/60 bg-lab-night/95 text-white shadow-[0_4px_24px_rgb(34_211_238_/_0.25)] backdrop-blur">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3">
-          <button type="button" onClick={() => setView({ name: 'create' })} className="flex items-center gap-2 text-start">
+        {/* One row: navigation on the start side, the lab's name in the middle, the user's things on the end side. */}
+        <div className="mx-auto grid max-w-7xl grid-cols-[1fr_auto_1fr] items-center gap-1 px-2 py-2 sm:gap-3 sm:px-4">
+          <nav className="flex items-center gap-1 justify-self-start sm:gap-2" aria-label="ניווט ראשי">
+            {navButton('create', 'מעבדה', <span aria-hidden>🧪</span>)}
+            {navButton('gallery', `גלריה (${heroes.length})`, <Images className="size-5" aria-hidden />, String(heroes.length))}
+          </nav>
+
+          <button type="button" onClick={() => setView({ name: 'create' })} className="flex items-center justify-center gap-2" aria-label="מעבדת גיבורי-העל – למעבדה">
             <motion.span
               aria-hidden
               animate={{ rotate: [0, -12, 12, -6, 0] }}
               transition={{ duration: 1.4, repeat: Infinity, repeatDelay: 4 }}
               className="inline-flex"
             >
-              <FlaskConical className="size-9 text-lab-neon drop-shadow-[0_0_8px_rgb(34_211_238_/_0.8)]" />
+              <FlaskConical className="size-8 text-lab-neon drop-shadow-[0_0_8px_rgb(34_211_238_/_0.8)] sm:size-9" />
             </motion.span>
-            <span className="font-display text-2xl font-black text-white drop-shadow-[0_0_10px_rgb(168_85_247_/_0.7)] sm:text-3xl">מעבדת גיבורי-העל</span>
+            <span className="font-display hidden whitespace-nowrap text-2xl font-black text-white drop-shadow-[0_0_10px_rgb(168_85_247_/_0.7)] md:inline lg:text-3xl">
+              מעבדת גיבורי-העל
+            </span>
           </button>
-          <nav className="flex items-center gap-2" aria-label="ניווט ראשי">
+
+          <div className="flex items-center gap-1 justify-self-end sm:gap-2">
             {mock && (
-              <span className="hidden rounded-full bg-lab-orange/25 px-3 py-1 text-sm font-bold text-orange-200 md:inline" title="אין מפתחות API – הכל עובד בהדגמה">
+              <span className="hidden rounded-full bg-lab-orange/25 px-3 py-1 text-sm font-bold text-orange-200 xl:inline" title="אין מפתחות API – הכל עובד בהדגמה">
                 🎭 מצב הדגמה
               </span>
             )}
             <CreditBalance />
-            {navButton('create', 'מעבדה', <span aria-hidden>🧪</span>)}
             <button
               type="button"
               onClick={() => updateSettings({ ...settings, sounds: !settings.sounds })}
               aria-pressed={settings.sounds}
               aria-label={settings.sounds ? 'להשתיק צלילים' : 'להפעיל צלילים'}
               title={settings.sounds ? 'להשתיק צלילים' : 'להפעיל צלילים'}
-              className="flex size-[52px] items-center justify-center rounded-2xl border-[3px] border-lab-neon/50 bg-white/10 text-white hover:bg-white/20"
+              className="flex size-11 items-center justify-center rounded-2xl border-[3px] border-lab-neon/50 bg-white/10 text-white hover:bg-white/20 sm:size-[52px]"
             >
               {settings.sounds ? <Volume2 className="size-6" aria-hidden /> : <VolumeX className="size-6 text-white/60" aria-hidden />}
             </button>
-            {navButton(
-              'gallery',
-              `גלריה (${heroes.length})`,
-              <Images className="size-5" aria-hidden />,
-            )}
             {showAdmin && (
               <button
                 type="button"
@@ -160,35 +167,15 @@ export default function App({ account }: AppProps = {}) {
                 aria-current={view.name === 'admin' ? 'page' : undefined}
                 aria-label="דף ניהול"
                 title="דף ניהול"
-                className={`flex size-[52px] items-center justify-center rounded-2xl border-[3px] ${
+                className={`flex size-11 items-center justify-center rounded-2xl border-[3px] sm:size-[52px] ${
                   view.name === 'admin' ? 'border-lab-ink bg-lab-yellow text-lab-ink' : 'border-lab-neon/50 bg-white/10 text-white hover:bg-white/20'
                 }`}
               >
                 <ShieldCheck className="size-6" aria-hidden />
               </button>
             )}
-            {account && (
-              <span className="flex items-center gap-1 rounded-2xl border-[3px] border-lab-neon/50 bg-white/10 p-1 ps-2">
-                {account.user.avatarUrl ? (
-                  <img src={account.user.avatarUrl} alt="" referrerPolicy="no-referrer" className="size-9 rounded-full border-2 border-white/70" />
-                ) : (
-                  <span className="text-2xl" aria-hidden>
-                    🧑‍🔬
-                  </span>
-                )}
-                <span className="hidden max-w-[9rem] truncate text-sm font-bold lg:inline">{account.user.name}</span>
-                <button
-                  type="button"
-                  onClick={account.onSignOut}
-                  aria-label="התנתקות"
-                  title="התנתקות"
-                  className="flex size-10 items-center justify-center rounded-xl text-white hover:bg-white/20"
-                >
-                  <LogOut className="size-5" aria-hidden />
-                </button>
-              </span>
-            )}
-          </nav>
+            {account && <AccountChip user={account.user} onSignOut={account.onSignOut} />}
+          </div>
         </div>
       </header>
 

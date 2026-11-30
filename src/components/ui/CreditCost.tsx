@@ -19,7 +19,7 @@ export function CreditBalance() {
   if (credits === null) return null;
   return (
     <span
-      className={`flex min-h-[52px] items-center gap-1 rounded-2xl border-[3px] px-3 text-lg font-black ${
+      className={`flex min-h-11 items-center gap-1 rounded-2xl border-[3px] px-2 text-lg font-black sm:min-h-[52px] sm:px-3 ${
         credits > 0 ? 'border-lab-yellow/80 bg-lab-yellow/15 text-lab-yellow' : 'border-lab-orange bg-lab-orange/20 text-orange-200'
       }`}
       title="קרדיטים: כל ציור של ה-AI עולה קרדיט"
