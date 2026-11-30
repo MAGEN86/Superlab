@@ -24,7 +24,7 @@ export function LabGuide({ tips }: LabGuideProps) {
           setState((s) => ({ ...s, index: s.index + 1 }));
         }}
         aria-label="פרופסור ינשופי – עוד טיפ"
-        className="relative shrink-0 text-6xl leading-none sm:text-7xl"
+        className="relative shrink-0 text-5xl leading-none sm:text-7xl"
         animate={reduceMotion ? undefined : { y: [0, -6, 0], rotate: [0, -4, 4, 0] }}
         transition={{ duration: 2.6, repeat: Infinity, ease: 'easeInOut' }}
         whileTap={{ scale: 0.85, rotate: 12 }}
@@ -42,7 +42,7 @@ export function LabGuide({ tips }: LabGuideProps) {
           exit={{ scale: 0.9, opacity: 0 }}
           transition={{ type: 'spring', stiffness: 400, damping: 24 }}
           aria-live="polite"
-          className="relative mb-3 rounded-3xl rounded-es-none border-[3px] border-lab-ink bg-white px-4 py-2 text-base font-bold shadow-pop-sm sm:text-lg"
+          className="relative mb-2 rounded-3xl rounded-es-none border-[3px] border-lab-ink bg-white px-3 py-1.5 text-sm font-bold shadow-pop-sm sm:mb-3 sm:px-4 sm:py-2 sm:text-lg"
         >
           <span className="text-lab-purple">פרופסור ינשופי: </span>
           {tip}

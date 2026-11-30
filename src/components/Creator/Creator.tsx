@@ -102,7 +102,7 @@ export function Creator({ initial, onLaunch }: CreatorProps) {
         : `⬆️ ראש של ${b.nameHe} · ⬇️ גוף של ${a.nameHe}`;
 
   return (
-    <div className="mx-auto flex max-w-4xl flex-col gap-5">
+    <div className="mx-auto flex max-w-4xl flex-col gap-3 sm:gap-5">
       <SecretLabSign />
       {/* Progress: tap a done step to go back */}
       <ol className="flex items-center justify-center gap-2 sm:gap-4" aria-label="שלבי היצירה">
@@ -132,7 +132,7 @@ export function Creator({ initial, onLaunch }: CreatorProps) {
       <LabGuide tips={STEPS[step].tips} />
 
       <section className="card-comic overflow-hidden p-4 sm:p-6">
-        <h2 className="font-display mb-5 text-center text-3xl font-black sm:text-4xl">
+        <h2 className="font-display mb-3 text-center text-2xl font-black sm:mb-5 sm:text-4xl">
           <span aria-hidden>{STEPS[step].emoji}</span> {STEPS[step].title}
         </h2>
 
@@ -310,8 +310,8 @@ export function Creator({ initial, onLaunch }: CreatorProps) {
         </AnimatePresence>
       </section>
 
-      {/* Navigation – "back" on the right, "next" on the left (RTL) */}
-      <div className="flex items-center justify-between gap-3">
+      {/* Navigation – "back" on the right, "next" on the left (RTL). Sticky: always reachable on phones too. */}
+      <div className="sticky bottom-[max(0.5rem,env(safe-area-inset-bottom))] z-30 flex items-center justify-between gap-3 rounded-3xl bg-lab-night/75 p-2 shadow-soft backdrop-blur">
         {step > 0 ? (
           <Button3D variant="white" onClick={() => goTo(step - 1)}>
             <ArrowRight className="size-6" aria-hidden />

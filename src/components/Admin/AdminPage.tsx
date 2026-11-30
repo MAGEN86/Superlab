@@ -148,7 +148,7 @@ export function AdminPage() {
       {tab === 'settings' && <SettingsEditor draft={draft} onChange={setDraft} />}
 
       {(tab === 'content' || tab === 'settings') && (
-        <div className="sticky bottom-3 z-30 flex flex-wrap items-center justify-center gap-3 rounded-3xl border-[3px] border-lab-ink bg-lab-night/95 p-3 text-white shadow-soft">
+        <div className="sticky bottom-[max(0.5rem,env(safe-area-inset-bottom))] z-30 flex flex-wrap items-center justify-center gap-3 rounded-3xl border-[3px] border-lab-ink bg-lab-night/95 p-3 text-white shadow-soft">
           <span className="font-bold" role="status">
             {saving === 'busy'
               ? '⏳ שומרים...'

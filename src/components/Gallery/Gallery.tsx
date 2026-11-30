@@ -37,8 +37,9 @@ export function Gallery({ heroes, onOpen, onAdventure, onDelete, onCreate }: Gal
 
   return (
     <div className="flex flex-col gap-5">
-      <h2 className="font-display text-3xl font-black">🖼️ הגיבורים שלי ({heroes.length})</h2>
-      <ul className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+      <h2 className="font-display text-2xl font-black sm:text-3xl">🖼️ הגיבורים שלי ({heroes.length})</h2>
+      {/* Two per row already on phones – more heroes on one screen */}
+      <ul className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-3">
         <AnimatePresence>
           {heroes.map((hero) => (
             <motion.li
@@ -48,7 +49,7 @@ export function Gallery({ heroes, onOpen, onAdventure, onDelete, onCreate }: Gal
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0.5, opacity: 0, rotate: -10 }}
               transition={{ type: 'spring', stiffness: 300, damping: 20 }}
-              className="card-comic flex flex-col gap-3 p-3"
+              className="card-comic flex min-w-0 flex-col gap-2 p-2 sm:gap-3 sm:p-3"
             >
               <button
                 type="button"
@@ -56,21 +57,21 @@ export function Gallery({ heroes, onOpen, onAdventure, onDelete, onCreate }: Gal
                 className="flex flex-col gap-2"
                 aria-label={`פתח את הכרטיס של ${hero.name}`}
               >
-                <span className="font-display rounded-xl border-2 border-lab-ink bg-lab-yellow px-2 py-1 text-xl font-black">{hero.name}</span>
+                <span className="font-display truncate rounded-xl border-2 border-lab-ink bg-lab-yellow px-2 py-1 text-base font-black sm:text-xl">{hero.name}</span>
                 <span className="overflow-hidden rounded-2xl">
                   <img src={hero.imageUrl} alt="" className="aspect-square w-full object-cover transition-transform hover:scale-105" />
                 </span>
               </button>
-              <p className="text-center text-lg font-bold">
+              <p className="truncate text-center text-sm font-bold sm:text-lg">
                 {hero.animals[0].emoji} {hero.animals[0].nameHe} ➕ {hero.animals[1].emoji} {hero.animals[1].nameHe}
               </p>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2 sm:flex-nowrap">
                 {features.story && (
-                  <Button3D variant="pink" onClick={() => onAdventure(hero)} className="flex-1">
+                  <Button3D variant="pink" onClick={() => onAdventure(hero)} className="basis-full px-2 sm:flex-1 sm:basis-auto">
                     📖 סיפור
                   </Button3D>
                 )}
-                <DownloadButton label="הורדה" compact onDownload={() => downloadHeroImage(hero)} />
+                <DownloadButton label="הורדה" compact className="flex-1 px-2 sm:flex-none sm:px-5" onDownload={() => downloadHeroImage(hero)} />
                 {confirmId === hero.id ? (
                   <Button3D
                     variant="orange"
@@ -80,11 +81,12 @@ export function Gallery({ heroes, onOpen, onAdventure, onDelete, onCreate }: Gal
                     }}
                     onBlur={() => setConfirmId(null)}
                     aria-label={`בטוח? למחוק את ${hero.name}`}
+                    className="flex-1 px-2 sm:flex-none sm:px-5"
                   >
                     בטוח? 🗑️
                   </Button3D>
                 ) : (
-                  <Button3D variant="white" onClick={() => setConfirmId(hero.id)} aria-label={`מחק את ${hero.name}`}>
+                  <Button3D variant="white" onClick={() => setConfirmId(hero.id)} aria-label={`מחק את ${hero.name}`} className="flex-1 px-2 sm:flex-none sm:px-5">
                     <Trash2 className="size-6" aria-hidden />
                   </Button3D>
                 )}

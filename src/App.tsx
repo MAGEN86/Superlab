@@ -121,7 +121,7 @@ export default function App({ account }: AppProps = {}) {
     <div className="relative isolate min-h-screen pb-12">
       <FloatingDecor />
       {view.name === 'create' && <SecretLabBackdrop />}
-      <header className="sticky top-0 z-40 border-b-[3px] border-lab-neon/60 bg-lab-night/95 text-white shadow-[0_4px_24px_rgb(34_211_238_/_0.25)] backdrop-blur">
+      <header className="sticky top-0 z-40 border-b-[3px] pt-[env(safe-area-inset-top)] border-lab-neon/60 bg-lab-night/95 text-white shadow-[0_4px_24px_rgb(34_211_238_/_0.25)] backdrop-blur">
         {/* One row: navigation on the start side, the lab's name in the middle, the user's things on the end side. */}
         <div className="mx-auto grid max-w-7xl grid-cols-[1fr_auto_1fr] items-center gap-1 px-2 py-2 sm:gap-3 sm:px-4">
           <nav className="flex items-center gap-1 justify-self-start sm:gap-2" aria-label="ניווט ראשי">
@@ -129,7 +129,7 @@ export default function App({ account }: AppProps = {}) {
             {navButton('gallery', `גלריה (${heroes.length})`, <Images className="size-5" aria-hidden />, String(heroes.length))}
           </nav>
 
-          <button type="button" onClick={() => setView({ name: 'create' })} className="flex items-center justify-center gap-2" aria-label="מעבדת גיבורי-העל – למעבדה">
+          <button type="button" onClick={() => setView({ name: 'create' })} className="flex min-h-11 min-w-11 items-center justify-center gap-2" aria-label="מעבדת גיבורי-העל – למעבדה">
             <motion.span
               aria-hidden
               animate={{ rotate: [0, -12, 12, -6, 0] }}

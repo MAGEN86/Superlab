@@ -19,7 +19,7 @@ function LabDoor({ children }: { children: ReactNode }) {
         initial={{ scale: 0.9, opacity: 0 }}
         animate={{ scale: 1, opacity: 1 }}
         transition={{ type: 'spring', stiffness: 260, damping: 22 }}
-        className="relative flex w-full max-w-md flex-col items-center gap-5 rounded-3xl border-[3px] border-cyan-300/70 bg-[#0b1026]/85 p-8 text-center text-white shadow-[0_0_40px_rgb(34_211_238_/_0.35)]"
+        className="relative flex w-full max-w-md flex-col items-center gap-5 rounded-3xl border-[3px] border-cyan-300/70 bg-[#0b1026]/85 p-6 sm:p-8 text-center text-white shadow-[0_0_40px_rgb(34_211_238_/_0.35)]"
       >
         <span className="absolute -top-3 -start-4 rotate-12 rounded-md border-2 border-red-500 bg-red-500/15 px-2 text-sm font-black text-red-400">
           סודי ביותר

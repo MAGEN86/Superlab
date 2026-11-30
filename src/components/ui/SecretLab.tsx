@@ -96,13 +96,13 @@ export function SecretLabBackdrop() {
 /** Door sign at the top of the creator. */
 export function SecretLabSign() {
   return (
-    <div className="relative mx-auto flex w-fit items-center gap-3 rounded-2xl border-[3px] border-cyan-300/70 bg-[#0b1026]/80 px-5 py-2 text-cyan-100 shadow-[0_0_24px_rgb(34_211_238_/_0.35)]">
-      <span className="text-3xl" aria-hidden>
+    <div className="relative mx-auto flex w-fit items-center gap-2 rounded-2xl border-[3px] border-cyan-300/70 bg-[#0b1026]/80 px-4 py-1.5 text-cyan-100 shadow-[0_0_24px_rgb(34_211_238_/_0.35)] sm:gap-3 sm:px-5 sm:py-2">
+      <span className="text-2xl sm:text-3xl" aria-hidden>
         🔐
       </span>
       <div className="text-start">
         <p className="font-display text-xl font-black tracking-wide sm:text-2xl">המעבדה הסודית</p>
-        <p className="text-sm font-bold text-cyan-200/80">כניסה למדענים צעירים בלבד</p>
+        <p className="hidden text-sm font-bold text-cyan-200/80 sm:block">כניסה למדענים צעירים בלבד</p>
       </div>
       <span className="absolute -top-3 -start-6 rotate-12 rounded-md border-2 border-red-500 bg-red-500/15 px-2 text-sm font-black text-red-400">
         סודי ביותר

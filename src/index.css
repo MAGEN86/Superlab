@@ -47,6 +47,15 @@
   button {
     cursor: pointer;
   }
+
+  /* Phones: a quick double tap on a button must not zoom the page (kids tap fast). */
+  button,
+  a,
+  label,
+  [role='button'],
+  [role='tab'] {
+    touch-action: manipulation;
+  }
 }
 
 @layer components {

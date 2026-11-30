@@ -47,7 +47,7 @@ export function AnimalGrid({ value, onChange }: AnimalGridProps) {
       aria-label={animal ? `הסר את ${animal.nameHe}` : `חיה ${index + 1} – עוד לא נבחרה`}
       animate={{ scale: activeSlot === index ? 1.06 : 1 }}
       transition={{ type: 'spring', stiffness: 300, damping: 20 }}
-      className={`relative flex size-28 flex-col items-center justify-center rounded-full border-[4px] sm:size-32 ${
+      className={`relative flex size-24 flex-col items-center justify-center rounded-full border-[4px] sm:size-32 ${
         animal ? 'border-lab-ink bg-lab-yellow shadow-pop' : 'border-dashed border-lab-ink/40 bg-white'
       } ${activeSlot === index ? 'ring-4 ring-lab-purple' : ''}`}
     >

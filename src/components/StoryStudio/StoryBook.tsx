@@ -236,14 +236,16 @@ export function StoryBook({ story, hero, onNewStory, onBack }: StoryBookProps) {
     <div className="mx-auto flex w-full flex-col gap-3">
       <div ref={bookRef} className={`flex flex-col gap-3 ${fullscreen.active ? 'justify-center bg-lab-cream p-4' : ''}`}>
         {/* Toolbar: back · read aloud · page label · fullscreen */}
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <Button3D variant="white" onClick={onBack} aria-label="חזרה">
+        {/* One row on phones too: compact buttons, the page label shrinks. */}
+        <div className="flex items-center justify-between gap-2">
+          <Button3D variant="white" onClick={onBack} aria-label="חזרה" className="px-3 sm:px-5">
             <ArrowRight className="size-6" aria-hidden />
             <span className="hidden sm:inline">חזרה</span>
           </Button3D>
-          <div className="flex items-center gap-3">
+          <div className="flex min-w-0 items-center gap-2 sm:gap-3">
             {readAloud && (
             <Button3D
+              className="whitespace-nowrap px-3 sm:px-5"
               variant={speaking || loading ? 'orange' : 'sky'}
               onClick={() => (speaking || loading ? stop() : speak(current.speak))}
               disabled={!supported}
@@ -260,12 +262,13 @@ export function StoryBook({ story, hero, onNewStory, onBack }: StoryBookProps) {
               {loading ? 'מכין קול...' : speaking ? 'עצור' : 'הקרא לי'}
             </Button3D>
             )}
-            <span className="rounded-full bg-white px-3 py-1 text-base font-black text-lab-ink/70 shadow-sm" aria-live="polite">
+            {/* Phones show the page number on the page itself (1 / 3). */}
+            <span className="hidden truncate rounded-full bg-white px-3 py-1 text-base font-black text-lab-ink/70 shadow-sm sm:inline" aria-live="polite">
               {current.label}
             </span>
           </div>
           {fullscreen.supported ? (
-            <Button3D variant="white" onClick={fullscreen.toggle} aria-label={fullscreen.active ? 'יציאה ממסך מלא' : 'מסך מלא'}>
+            <Button3D variant="white" onClick={fullscreen.toggle} aria-label={fullscreen.active ? 'יציאה ממסך מלא' : 'מסך מלא'} className="px-3 sm:px-5">
               {fullscreen.active ? <Minimize2 className="size-6" aria-hidden /> : <Maximize2 className="size-6" aria-hidden />}
               <span className="hidden sm:inline">{fullscreen.active ? 'יציאה' : 'מסך מלא'}</span>
             </Button3D>
