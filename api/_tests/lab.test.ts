@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { allowedModels, approveSignature, escapeHtml, handleLab, resetLabState, type LabEnv } from '../lab.ts';
+import { allowedModels, approveSignature, escapeHtml, handleLab, resetLabState, sanitizeConfig, type LabEnv } from '../lab.ts';
 
 const ENV: LabEnv = {
   GEMINI_API_KEY: 'gemini-secret',
@@ -20,6 +20,8 @@ interface FakeDb {
   profiles: Record<string, { approved: boolean; notified_at: string | null; email: string; name: string }>;
   telegram: { text: string; url: string }[];
   google: string[];
+  activity: { user_id: string; kind: string; detail: string | null }[];
+  config: unknown;
 }
 
 /** Fake Supabase + Telegram + Google behind one fetch. */
@@ -46,6 +48,25 @@ function fakeServices(db: FakeDb) {
       }
       return Response.json(db.profiles[id] ? [db.profiles[id]] : []);
     }
+    if (url === 'https://db.test/rest/v1/activity') {
+      expect(headers.apikey).toBe('service-secret');
+      db.activity.push(JSON.parse(init?.body as string));
+      return new Response(null, { status: 201 });
+    }
+    if (url === 'https://db.test/rest/v1/rpc/images_today') {
+      const { uid } = JSON.parse(init?.body as string);
+      return Response.json(db.activity.filter((a) => a.user_id === uid && a.kind === 'ai-image').length);
+    }
+    if (url === 'https://db.test/rest/v1/rpc/admin_overview') return Response.json({ users: 2 });
+    if (url === 'https://db.test/rest/v1/rpc/admin_user_stats') return Response.json([{ id: 'kid-1' }]);
+    if (url.startsWith('https://db.test/rest/v1/app_config')) {
+      expect(headers.apikey).toBe('service-secret');
+      if (init?.method === 'POST') {
+        db.config = JSON.parse(init.body as string).value;
+        return new Response(null, { status: 201 });
+      }
+      return Response.json(db.config ? [{ value: db.config }] : []);
+    }
     if (url.startsWith('https://api.telegram.org/botbot-token/sendMessage')) {
       const body = JSON.parse(init?.body as string);
       db.telegram.push({ text: body.text, url: body.reply_markup.inline_keyboard[0][0].url });
@@ -71,6 +92,8 @@ const freshDb = (): FakeDb => ({
   },
   telegram: [],
   google: [],
+  activity: [],
+  config: null,
 });
 
 const req = (path: string, init: RequestInit & { token?: string } = {}) =>
@@ -194,5 +217,70 @@ describe('lab server – open mode (accounts not set up yet)', () => {
       deps,
     );
     expect(res.status).toBe(401);
+  });
+});
+
+describe('lab server – config and the owner’s admin page', () => {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  type Json = any;
+  const call = (path: string, token?: string, body?: unknown) =>
+    handleLab(req(path, { method: body === undefined ? 'GET' : 'POST', token, body: body === undefined ? undefined : JSON.stringify(body) }), ENV, deps);
+
+  it('serves the config to everyone and tells only the owner that they are the admin', async () => {
+    const anon: Json = await (await call('/api/lab?action=config')).json();
+    expect(anon.admin).toBe(false);
+    expect(anon.config.features).toEqual({ story: true, coloring: true, readAloud: true });
+    expect(anon.config.limits.imagesPerUserPerDay).toBe(2); // MAX_IMAGES_PER_DAY
+    expect(((await (await call('/api/lab?action=config', 'kid-token')).json()) as Json).admin).toBe(false);
+    expect(((await (await call('/api/lab?action=config', 'owner-token')).json()) as Json).admin).toBe(true); // email case does not matter
+  });
+
+  it('admin actions: signed-out 401, other users 403, the owner 200', async () => {
+    db.profiles['kid-1'].approved = true;
+    expect((await call('/api/lab?action=admin-overview')).status).toBe(401);
+    expect((await call('/api/lab?action=admin-overview', 'kid-token')).status).toBe(403);
+    expect((await call('/api/lab?action=admin-config', 'kid-token', { announcement: 'hacked' })).status).toBe(403);
+    expect((await call('/api/lab?action=admin-access', 'kid-token', { user: 'owner-1', approved: false })).status).toBe(403);
+    expect(db.config).toBeNull();
+    const ok = await call('/api/lab?action=admin-overview', 'owner-token');
+    expect(ok.status).toBe(200);
+    expect(await ok.json()).toMatchObject({ overview: { users: 2 }, users: [{ id: 'kid-1' }], adminId: 'owner-1' });
+  });
+
+  it('the owner saves a validated config; the AI limits follow it', async () => {
+    db.profiles['kid-1'].approved = true;
+    const res = await call('/api/lab?action=admin-config', 'owner-token', {
+      catalog: { animals: { added: [{ id: 'custom-red-panda-ab12', labelHe: 'פנדה אדומה', labelEn: 'red panda', emoji: '🐼' }, { id: 'BAD ID', labelHe: 'x', labelEn: 'x', emoji: 'x' }], hidden: ['lion'] } },
+      limits: { imagesPerUserPerDay: 1, requestsPerMinute: 99999 },
+      announcement: '<b>שלום</b>',
+    });
+    const saved = ((await res.json()) as Json).config;
+    expect(saved.catalog.animals.added.map((a: { id: string }) => a.id)).toEqual(['custom-red-panda-ab12']);
+    expect(saved.catalog.animals.hidden).toEqual(['lion']);
+    expect(saved.limits).toEqual({ imagesPerUserPerDay: 1, requestsPerMinute: 300 });
+    expect(saved.announcement).toBe('bשלום/b');
+    expect(db.activity.at(-1)).toMatchObject({ user_id: 'owner-1', kind: 'admin' });
+
+    // Per-user picture cap now 1 (counted from the activity log); every AI call is logged.
+    const pic = () => call('/api/lab?action=generate&model=gemini-image-model&method=generateContent', 'kid-token', JSON.parse(textBody));
+    expect((await pic()).status).toBe(200);
+    expect((await pic()).status).toBe(429);
+    expect(db.activity.filter((a) => a.user_id === 'kid-1').map((a) => a.kind)).toEqual(['ai-image']);
+  });
+
+  it('the owner approves or blocks other users, never themself', async () => {
+    expect((await call('/api/lab?action=admin-access', 'owner-token', { user: 'kid-1', approved: true })).status).toBe(400); // not a uuid
+    db.profiles['11111111-2222-3333-4444-555555555555'] = { approved: true, notified_at: null, email: 'b@test.com', name: 'B' };
+    const block = await call('/api/lab?action=admin-access', 'owner-token', { user: '11111111-2222-3333-4444-555555555555', approved: false });
+    expect(block.status).toBe(200);
+    expect(db.profiles['11111111-2222-3333-4444-555555555555'].approved).toBe(false);
+    expect(db.activity.at(-1)).toMatchObject({ kind: 'blocked' });
+  });
+
+  it('sanitizeConfig fills defaults for anything missing or wrong', () => {
+    const c = sanitizeConfig({ features: { story: 'yes', coloring: false }, catalog: { personality: { added: ['שמח 😀', 'שמח 😀', 42] } } }, ENV);
+    expect(c.features).toEqual({ story: true, coloring: false, readAloud: true });
+    expect(c.catalog.personality.added).toEqual(['שמח 😀']);
+    expect(c.catalog.gear).toEqual({ added: [], hidden: [] });
   });
 });

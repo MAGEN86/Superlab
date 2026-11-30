@@ -2,6 +2,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { useEffect, useState } from 'react';
 import { Pencil, RefreshCw } from 'lucide-react';
 import { OUTFIT, POWERS } from '../../data/options';
+import { useAppConfig } from '../../hooks/useAppConfig';
 import { downloadHeroImage } from '../../services/download';
 import type { Hero } from '../../types/hero';
 import { Button3D } from '../ui/Button3D';
@@ -37,6 +38,8 @@ const ACTIVITIES: readonly { id: HeroActivity; emoji: string; label: string; hin
  * Heroes are saved automatically.
  */
 export function HeroCard({ hero, onActivity, onRegenerate, onEdit }: HeroCardProps) {
+  const { features } = useAppConfig();
+  const activities = ACTIVITIES.filter((a) => (a.id === 'story' ? features.story : features.coloring));
   const reduceMotion = useReducedMotion();
   const [ask, setAsk] = useState<'redraw' | 'edit' | null>(null);
   const [a, b] = hero.animals;
@@ -91,8 +94,8 @@ export function HeroCard({ hero, onActivity, onRegenerate, onEdit }: HeroCardPro
       {/* What next? */}
       <section className="flex w-full max-w-4xl flex-col gap-3" aria-label="מה עושים עם הגיבור?">
         <h3 className="font-display text-center text-2xl font-black sm:text-3xl">🎉 מה עושים עכשיו עם {hero.name}?</h3>
-        <div className="grid grid-cols-2 gap-3 sm:gap-4">
-          {ACTIVITIES.map((act, i) => (
+        <div className={`grid gap-3 sm:gap-4 ${activities.length > 1 ? 'grid-cols-2' : 'grid-cols-1'}`}>
+          {activities.map((act, i) => (
             <motion.button
               key={act.id}
               type="button"

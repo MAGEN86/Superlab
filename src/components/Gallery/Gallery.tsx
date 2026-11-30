@@ -1,6 +1,7 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { Trash2 } from 'lucide-react';
 import { useState } from 'react';
+import { useAppConfig } from '../../hooks/useAppConfig';
 import { downloadHeroImage } from '../../services/download';
 import type { Hero } from '../../types/hero';
 import { DownloadButton } from '../ui/DownloadButton';
@@ -16,6 +17,7 @@ interface GalleryProps {
 
 /** Grid of saved heroes with open / adventure / two-step delete. */
 export function Gallery({ heroes, onOpen, onAdventure, onDelete, onCreate }: GalleryProps) {
+  const { features } = useAppConfig();
   const [confirmId, setConfirmId] = useState<string | null>(null);
 
   if (heroes.length === 0) {
@@ -63,9 +65,11 @@ export function Gallery({ heroes, onOpen, onAdventure, onDelete, onCreate }: Gal
                 {hero.animals[0].emoji} {hero.animals[0].nameHe} ➕ {hero.animals[1].emoji} {hero.animals[1].nameHe}
               </p>
               <div className="flex gap-2">
-                <Button3D variant="pink" onClick={() => onAdventure(hero)} className="flex-1">
-                  📖 סיפור
-                </Button3D>
+                {features.story && (
+                  <Button3D variant="pink" onClick={() => onAdventure(hero)} className="flex-1">
+                    📖 סיפור
+                  </Button3D>
+                )}
                 <DownloadButton label="הורדה" compact onDownload={() => downloadHeroImage(hero)} />
                 {confirmId === hero.id ? (
                   <Button3D

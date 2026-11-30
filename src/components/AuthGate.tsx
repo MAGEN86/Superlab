@@ -2,6 +2,7 @@ import { motion } from 'framer-motion';
 import { LogOut, RefreshCw } from 'lucide-react';
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { recheckAccess, signInWithGoogle, signOut, watchAccess, type AccessState, type LabUser } from '../services/auth';
+import { loadAppConfig } from '../services/appConfig';
 import { closeUserData, openUserData } from '../services/cloud';
 import { hydrateStorage } from '../services/storage';
 import { SecretLabBackdrop } from './ui/SecretLab';
@@ -132,7 +133,7 @@ export function AuthGate() {
   useEffect(() => {
     if (!isLocal) return;
     let alive = true;
-    void hydrateStorage().finally(() => alive && setLocalReady(true));
+    void Promise.all([hydrateStorage(), loadAppConfig()]).finally(() => alive && setLocalReady(true));
     return () => {
       alive = false;
     };
@@ -146,7 +147,7 @@ export function AuthGate() {
       return;
     }
     let alive = true;
-    void openUserData(approvedId).finally(() => alive && setReadyUser(approvedId));
+    void Promise.allSettled([openUserData(approvedId), loadAppConfig()]).finally(() => alive && setReadyUser(approvedId));
     return () => {
       alive = false;
     };

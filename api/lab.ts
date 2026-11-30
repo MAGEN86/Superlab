@@ -7,6 +7,10 @@ import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
  *  POST /api/lab?action=request-access               → new user: Telegram alert to the owner (once) → { approved }
  *  GET  /api/lab?action=approve&user=…&sig=…         → owner's Telegram button: approves the user (HTML page)
  *  POST /api/lab?action=generate&model=…             → one Gemini `generateContent` call (approved users only)
+ *  GET  /api/lab?action=config                       → app settings + content (public) and { admin } for the owner
+ *  admin-* actions                                   → the owner's admin page (ADMIN_EMAIL only, checked on every call):
+ *       GET admin-overview / admin-activity / admin-user / admin-story / admin-coloring,
+ *       POST admin-config (save settings + content) / admin-access (approve or block a user)
  *
  * OPEN MODE (temporary, decided by the owner): while accounts are not configured on the server
  * (no SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY) anyone may use the AI, with tighter limits per visitor
@@ -21,7 +25,11 @@ import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
  *
  * Environment: GEMINI_API_KEY, SUPABASE_URL (or VITE_SUPABASE_URL), SUPABASE_SERVICE_ROLE_KEY,
  * TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID, APPROVE_SECRET, ADMIN_EMAIL (auto-approved),
- * optional GEMINI_ALLOWED_MODELS, MAX_REQUESTS_PER_MINUTE (30), MAX_IMAGES_PER_DAY (40).
+ * optional GEMINI_ALLOWED_MODELS, MAX_REQUESTS_PER_MINUTE (30), MAX_IMAGES_PER_DAY (40 per user – the admin page
+ * can change both).
+ *
+ * Activity log (`activity` table): AI calls, visits, access requests and admin actions are written here; new
+ * heroes / books / coloring pages are logged by database triggers (supabase/schema.sql).
  */
 
 export type LabEnv = Record<string, string | undefined>;
@@ -162,15 +170,171 @@ async function sendTelegram(env: LabEnv, deps: LabDeps, text: string, buttonText
   return res.ok;
 }
 
+/* ---------- app config (admin page: content + settings) ---------- */
+
+export interface CatalogItem {
+  id: string;
+  labelHe: string;
+  labelEn: string;
+  emoji: string;
+}
+
+interface CatalogList {
+  added: CatalogItem[];
+  hidden: string[];
+}
+
+export interface AppConfig {
+  catalog: {
+    animals: CatalogList;
+    powers: CatalogList;
+    wear: CatalogList;
+    gear: CatalogList;
+    /** Personality ideas are plain Hebrew phrases (hidden = the phrase itself). */
+    personality: { added: string[]; hidden: string[] };
+  };
+  features: { story: boolean; coloring: boolean; readAloud: boolean };
+  limits: { imagesPerUserPerDay: number; requestsPerMinute: number };
+  /** Short message shown at the top of the lab ('' = none). */
+  announcement: string;
+}
+
+const MAX_ITEMS = 200;
+
+export function defaultConfig(env: LabEnv): AppConfig {
+  const empty = (): CatalogList => ({ added: [], hidden: [] });
+  return {
+    catalog: { animals: empty(), powers: empty(), wear: empty(), gear: empty(), personality: { added: [], hidden: [] } },
+    features: { story: true, coloring: true, readAloud: true },
+    limits: { imagesPerUserPerDay: intEnv(env.MAX_IMAGES_PER_DAY, 40), requestsPerMinute: intEnv(env.MAX_REQUESTS_PER_MINUTE, 30) },
+    announcement: '',
+  };
+}
+
+/** Plain short text: no control characters or angle brackets. */
+const cleanText = (value: unknown, max: number) =>
+    typeof value === 'string'
+    ? [...value].filter((ch) => ch.charCodeAt(0) >= 32 && ch.charCodeAt(0) !== 127 && ch !== '<' && ch !== '>').join('').trim().slice(0, max)
+    : '';
+const cleanId = (value: unknown) => (typeof value === 'string' && /^[a-z0-9-]{1,40}$/.test(value) ? value : '');
+const clampInt = (value: unknown, min: number, max: number, fallback: number) => {
+  const n = Number(value);
+  return Number.isFinite(n) ? Math.min(max, Math.max(min, Math.round(n))) : fallback;
+};
+const asObject = (v: unknown): Record<string, unknown> => (typeof v === 'object' && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
+const asArray = (v: unknown): unknown[] => (Array.isArray(v) ? v.slice(0, MAX_ITEMS) : []);
+function unique<T>(list: T[], key: (item: T) => string): T[] {
+  const seen = new Set<string>();
+  return list.filter((item) => {
+    const k = key(item);
+    if (!k || seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
+}
+
+/** Validates untrusted config (from the admin page or the database) into a safe AppConfig. */
+export function sanitizeConfig(input: unknown, env: LabEnv): AppConfig {
+  const base = defaultConfig(env);
+  const root = asObject(input);
+  const catalog = asObject(root.catalog);
+  const list = (raw: unknown): CatalogList => {
+    const o = asObject(raw);
+    const added = unique(
+      asArray(o.added).map((item) => {
+        const i = asObject(item);
+        return { id: cleanId(i.id), labelHe: cleanText(i.labelHe, 40), labelEn: cleanText(i.labelEn, 120), emoji: cleanText(i.emoji, 16) };
+      }),
+      (i) => (i.id && i.labelHe && i.labelEn && i.emoji ? i.id : ''),
+    );
+    const hidden = unique(asArray(o.hidden).map(cleanId), (id) => id);
+    return { added, hidden };
+  };
+  const phrases = (raw: unknown) => unique(asArray(raw).map((p) => cleanText(p, 60)), (p) => p);
+  const personality = asObject(catalog.personality);
+  const features = asObject(root.features);
+  const limits = asObject(root.limits);
+  const flag = (v: unknown, fallback: boolean) => (typeof v === 'boolean' ? v : fallback);
+  return {
+    catalog: {
+      animals: list(catalog.animals),
+      powers: list(catalog.powers),
+      wear: list(catalog.wear),
+      gear: list(catalog.gear),
+      personality: { added: phrases(personality.added), hidden: phrases(personality.hidden) },
+    },
+    features: {
+      story: flag(features.story, base.features.story),
+      coloring: flag(features.coloring, base.features.coloring),
+      readAloud: flag(features.readAloud, base.features.readAloud),
+    },
+    limits: {
+      imagesPerUserPerDay: clampInt(limits.imagesPerUserPerDay, 0, 500, base.limits.imagesPerUserPerDay),
+      requestsPerMinute: clampInt(limits.requestsPerMinute, 5, 300, base.limits.requestsPerMinute),
+    },
+    announcement: cleanText(root.announcement, 300),
+  };
+}
+
+let configCache: { value: AppConfig; exp: number } | null = null;
+
+async function loadConfig(env: LabEnv, deps: LabDeps): Promise<AppConfig> {
+  if (!authReady(env)) return defaultConfig(env);
+  if (configCache && configCache.exp > deps.now()) return configCache.value;
+  let value = defaultConfig(env);
+  try {
+    const res = await rest(env, deps, 'app_config?id=eq.main&select=value');
+    if (res.ok) {
+      const rows = (await res.json()) as { value: unknown }[];
+      if (rows[0]) value = sanitizeConfig(rows[0].value, env);
+    }
+  } catch {
+    // keep defaults
+  }
+  configCache = { value, exp: deps.now() + 30_000 };
+  return value;
+}
+
+/* ---------- activity log ---------- */
+
+async function logActivity(env: LabEnv, deps: LabDeps, userId: string, kind: string, detail = ''): Promise<void> {
+  if (!authReady(env)) return;
+  try {
+    await rest(env, deps, 'activity', {
+      method: 'POST',
+      headers: { Prefer: 'return=minimal' },
+      body: JSON.stringify({ user_id: userId, kind, detail: detail.slice(0, 200) || null }),
+    });
+  } catch {
+    // logging never breaks the lab
+  }
+}
+
+/** Service-role REST call to the database. */
+function rest(env: LabEnv, deps: LabDeps, path: string, init: RequestInit = {}): Promise<Response> {
+  return deps.fetch(`${supabaseUrl(env)}/rest/v1/${path}`, {
+    ...init,
+    headers: { ...serviceHeaders(env), ...((init.headers as Record<string, string>) ?? {}) },
+  });
+}
+
+const isAdminUser = (user: SessionUser | null, env: LabEnv) =>
+  Boolean(user && env.ADMIN_EMAIL && user.email && user.email.toLowerCase() === env.ADMIN_EMAIL.trim().toLowerCase());
+
 /* ---------- limits (memory of one server instance) ---------- */
 const minuteHits = new Map<string, number[]>();
 const imagesPerDay = new Map<string, number>();
+const userImages = new Map<string, number>();
+const lastVisit = new Map<string, number>();
 
 export function resetLabState(): void {
   minuteHits.clear();
   imagesPerDay.clear();
+  userImages.clear();
+  lastVisit.clear();
   sessionCache.clear();
   approvedCache.clear();
+  configCache = null;
 }
 
 function overMinuteLimit(key: string, now: number, limit: number): boolean {
@@ -187,6 +351,18 @@ function takeImage(now: number, limit: number): boolean {
   imagesPerDay.clear();
   imagesPerDay.set(day, used + 1);
   return true;
+}
+
+/** Pictures this user made today: from the activity log (all server instances), memory as a fallback. */
+async function userImagesToday(userId: string, env: LabEnv, deps: LabDeps): Promise<number> {
+  const memKey = `${new Date(deps.now()).toISOString().slice(0, 10)}:${userId}`;
+  try {
+    const res = await rest(env, deps, 'rpc/images_today', { method: 'POST', body: JSON.stringify({ uid: userId }) });
+    if (res.ok) return Number(await res.json()) || 0;
+  } catch {
+    // fall through
+  }
+  return userImages.get(memKey) ?? 0;
 }
 
 const intEnv = (value: string | undefined, fallback: number) => {
@@ -235,6 +411,7 @@ async function requestAccess(request: Request, env: LabEnv, deps: LabDeps): Prom
       link,
     );
     if (sent) await updateProfile(user.id, { notified_at: new Date(deps.now()).toISOString() }, env, deps);
+    await logActivity(env, deps, user.id, 'request', `${user.name} · ${user.email}`);
   }
   return json(200, { approved: false });
 }
@@ -251,6 +428,7 @@ async function approve(request: Request, env: LabEnv, deps: LabDeps): Promise<Re
   if (!profile.approved && !(await updateProfile(userId, { approved: true }, env, deps))) {
     return html(500, '😕 משהו השתבש', 'נסו ללחוץ שוב בעוד רגע.');
   }
+  if (!profile.approved) await logActivity(env, deps, userId, 'approved', 'טלגרם');
   return html(200, '✅ אושר!', `${profile.name || profile.email || 'המשתמש'} יכול עכשיו להיכנס למעבדה.`);
 }
 
@@ -264,12 +442,14 @@ async function generate(request: Request, env: LabEnv, deps: LabDeps): Promise<R
     if (!(await isApproved(user, env, deps))) return json(403, { error: 'waiting for approval' });
   }
   const visitor = user?.id ?? `ip:${request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'local'}`;
+  const config = await loadConfig(env, deps);
 
   const url = new URL(request.url);
   const model = url.searchParams.get('model') ?? '';
   const method = url.searchParams.get('method') ?? 'generateContent';
   if (method !== 'generateContent' || !allowedModels(env).has(model)) return json(400, { error: 'model or method not allowed' });
-  if (overMinuteLimit(visitor, deps.now(), intEnv(env.MAX_REQUESTS_PER_MINUTE, 30))) return json(429, { error: 'too many requests, try again in a minute' });
+  const perMinute = open ? intEnv(env.MAX_REQUESTS_PER_MINUTE, 30) : config.limits.requestsPerMinute;
+  if (overMinuteLimit(visitor, deps.now(), perMinute)) return json(429, { error: 'too many requests, try again in a minute' });
 
   const raw = await request.text();
   if (raw.length > MAX_BODY_BYTES) return json(413, { error: 'request too large' });
@@ -284,8 +464,11 @@ async function generate(request: Request, env: LabEnv, deps: LabDeps): Promise<R
   }
   const source = parsed as Record<string, unknown>;
   const body = Object.fromEntries(ALLOWED_FIELDS.filter((k) => k in source).map((k) => [k, source[k]]));
-  const imageCap = open ? intEnv(env.MAX_IMAGES_PER_DAY_OPEN, 20) : intEnv(env.MAX_IMAGES_PER_DAY, 40);
-  if (isImageRequest(model, body) && !takeImage(deps.now(), imageCap)) {
+  const image = isImageRequest(model, body);
+  if (image && open && !takeImage(deps.now(), intEnv(env.MAX_IMAGES_PER_DAY_OPEN, 20))) {
+    return json(429, { error: 'daily picture limit reached' });
+  }
+  if (image && user && (await userImagesToday(user.id, env, deps)) >= config.limits.imagesPerUserPerDay) {
     return json(429, { error: 'daily picture limit reached' });
   }
 
@@ -296,13 +479,149 @@ async function generate(request: Request, env: LabEnv, deps: LabDeps): Promise<R
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
     });
-    return new Response(await upstream.text(), {
+    const text = await upstream.text();
+    if (upstream.ok && user) {
+      const kind = image ? 'ai-image' : /tts/i.test(model) ? 'ai-speech' : 'ai-text';
+      if (image) {
+        const memKey = `${new Date(deps.now()).toISOString().slice(0, 10)}:${user.id}`;
+        userImages.set(memKey, (userImages.get(memKey) ?? 0) + 1);
+      }
+      await logActivity(env, deps, user.id, kind, model);
+    }
+    return new Response(text, {
       status: upstream.status,
       headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
     });
   } catch {
     return json(504, { error: 'AI took too long' });
   }
+}
+
+/* ---------- app config for everyone + the owner's admin page ---------- */
+
+async function getConfig(request: Request, env: LabEnv, deps: LabDeps): Promise<Response> {
+  const user = await sessionUser(request, env, deps);
+  const config = await loadConfig(env, deps);
+  // A visit of an approved user (at most once per 30 minutes per server instance).
+  if (user && (lastVisit.get(user.id) ?? 0) < deps.now() - 30 * 60_000 && (await isApproved(user, env, deps))) {
+    lastVisit.set(user.id, deps.now());
+    await logActivity(env, deps, user.id, 'visit');
+  }
+  return json(200, { config, admin: isAdminUser(user, env) });
+}
+
+/** The owner only: returns the admin user, or a 401/403 response. */
+async function requireAdmin(request: Request, env: LabEnv, deps: LabDeps): Promise<SessionUser | Response> {
+  if (!authReady(env)) return json(503, { error: 'accounts are not configured' });
+  const user = await sessionUser(request, env, deps);
+  if (!user) return json(401, { error: 'sign in first' });
+  if (!isAdminUser(user, env)) return json(403, { error: 'admins only' });
+  return user;
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const uuidParam = (url: URL, name: string) => {
+  const v = url.searchParams.get(name) ?? '';
+  return UUID.test(v) ? v : '';
+};
+const idParam = (url: URL, name: string) => {
+  const v = url.searchParams.get(name) ?? '';
+  return /^[A-Za-z0-9_-]{1,80}$/.test(v) ? v : '';
+};
+
+async function restJson(env: LabEnv, deps: LabDeps, path: string, init?: RequestInit): Promise<unknown> {
+  const res = await rest(env, deps, path, init);
+  if (!res.ok) throw new Error(`db ${res.status}`);
+  return res.json();
+}
+
+async function readJsonBody(request: Request): Promise<Record<string, unknown> | null> {
+  try {
+    const raw = await request.text();
+    if (raw.length > 512 * 1024) return null;
+    const parsed: unknown = JSON.parse(raw);
+    return typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : null;
+  } catch {
+    return null;
+  }
+}
+
+async function adminAction(action: string, request: Request, env: LabEnv, deps: LabDeps): Promise<Response> {
+  const admin = await requireAdmin(request, env, deps);
+  if (admin instanceof Response) return admin;
+  const url = new URL(request.url);
+
+  if (request.method === 'GET' && action === 'admin-overview') {
+    const [overview, users, config] = await Promise.all([
+      restJson(env, deps, 'rpc/admin_overview', { method: 'POST', body: '{}' }),
+      restJson(env, deps, 'rpc/admin_user_stats', { method: 'POST', body: '{}' }),
+      loadConfig(env, deps),
+    ]);
+    return json(200, { overview, users, config, adminId: admin.id });
+  }
+
+  if (request.method === 'GET' && action === 'admin-activity') {
+    const user = uuidParam(url, 'user');
+    const before = Math.floor(Number(url.searchParams.get('before')) || 0);
+    const filters = [user ? `user_id=eq.${user}` : '', before > 0 ? `id=lt.${before}` : ''].filter(Boolean);
+    const rows = await restJson(env, deps, ['activity?select=id,user_id,kind,detail,created_at&order=id.desc&limit=100', ...filters].join('&'));
+    return json(200, { rows });
+  }
+
+  if (request.method === 'GET' && action === 'admin-user') {
+    const user = uuidParam(url, 'user');
+    if (!user) return json(400, { error: 'user required' });
+    const offset = Math.max(0, Math.floor(Number(url.searchParams.get('offset')) || 0));
+    const [heroes, stories, coloring] = await Promise.all([
+      restJson(env, deps, `heroes?user_id=eq.${user}&select=data,updated_at&order=updated_at.desc&limit=24&offset=${offset}`),
+      restJson(env, deps, `stories?user_id=eq.${user}&select=id,hero_id,updated_at,title:data->>title&order=updated_at.desc&limit=200`),
+      restJson(env, deps, `coloring_pages?user_id=eq.${user}&select=hero_id`),
+    ]);
+    return json(200, { heroes, stories, coloring });
+  }
+
+  if (request.method === 'GET' && action === 'admin-story') {
+    const id = idParam(url, 'id');
+    if (!id) return json(400, { error: 'id required' });
+    const rows = (await restJson(env, deps, `stories?id=eq.${id}&select=data`)) as { data: unknown }[];
+    return rows[0] ? json(200, { story: rows[0].data }) : json(404, { error: 'not found' });
+  }
+
+  if (request.method === 'GET' && action === 'admin-coloring') {
+    const user = uuidParam(url, 'user');
+    const hero = idParam(url, 'hero');
+    if (!user || !hero) return json(400, { error: 'user and hero required' });
+    const rows = (await restJson(env, deps, `coloring_pages?user_id=eq.${user}&hero_id=eq.${hero}&select=url`)) as { url: string }[];
+    return rows[0] ? json(200, { url: rows[0].url }) : json(404, { error: 'not found' });
+  }
+
+  if (request.method === 'POST' && action === 'admin-config') {
+    const input = await readJsonBody(request);
+    if (!input) return json(400, { error: 'invalid JSON' });
+    const config = sanitizeConfig(input, env);
+    const res = await rest(env, deps, 'app_config', {
+      method: 'POST',
+      headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+      body: JSON.stringify({ id: 'main', value: config, updated_at: new Date(deps.now()).toISOString() }),
+    });
+    if (!res.ok) return json(502, { error: 'could not save' });
+    configCache = { value: config, exp: deps.now() + 30_000 };
+    await logActivity(env, deps, admin.id, 'admin', 'עדכון הגדרות ותוכן');
+    return json(200, { config });
+  }
+
+  if (request.method === 'POST' && action === 'admin-access') {
+    const input = await readJsonBody(request);
+    const user = typeof input?.user === 'string' && UUID.test(input.user) ? input.user : '';
+    if (!input || !user || typeof input.approved !== 'boolean') return json(400, { error: 'user and approved required' });
+    if (user === admin.id) return json(400, { error: 'the owner always has access' });
+    if (!(await updateProfile(user, { approved: input.approved }, env, deps))) return json(502, { error: 'could not save' });
+    approvedCache.delete(user);
+    await logActivity(env, deps, user, input.approved ? 'approved' : 'blocked', 'דף הניהול');
+    return json(200, { ok: true });
+  }
+
+  return json(404, { error: 'unknown action' });
 }
 
 /** Framework-free router (unit tested); the Vercel exports below pass the real environment in. */
@@ -313,6 +632,8 @@ export async function handleLab(request: Request, env: LabEnv, deps: LabDeps = {
     if (request.method === 'GET' && action === 'approve') return await approve(request, env, deps);
     if (request.method === 'POST' && action === 'request-access') return await requestAccess(request, env, deps);
     if (request.method === 'POST' && action === 'generate') return await generate(request, env, deps);
+    if (request.method === 'GET' && action === 'config') return await getConfig(request, env, deps);
+    if (action.startsWith('admin-')) return await adminAction(action, request, env, deps);
     return json(404, { error: 'unknown action' });
   } catch {
     return json(500, { error: 'server error' });

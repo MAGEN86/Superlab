@@ -105,3 +105,106 @@ create policy "own coloring" on public.coloring_pages
 
 -- Older version of the approved check (after the policies above stopped using it).
 drop function if exists public.is_approved();
+
+-- ===================== Admin page (owner only, through the server) =====================
+
+-- App settings + content (one JSON row). Server only (service role) – no policies on purpose.
+create table if not exists public.app_config (
+  id text primary key,
+  value jsonb not null,
+  updated_at timestamptz not null default now()
+);
+alter table public.app_config enable row level security;
+
+-- Activity log. Server only (service role) – users can't read or write it.
+create table if not exists public.activity (
+  id bigint generated always as identity primary key,
+  user_id uuid references auth.users (id) on delete cascade,
+  kind text not null,
+  detail text,
+  created_at timestamptz not null default now()
+);
+create index if not exists activity_created_idx on public.activity (created_at desc);
+create index if not exists activity_user_idx on public.activity (user_id, created_at desc);
+alter table public.activity enable row level security;
+
+-- New creations are logged automatically.
+create or replace function private.log_creation()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if tg_table_name = 'heroes' then
+    insert into public.activity (user_id, kind, detail) values (new.user_id, 'hero', left(new.data ->> 'name', 120));
+  elsif tg_table_name = 'stories' then
+    insert into public.activity (user_id, kind, detail) values (new.user_id, 'story', left(new.data ->> 'title', 120));
+  else
+    insert into public.activity (user_id, kind, detail)
+    values (new.user_id, 'coloring', left((select h.data ->> 'name' from public.heroes h where h.id = new.hero_id), 120));
+  end if;
+  return new;
+end;
+$$;
+revoke all on function private.log_creation() from public, anon, authenticated;
+
+drop trigger if exists log_hero on public.heroes;
+create trigger log_hero after insert on public.heroes for each row execute function private.log_creation();
+drop trigger if exists log_story on public.stories;
+create trigger log_story after insert on public.stories for each row execute function private.log_creation();
+drop trigger if exists log_coloring on public.coloring_pages;
+create trigger log_coloring after insert on public.coloring_pages for each row execute function private.log_creation();
+
+-- Admin statistics (called only by the server with the service role).
+create or replace function public.admin_user_stats()
+returns table (
+  id uuid, email text, name text, avatar_url text, approved boolean, created_at timestamptz,
+  last_sign_in_at timestamptz, last_active timestamptz,
+  heroes bigint, stories bigint, coloring bigint, images_today bigint, ai_week bigint
+) language sql stable security definer set search_path = public as $$
+  select p.id, p.email, p.name, p.avatar_url, p.approved, p.created_at,
+    u.last_sign_in_at,
+    (select max(a.created_at) from public.activity a where a.user_id = p.id),
+    (select count(*) from public.heroes h where h.user_id = p.id),
+    (select count(*) from public.stories s where s.user_id = p.id),
+    (select count(*) from public.coloring_pages c where c.user_id = p.id),
+    (select count(*) from public.activity a where a.user_id = p.id and a.kind = 'ai-image' and a.created_at > date_trunc('day', now())),
+    (select count(*) from public.activity a where a.user_id = p.id and a.kind like 'ai-%' and a.created_at > now() - interval '7 days')
+  from public.profiles p left join auth.users u on u.id = p.id
+  order by p.created_at desc;
+$$;
+
+create or replace function public.admin_overview()
+returns jsonb language sql stable security definer set search_path = public as $$
+  select jsonb_build_object(
+    'users', (select count(*) from public.profiles),
+    'approved', (select count(*) from public.profiles where approved),
+    'active_week', (select count(distinct user_id) from public.activity where created_at > now() - interval '7 days'),
+    'active_today', (select count(distinct user_id) from public.activity where created_at > date_trunc('day', now())),
+    'heroes', (select count(*) from public.heroes),
+    'stories', (select count(*) from public.stories),
+    'coloring', (select count(*) from public.coloring_pages),
+    'images_today', (select count(*) from public.activity where kind = 'ai-image' and created_at > date_trunc('day', now())),
+    'ai_today', (select count(*) from public.activity where kind like 'ai-%' and created_at > date_trunc('day', now())),
+    'days', (
+      select coalesce(jsonb_agg(jsonb_build_object('day', d.day, 'images', d.images, 'creations', d.creations, 'users', d.users) order by d.day), '[]'::jsonb)
+      from (
+        select g.day::date as day,
+          (select count(*) from public.activity a where a.kind = 'ai-image' and a.created_at >= g.day and a.created_at < g.day + interval '1 day') as images,
+          (select count(*) from public.activity a where a.kind in ('hero', 'story', 'coloring') and a.created_at >= g.day and a.created_at < g.day + interval '1 day') as creations,
+          (select count(distinct a.user_id) from public.activity a where a.created_at >= g.day and a.created_at < g.day + interval '1 day') as users
+        from generate_series(date_trunc('day', now()) - interval '13 days', date_trunc('day', now()), interval '1 day') as g(day)
+      ) d
+    )
+  );
+$$;
+
+-- Images a user made today (the server's per-user daily cap).
+create or replace function public.images_today(uid uuid)
+returns bigint language sql stable security definer set search_path = public as $$
+  select count(*) from public.activity where user_id = uid and kind = 'ai-image' and created_at > date_trunc('day', now());
+$$;
+
+revoke all on function public.admin_user_stats() from public, anon, authenticated;
+revoke all on function public.admin_overview() from public, anon, authenticated;
+revoke all on function public.images_today(uuid) from public, anon, authenticated;
+grant execute on function public.admin_user_stats() to service_role;
+grant execute on function public.admin_overview() to service_role;
+grant execute on function public.images_today(uuid) to service_role;

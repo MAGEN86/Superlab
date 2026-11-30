@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion';
-import { FlaskConical, Images, LogOut, Volume2, VolumeX } from 'lucide-react';
+import { FlaskConical, Images, LogOut, Megaphone, ShieldCheck, Volume2, VolumeX } from 'lucide-react';
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { Creator } from './components/Creator/Creator';
 import { Gallery } from './components/Gallery/Gallery';
@@ -7,8 +7,10 @@ import { HeroCard } from './components/HeroCard/HeroCard';
 import { FloatingDecor } from './components/ui/FloatingDecor';
 import { LabLoader } from './components/ui/LabLoader';
 import { SecretLabBackdrop } from './components/ui/SecretLab';
+import { useAppConfig } from './hooks/useAppConfig';
 import { useHeroes } from './hooks/useHeroes';
 import { generateHero, isMockMode } from './services/aiService';
+import { isAdmin } from './services/appConfig';
 import type { LabUser } from './services/auth';
 import { loadSettings, saveSettings, type AppSettings } from './services/storage';
 import type { Hero, HeroDraft } from './types/hero';
@@ -16,6 +18,7 @@ import type { Hero, HeroDraft } from './types/hero';
 // Heavier screens load on demand (keeps the first load small).
 const ActivityStudio = lazy(() => import('./components/Activities/ActivityStudio').then((m) => ({ default: m.ActivityStudio })));
 const AdventureHub = lazy(() => import('./components/AdventureHub').then((m) => ({ default: m.AdventureHub })));
+const AdminPage = lazy(() => import('./components/Admin/AdminPage').then((m) => ({ default: m.AdminPage })));
 
 const ScreenLoading = () => (
   <p className="py-20 text-center text-5xl" aria-label="טוען">
@@ -30,7 +33,8 @@ type View =
   | { name: 'card'; hero: Hero }
   | { name: 'gallery' }
   | { name: 'adventure'; hero: Hero }
-  | { name: 'activity'; hero: Hero };
+  | { name: 'activity'; hero: Hero }
+  | { name: 'admin' };
 
 function toDraft(hero: Hero): HeroDraft {
   const { animals, fusionLayout, artStyle, name, powers, outfit, colors, personality } = hero;
@@ -49,6 +53,8 @@ export default function App({ account }: AppProps = {}) {
   const [error, setError] = useState<string | null>(null);
   const [settings, setSettings] = useState<AppSettings>(loadSettings);
   const mock = isMockMode();
+  const { announcement } = useAppConfig();
+  const showAdmin = Boolean(account) && isAdmin();
 
   // Every new screen starts at the top (e.g. the coloring page opened from the bottom of the card).
   useEffect(() => {
@@ -137,6 +143,20 @@ export default function App({ account }: AppProps = {}) {
               `גלריה (${heroes.length})`,
               <Images className="size-5" aria-hidden />,
             )}
+            {showAdmin && (
+              <button
+                type="button"
+                onClick={() => setView({ name: 'admin' })}
+                aria-current={view.name === 'admin' ? 'page' : undefined}
+                aria-label="דף ניהול"
+                title="דף ניהול"
+                className={`flex size-[52px] items-center justify-center rounded-2xl border-[3px] ${
+                  view.name === 'admin' ? 'border-lab-ink bg-lab-yellow text-lab-ink' : 'border-lab-neon/50 bg-white/10 text-white hover:bg-white/20'
+                }`}
+              >
+                <ShieldCheck className="size-6" aria-hidden />
+              </button>
+            )}
             {account && (
               <span className="flex items-center gap-1 rounded-2xl border-[3px] border-lab-neon/50 bg-white/10 p-1 ps-2">
                 {account.user.avatarUrl ? (
@@ -161,6 +181,13 @@ export default function App({ account }: AppProps = {}) {
           </nav>
         </div>
       </header>
+
+      {announcement && (
+        <div className="border-b-[3px] border-lab-ink/10 bg-lab-yellow/90 px-4 py-2 text-center text-base font-bold text-lab-ink sm:text-lg" role="status">
+          <Megaphone className="me-2 inline size-5 align-[-3px]" aria-hidden />
+          {announcement}
+        </div>
+      )}
 
       {/* The story book gets (almost) the whole width of big screens. */}
       <main className={`mx-auto px-4 pt-6 ${view.name === 'adventure' ? 'max-w-[1900px]' : 'max-w-7xl'}`}>
@@ -213,6 +240,8 @@ export default function App({ account }: AppProps = {}) {
           {view.name === 'activity' && (
             <ActivityStudio hero={view.hero} onBack={() => setView({ name: 'card', hero: view.hero })} />
           )}
+
+          {view.name === 'admin' && showAdmin && <AdminPage />}
 
           {view.name === 'adventure' && (
             <AdventureHub hero={view.hero} onBack={() => setView({ name: 'card', hero: view.hero })} />

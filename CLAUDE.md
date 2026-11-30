@@ -41,6 +41,8 @@ src/
     storage.ts           Storage helper (heroes, stories, settings, saved coloring pages) – the ONLY place touching
                          localStorage / IndexedDB. Data in IndexedDB via localDb.ts (old localStorage data moved over once),
                          loaded into memory by hydrateStorage(); localStorage fallback without IndexedDB (tests). Per-user scope + sync hooks; createBackup / restoreBackup kept (no UI now)
+    appConfig.ts         The owner's settings + content (admin page): loaded at start-up from /api/lab?action=config,
+                         applied to the option lists (data/catalog.ts); adminApi = the admin page's server calls
     auth.ts              Supabase Google sign-in, access state (off / signed-out / pending / approved), session token
     cloud.ts             Pull the user's data on sign-in, push every change (RLS-protected tables)
     aiService.ts         Public AI API; picks Live (Gemini/OpenAI) or Mock; step-by-step fallback to Mock
@@ -66,7 +68,9 @@ src/
     random.ts            Seeded RNG / ids (mock output is deterministic per draft + variant)
     providers/           Transport only: gemini.ts, openai.ts, types.ts (LiveProvider, fetchJson, AiError)
     mock/                Mock engine: SVG hero images, funny Hebrew texts, sample stories
-  data/                  Static option lists (animals, powers, outfit, arenas…) with Hebrew + emoji
+  data/                  Static option lists (animals, powers, outfit, arenas…) with Hebrew + emoji.
+                         catalog.ts applies the admin's additions (appended to the same arrays) and hidden items
+                         (kept for old heroes, left out of the pickers – creator uses visible*())
   hooks/                 useHeroes (storage-backed state), useSpeech (he-IL TTS)
   components/
     ui/                  Shared kid-UI primitives (Button3D, Chip, StarRating, Loader…)
@@ -83,6 +87,9 @@ src/
                          3D page turns around the spine (md+), single page on phones, side arrows, fullscreen button;
                          BookPages = cover/text/image/end pages
     VideoStudio/         Short video builder + FallbackMovie – FROZEN (FEATURES.video = false), code + tests kept
+    Admin/               Owner-only admin page (lazy chunk): overview + 14-day chart, users (approve / block, their heroes,
+                         books, coloring pages, activity), activity log, content editor (add / hide animals, powers,
+                         wear, gear, personality), settings (feature switches, AI limits, announcement banner)
     AdventureHub.tsx     Stage-2 menu (story / video) + the hero's saved stories
     AuthGate.tsx         Sign-in with Google / waiting-for-approval / loading screens (secret-lab door) → App per user
   test/setup.ts          Vitest setup (jest-dom, cleanup, localStorage reset)
@@ -90,7 +97,9 @@ api/lab.ts               THE SERVER (one Vercel Function): Gemini proxy for appr
                          alert to the owner, signed approve link (HMAC), status. Secrets only here. Tests: api/_tests.
                          Served locally by a Vite dev middleware (vite.config.ts). Deploy steps: DEPLOY.md
 supabase/schema.sql      profiles (approved flag, set only by the server), heroes / stories / coloring_pages (JSON per
-                         row) – Row Level Security: own rows only, and only once approved
+                         row) – Row Level Security: own rows only, and only once approved. Admin: app_config (settings +
+                         content), activity (log: server writes AI calls / visits / access, triggers log new creations),
+                         admin_overview() / admin_user_stats() / images_today() – service role only
 vercel.json              Vercel build + function settings
 ```
 Tests live next to the code they test as `*.test.ts(x)`.
@@ -112,6 +121,10 @@ Tests live next to the code they test as `*.test.ts(x)`.
   `AuthGate` lets the user in. Each user's heroes/books/coloring are scoped locally (`setStorageScope`) and synced to the
   cloud (`services/cloud.ts`). Gemini calls go to `/api/lab?action=generate` with the session token. No settings panel.
   Without `VITE_SUPABASE_URL` (local dev) there is no sign-in and the app opens directly. Video is never proxied.
+- Admin page: only for `ADMIN_EMAIL`. The header button is just a hint (`isAdmin()` from the config call) – every
+  `admin-*` action re-checks the session email on the server. Config is validated by `sanitizeConfig` (server) and
+  `normalizeConfig` (client); keep `src/types/appConfig.ts` and the server's `AppConfig` in sync. The daily picture
+  cap is per user (activity log), set on the admin page.
 - OPEN MODE (temporary, the owner's decision): while Supabase is not configured on the server, `/api/lab` serves AI to
   everyone without sign-in (per-IP rate limit, `MAX_IMAGES_PER_DAY_OPEN` = 20). Configuring Supabase closes it automatically.
   The Vercel build fails on purpose if `VITE_GEMINI_API_KEY` / `VITE_OPENAI_API_KEY` is set there.

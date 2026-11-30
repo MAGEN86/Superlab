@@ -1,7 +1,8 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { Check, X } from 'lucide-react';
 import { useState } from 'react';
-import { ANIMALS, CUSTOM_ANIMAL_EMOJI } from '../../data/options';
+import { visibleAnimals } from '../../data/catalog';
+import { CUSTOM_ANIMAL_EMOJI } from '../../data/options';
 import type { AnimalChoice } from '../../types/hero';
 import { playSound } from '../../services/sound';
 
@@ -83,7 +84,7 @@ export function AnimalGrid({ value, onChange }: AnimalGridProps) {
       </div>
 
       <div className="grid grid-cols-4 gap-2 sm:grid-cols-6 sm:gap-3 lg:grid-cols-8">
-        {ANIMALS.map((animal) => {
+        {visibleAnimals().map((animal) => {
           const picked = first?.id === animal.id || second?.id === animal.id;
           return (
             <motion.button

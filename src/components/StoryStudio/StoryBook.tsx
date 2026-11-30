@@ -1,6 +1,7 @@
 import { motion, useReducedMotion, type PanInfo } from 'framer-motion';
 import { ArrowLeft, ArrowRight, LoaderCircle, Maximize2, Minimize2, Square, Volume2 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useAppConfig } from '../../hooks/useAppConfig';
 import { useFullscreen } from '../../hooks/useFullscreen';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { speakableText, useSpeech } from '../../hooks/useSpeech';
@@ -15,7 +16,8 @@ import { playSound } from '../../services/sound';
 interface StoryBookProps {
   story: Story;
   hero: Hero;
-  onNewStory: () => void;
+  /** Omitted = read-only viewing (admin page): no "another story" button. */
+  onNewStory?: () => void;
   onBack: () => void;
 }
 
@@ -50,6 +52,7 @@ export function StoryBook({ story, hero, onNewStory, onBack }: StoryBookProps) {
   const [index, setIndex] = useState(0);
   const [flip, setFlip] = useState<Flip | null>(null);
   const { supported, speaking, loading, failed, speak, stop } = useSpeech({ tone: story.settings.tone });
+  const readAloud = useAppConfig().features.readAloud;
   const bookRef = useRef<HTMLDivElement>(null);
   const fullscreen = useFullscreen(bookRef);
   /** Height kept free for the toolbar (+ app header when not fullscreen) so the whole book fits. */
@@ -239,6 +242,7 @@ export function StoryBook({ story, hero, onNewStory, onBack }: StoryBookProps) {
             <span className="hidden sm:inline">חזרה</span>
           </Button3D>
           <div className="flex items-center gap-3">
+            {readAloud && (
             <Button3D
               variant={speaking || loading ? 'orange' : 'sky'}
               onClick={() => (speaking || loading ? stop() : speak(current.speak))}
@@ -255,6 +259,7 @@ export function StoryBook({ story, hero, onNewStory, onBack }: StoryBookProps) {
               )}
               {loading ? 'מכין קול...' : speaking ? 'עצור' : 'הקרא לי'}
             </Button3D>
+            )}
             <span className="rounded-full bg-white px-3 py-1 text-base font-black text-lab-ink/70 shadow-sm" aria-live="polite">
               {current.label}
             </span>
@@ -298,9 +303,11 @@ export function StoryBook({ story, hero, onNewStory, onBack }: StoryBookProps) {
         )}
         {index === last && (
           <>
-            <Button3D variant="pink" onClick={onNewStory}>
-              📚 עוד סיפור
-            </Button3D>
+            {onNewStory && (
+              <Button3D variant="pink" onClick={onNewStory}>
+                📚 עוד סיפור
+              </Button3D>
+            )}
             <Button3D variant="white" onClick={onBack}>
               חזרה לגיבור
             </Button3D>

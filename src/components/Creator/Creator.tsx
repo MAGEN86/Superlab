@@ -1,7 +1,8 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowLeft, ArrowRight, Dices, Repeat2, Rocket, Wand2 } from 'lucide-react';
 import { useState } from 'react';
-import { ANIMALS, ART_STYLES, GEAR, PERSONALITY_IDEAS, POWERS, WEAR } from '../../data/options';
+import { visibleAnimals, visibleGear, visiblePersonality, visiblePowers, visibleWear } from '../../data/catalog';
+import { ART_STYLES, GEAR, PERSONALITY_IDEAS, WEAR } from '../../data/options';
 import { suggestHeroName } from '../../services/aiService';
 import { playSound } from '../../services/sound';
 import type { AnimalChoice, ArtStyle, FusionLayout, HeroDraft } from '../../types/hero';
@@ -53,10 +54,12 @@ export function Creator({ initial, onLaunch }: CreatorProps) {
   };
 
   const surpriseMe = () => {
-    const i = Math.floor(Math.random() * ANIMALS.length);
-    let j = Math.floor(Math.random() * (ANIMALS.length - 1));
+    const pool = visibleAnimals();
+    if (pool.length < 2) return;
+    const i = Math.floor(Math.random() * pool.length);
+    let j = Math.floor(Math.random() * (pool.length - 1));
     if (j >= i) j++;
-    setAnimals([ANIMALS[i], ANIMALS[j]]);
+    setAnimals([pool[i], pool[j]]);
     playSound('sparkle');
   };
 
@@ -181,7 +184,7 @@ export function Creator({ initial, onLaunch }: CreatorProps) {
               <>
                 <p className="text-center text-lg text-lab-ink/70">אפשר לבחור כמה שרוצים 💪</p>
                 <MultiChipPicker
-                  options={POWERS}
+                  options={visiblePowers()}
                   selected={powers}
                   onChange={setPowers}
                   addPlaceholder="איזה כוח המצאתם?"
@@ -193,7 +196,7 @@ export function Creator({ initial, onLaunch }: CreatorProps) {
             {step === 2 && (
               <>
                 <MultiChipPicker
-                  options={WEAR}
+                  options={visibleWear()}
                   selected={outfit}
                   onChange={setOutfit}
                   addPlaceholder="מה עוד הוא לובש?"
@@ -209,7 +212,7 @@ export function Creator({ initial, onLaunch }: CreatorProps) {
 
             {step === 3 && (
               <MultiChipPicker
-                options={GEAR}
+                options={visibleGear()}
                 selected={outfit}
                 onChange={setOutfit}
                 addPlaceholder="איזה גאדג'ט המצאתם?"
@@ -222,7 +225,7 @@ export function Creator({ initial, onLaunch }: CreatorProps) {
             {step === 4 && (
               <div className="flex flex-col items-center gap-4">
                 <div className="grid w-full grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3">
-                  {PERSONALITY_IDEAS.map((idea) => {
+                  {visiblePersonality().map((idea) => {
                     const chosen = personality === idea;
                     const cut = idea.lastIndexOf(' ');
                     const emoji = idea.slice(cut + 1);
