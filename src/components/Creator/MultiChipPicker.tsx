@@ -34,7 +34,8 @@ export function MultiChipPicker({ options, selected, onChange, addPlaceholder, c
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap justify-center gap-3">
+      {/* A fixed grid: every chip keeps its cell, so picking never moves or wraps anything. */}
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4">
         {options.map((o) => (
           <Chip key={o.id} emoji={o.emoji} label={o.labelHe} selected={selected.includes(o.labelHe)} onToggle={() => toggle(o.labelHe)} />
         ))}
@@ -45,7 +46,7 @@ export function MultiChipPicker({ options, selected, onChange, addPlaceholder, c
           <button
             type="button"
             onClick={() => setOpen(true)}
-            className="flex min-h-[52px] items-center gap-2 rounded-2xl border-[3px] border-dashed border-lab-ink/40 bg-white px-4 text-base font-bold hover:bg-lab-cream sm:text-lg"
+            className="flex min-h-12 w-full items-center gap-2 rounded-2xl border-[3px] border-dashed border-lab-ink/40 bg-white px-3 text-sm font-bold hover:bg-lab-cream sm:min-h-[52px] sm:text-base"
           >
             <Plus className="size-5" strokeWidth={3} aria-hidden />
             משהו אחר

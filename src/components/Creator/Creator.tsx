@@ -21,7 +21,7 @@ interface CreatorProps {
 }
 
 const STEPS = [
-  { emoji: '🧬', title: 'בחרו שתי חיות', tips: ['בחרו שתי חיות, ואני אערבב אותן במבחנה! 🧪', 'לא מחליטים? לחצו על "הפתע אותי" 🎲', 'החיה הראשונה נותנת ראש וידיים, השנייה – רגליים!'] },
+  { emoji: '🧬', title: 'בחרו שתי חיות', tips: ['בחרו שתי חיות, ואני אערבב אותן במבחנה! 🧪', 'לא מחליטים? לחצו על "תפתיע אותי" 🎲', 'החיה הראשונה נותנת ראש וידיים, השנייה – רגליים!'] },
   { emoji: '⚡', title: 'איזה כוחות-על?', tips: ['איזה כוחות יהיו לגיבור? אפשר כמה שרוצים!', 'יש לכם רעיון משלכם? לחצו על "משהו אחר" ✨'] },
   { emoji: '🦸', title: 'מה הגיבור לובש?', tips: ['גלימה? כתר? חליפת חלל? אתם המעצבים! 👗', 'בחרו עד 3 צבעים לתלבושת 🎨'] },
   { emoji: '⚔️', title: "נשקים וגאדג'טים", tips: ['כל נשק אצלנו הוא צעצוע קסום וזוהר ✨', "לא חייבים נשק – גם גאדג'ט מגניב מספיק! ⌚"] },
@@ -131,7 +131,8 @@ export function Creator({ initial, onLaunch }: CreatorProps) {
 
       <LabGuide tips={STEPS[step].tips} />
 
-      <section className="card-comic overflow-hidden p-4 sm:p-6">
+      {/* overflow-x-clip (not hidden): the slide animation is clipped but sticky parts inside still stick. */}
+      <section className="card-comic overflow-x-clip p-4 sm:p-6">
         <h2 className="font-display mb-3 text-center text-2xl font-black sm:mb-5 sm:text-4xl">
           <span aria-hidden>{STEPS[step].emoji}</span> {STEPS[step].title}
         </h2>
@@ -152,7 +153,7 @@ export function Creator({ initial, onLaunch }: CreatorProps) {
                 <div className="flex flex-wrap items-center justify-center gap-3">
                   <Button3D variant="sky" onClick={surpriseMe}>
                     <Dices className="size-6" aria-hidden />
-                    הפתע אותי! 🎲
+                    תפתיע אותי! 🎲
                   </Button3D>
                 </div>
                 {ready && (
@@ -322,14 +323,14 @@ export function Creator({ initial, onLaunch }: CreatorProps) {
         )}
         {isLast ? (
           <Button3D variant="pink" size="lg" onClick={launch} disabled={!ready}>
-            <Rocket className="size-7" aria-hidden />
+            <Rocket className="size-6" aria-hidden />
             שגרו את הגיבור! 🚀
             <CreditCost pictures={1} />
           </Button3D>
         ) : (
           <Button3D variant="yellow" size="lg" onClick={() => goTo(step + 1)} disabled={step === 0 && !ready}>
             {step === 0 && !ready ? 'בחרו שתי חיות' : 'הבא'}
-            <ArrowLeft className="size-7" aria-hidden />
+            <ArrowLeft className="size-6" aria-hidden />
           </Button3D>
         )}
       </div>

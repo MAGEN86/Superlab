@@ -106,9 +106,9 @@ export function HeroCard({ hero, onActivity, onRegenerate, onEdit }: HeroCardPro
               whileHover={{ y: -4, rotate: i === 0 ? 1.5 : -1.5 }}
               whileTap={{ scale: 0.94 }}
               transition={{ type: 'spring', stiffness: 300, damping: 18, delay: reduceMotion ? 0 : 0.35 + i * 0.1 }}
-              className={`flex min-h-[120px] flex-col items-center justify-center gap-1 rounded-3xl border-[3px] border-lab-ink p-2 text-center shadow-pop sm:min-h-[150px] ${act.cls}`}
+              className={`flex min-h-[96px] flex-col items-center justify-center gap-1 rounded-3xl border-[3px] border-lab-ink p-2 text-center shadow-pop sm:min-h-[140px] ${act.cls}`}
             >
-              <span className="text-5xl leading-none sm:text-6xl" aria-hidden>
+              <span className="text-4xl leading-none sm:text-6xl" aria-hidden>
                 {act.emoji}
               </span>
               <span className="font-display text-lg font-black sm:text-2xl">{act.label}</span>

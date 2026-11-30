@@ -17,9 +17,13 @@ interface Button3DProps extends HTMLMotionProps<'button'> {
   size?: 'md' | 'lg';
 }
 
-/** Big pressable comic button: 3D shadow that flattens on press + spring tap scale. */
+/**
+ * Pressable comic button: 3D shadow that flattens on press + spring tap scale.
+ * Sizes (one scale for the whole app): md = 48px phones / 52px bigger screens; lg = the main action of a screen
+ * (52px / 56px, a little bigger text) – never huge.
+ */
 export function Button3D({ variant = 'yellow', size = 'md', className = '', type = 'button', ...rest }: Button3DProps) {
-  const sizeClass = size === 'lg' ? 'min-h-[60px] px-7 text-xl sm:text-2xl' : '';
+  const sizeClass = size === 'lg' ? 'min-h-[52px] px-5 text-lg sm:min-h-14 sm:px-6 sm:text-xl' : '';
   return (
     <motion.button
       type={type}

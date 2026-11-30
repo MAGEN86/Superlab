@@ -59,24 +59,24 @@ export function AdventureHub({ hero, onBack }: AdventureHubProps) {
           whileHover={{ scale: 1.02 }}
           whileTap={{ scale: 0.96 }}
           transition={{ type: 'spring', stiffness: 300, damping: 20 }}
-          className="flex min-h-[120px] items-center justify-center gap-4 rounded-3xl border-[3px] border-lab-ink bg-lab-sky p-5 shadow-pop"
+          className="flex min-h-[80px] items-center justify-center gap-3 rounded-3xl border-[3px] border-lab-ink bg-lab-sky p-3 shadow-pop sm:min-h-[110px] sm:gap-4 sm:p-5"
         >
-          <span className="text-6xl" aria-hidden>
+          <span className="text-5xl sm:text-6xl" aria-hidden>
             📖
           </span>
-          <span className="font-display text-3xl font-black">ספר חדש!</span>
+          <span className="font-display text-2xl font-black sm:text-3xl">ספר חדש!</span>
         </motion.button>
         {FEATURES.video && (
           <motion.button
             type="button"
             onClick={() => setMode({ name: 'video' })}
             whileTap={{ scale: 0.96 }}
-            className="flex min-h-[120px] items-center justify-center gap-4 rounded-3xl border-[3px] border-lab-ink bg-lab-pink p-5 text-white shadow-pop"
+            className="flex min-h-[80px] items-center justify-center gap-3 rounded-3xl border-[3px] border-lab-ink bg-lab-pink p-3 text-white shadow-pop sm:min-h-[110px] sm:gap-4 sm:p-5"
           >
-            <span className="text-6xl" aria-hidden>
+            <span className="text-5xl sm:text-6xl" aria-hidden>
               🎬
             </span>
-            <span className="font-display text-3xl font-black">סרטון קצר</span>
+            <span className="font-display text-2xl font-black sm:text-3xl">סרטון קצר</span>
           </motion.button>
         )}
       </div>

@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { FlaskConical, Images, Megaphone, ShieldCheck, Volume2, VolumeX } from 'lucide-react';
-import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Creator } from './components/Creator/Creator';
 import { Gallery } from './components/Gallery/Gallery';
 import { HeroCard } from './components/HeroCard/HeroCard';
@@ -58,6 +58,18 @@ export default function App({ account }: AppProps = {}) {
   const mock = isMockMode();
   const { announcement } = useAppConfig();
   const showAdmin = Boolean(account) && isAdmin();
+
+  // The header's real height (it changes with screen size) → --header-h, used by sticky parts below it.
+  const headerRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const el = headerRef.current;
+    if (!el) return;
+    const update = () => document.documentElement.style.setProperty('--header-h', `${el.getBoundingClientRect().height}px`);
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
 
   // Every new screen starts at the top (e.g. the coloring page opened from the bottom of the card).
   useEffect(() => {
@@ -121,7 +133,7 @@ export default function App({ account }: AppProps = {}) {
     <div className="relative isolate min-h-screen pb-12">
       <FloatingDecor />
       {view.name === 'create' && <SecretLabBackdrop />}
-      <header className="sticky top-0 z-40 border-b-[3px] pt-[env(safe-area-inset-top)] border-lab-neon/60 bg-lab-night/95 text-white shadow-[0_4px_24px_rgb(34_211_238_/_0.25)] backdrop-blur">
+      <header ref={headerRef} className="sticky top-0 z-40 border-b-[3px] pt-[env(safe-area-inset-top)] border-lab-neon/60 bg-lab-night/95 text-white shadow-[0_4px_24px_rgb(34_211_238_/_0.25)] backdrop-blur">
         {/* One row: navigation on the start side, the lab's name in the middle, the user's things on the end side. */}
         <div className="mx-auto grid max-w-7xl grid-cols-[1fr_auto_1fr] items-center gap-1 px-2 py-2 sm:gap-3 sm:px-4">
           <nav className="flex items-center gap-1 justify-self-start sm:gap-2" aria-label="ניווט ראשי">

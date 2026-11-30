@@ -47,7 +47,7 @@ export function AnimalGrid({ value, onChange }: AnimalGridProps) {
       aria-label={animal ? `הסר את ${animal.nameHe}` : `חיה ${index + 1} – עוד לא נבחרה`}
       animate={{ scale: activeSlot === index ? 1.06 : 1 }}
       transition={{ type: 'spring', stiffness: 300, damping: 20 }}
-      className={`relative flex size-24 flex-col items-center justify-center rounded-full border-[4px] sm:size-32 ${
+      className={`relative flex size-20 flex-col items-center justify-center rounded-full border-[4px] sm:size-28 ${
         animal ? 'border-lab-ink bg-lab-yellow shadow-pop' : 'border-dashed border-lab-ink/40 bg-white'
       } ${activeSlot === index ? 'ring-4 ring-lab-purple' : ''}`}
     >
@@ -58,13 +58,16 @@ export function AnimalGrid({ value, onChange }: AnimalGridProps) {
           animate={{ scale: 1, rotate: 0 }}
           exit={{ scale: 0 }}
           transition={{ type: 'spring', stiffness: 300, damping: 20 }}
-          className="text-6xl leading-none"
+          className={animal ? 'text-4xl leading-none sm:text-5xl' : 'text-3xl leading-none opacity-30 grayscale sm:text-4xl'}
           aria-hidden
         >
-          {animal?.emoji ?? '❓'}
+          {/* Empty slot: a soft paw print waiting for an animal (fits inside the circle). */}
+          {animal?.emoji ?? '🐾'}
         </motion.span>
       </AnimatePresence>
-      <span className="mt-1 max-w-[90%] truncate text-base font-black">{animal?.nameHe ?? `חיה ${index + 1}`}</span>
+      <span className={`mt-0.5 max-w-[85%] truncate text-xs font-black sm:text-sm ${animal ? '' : 'text-lab-ink/50'}`}>
+        {animal?.nameHe ?? `חיה ${index + 1}`}
+      </span>
       {animal && (
         <span className="absolute -top-1 -end-1 flex size-8 items-center justify-center rounded-full bg-white shadow" aria-hidden>
           <X className="size-4" strokeWidth={3} />
@@ -75,9 +78,10 @@ export function AnimalGrid({ value, onChange }: AnimalGridProps) {
 
   return (
     <div className="flex flex-col gap-5">
-      <div className="flex items-center justify-center gap-4 sm:gap-8">
+      {/* The two chosen animals stay in view (under the header) while scrolling through the animals. */}
+      <div className="sticky top-[calc(var(--header-h,4rem)+0.5rem)] z-20 -mx-2 flex items-center justify-center gap-4 rounded-3xl bg-white/90 py-2 shadow-soft backdrop-blur sm:-mx-3 sm:gap-8">
         {slot(first, 0)}
-        <span className="text-4xl font-black text-lab-purple" aria-hidden>
+        <span className="text-3xl font-black text-lab-purple sm:text-4xl" aria-hidden>
           ➕
         </span>
         {slot(second, 1)}

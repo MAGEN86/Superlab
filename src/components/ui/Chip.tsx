@@ -11,10 +11,13 @@ interface ChipProps {
   onRemove?: () => void;
 }
 
-/** Big toggle chip with emoji + label; selected = purple fill, yellow ring, scale and checkmark. */
+/**
+ * Toggle chip with emoji + label, filling its grid cell. Selected = purple fill + a ✓ badge in the corner.
+ * Its size NEVER changes when picked (no scale, no extra icon in the row), so nothing jumps or wraps.
+ */
 export function Chip({ emoji, label, selected, onToggle, onRemove }: ChipProps) {
   return (
-    <motion.div layout className="relative">
+    <div className="relative h-full">
       <motion.button
         type="button"
         aria-pressed={selected}
@@ -23,20 +26,21 @@ export function Chip({ emoji, label, selected, onToggle, onRemove }: ChipProps) 
           onToggle();
         }}
         whileTap={{ scale: 0.95 }}
-        animate={{ scale: selected ? 1.05 : 1 }}
         transition={{ type: 'spring', stiffness: 300, damping: 20 }}
-        className={`flex min-h-[52px] items-center gap-2 rounded-2xl border-[3px] px-4 text-base font-bold shadow-pop-sm sm:text-lg ${
-          selected
-            ? 'border-lab-ink bg-lab-purple text-white ring-4 ring-lab-yellow'
-            : 'border-lab-ink/60 bg-white text-lab-ink hover:bg-lab-cream'
+        className={`flex h-full min-h-12 w-full items-center gap-2 rounded-2xl border-[3px] px-3 py-1.5 text-start text-sm font-bold leading-tight shadow-pop-sm transition-colors sm:min-h-[52px] sm:text-base ${
+          selected ? 'border-lab-ink bg-lab-purple text-white' : 'border-lab-ink/40 bg-white text-lab-ink hover:bg-lab-cream'
         } ${onRemove ? 'pe-10' : ''}`}
       >
-        <span className="text-2xl leading-none" aria-hidden>
+        <span className="shrink-0 text-2xl leading-none" aria-hidden>
           {emoji}
         </span>
-        <span>{label}</span>
-        {selected && <Check className="size-5 shrink-0" strokeWidth={3} aria-hidden />}
+        <span className="min-w-0">{label}</span>
       </motion.button>
+      {selected && !onRemove && (
+        <span className="pointer-events-none absolute -top-2 -end-2 flex size-6 items-center justify-center rounded-full border-2 border-white bg-lab-yellow text-lab-ink shadow" aria-hidden>
+          <Check className="size-4" strokeWidth={3} />
+        </span>
+      )}
       {onRemove && (
         <button
           type="button"
@@ -47,6 +51,6 @@ export function Chip({ emoji, label, selected, onToggle, onRemove }: ChipProps) 
           <X className="size-4" strokeWidth={3} aria-hidden />
         </button>
       )}
-    </motion.div>
+    </div>
   );
 }
