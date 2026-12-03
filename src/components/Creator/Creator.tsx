@@ -339,11 +339,62 @@ export function Creator({ initial, onLaunch }: CreatorProps) {
         </AnimatePresence>
       </section>
 
-      {/* Navigation (RTL): "back" on the right, the chosen animals in the middle (every step), "next" on the left.
+      {/* Navigation (RTL): "back" on the right, "next" on the left – one at each end of the bar.
+          The chosen animals sit in a small tab on the bar's top edge, centered, so button widths never unbalance them.
           Sticky: always reachable on phones too. */}
-      <div className="sticky bottom-[max(0.5rem,env(safe-area-inset-bottom))] z-30 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-1 rounded-3xl bg-lab-night/80 p-2 shadow-soft backdrop-blur sm:gap-3">
+      <div
+        className={`sticky bottom-[max(0.5rem,env(safe-area-inset-bottom))] z-30 flex items-center justify-between gap-2 rounded-3xl bg-lab-night/85 p-2 shadow-soft backdrop-blur ${
+          first || second ? 'mt-6' : ''
+        }`}
+      >
+        {(first || second) && (
+          <div className="pointer-events-none absolute inset-x-0 -top-6 flex justify-center">
+            <span
+              className="pointer-events-auto flex items-center gap-1 rounded-full border-2 border-lab-neon/70 bg-lab-night px-1.5 py-1 text-white shadow-[0_0_14px_rgb(34_211_238_/_0.35)]"
+              aria-label="החיות שבחרתם"
+            >
+              {[first, second].map((animal, i) => (
+                <span key={i} className="contents">
+                  {i === 1 && (
+                    <span className="text-base font-black text-lab-neon" aria-hidden>
+                      +
+                    </span>
+                  )}
+                  {animal ? (
+                    step === 0 ? (
+                      <button
+                        type="button"
+                        onClick={() => setAnimals(i === 0 ? [null, second] : [first, null])}
+                        aria-label={`הסר את ${animal.nameHe}`}
+                        className="flex min-h-9 min-w-9 items-center justify-center gap-1 rounded-full bg-white/10 px-1.5 text-sm font-bold hover:bg-white/20 sm:px-3"
+                      >
+                        <span className="text-xl leading-none" aria-hidden>
+                          {animal.emoji}
+                        </span>
+                        <span className="hidden truncate sm:inline">{animal.nameHe}</span>
+                      </button>
+                    ) : (
+                      <span className="flex min-h-9 min-w-9 items-center justify-center gap-1 rounded-full bg-white/10 px-1.5 text-sm font-bold sm:px-3" title={animal.nameHe}>
+                        <span className="text-xl leading-none" aria-hidden>
+                          {animal.emoji}
+                        </span>
+                        <span className="hidden truncate sm:inline">{animal.nameHe}</span>
+                        <span className="sr-only sm:hidden">{animal.nameHe}</span>
+                      </span>
+                    )
+                  ) : (
+                    <span className="flex size-9 items-center justify-center rounded-full border-2 border-dashed border-white/30 text-lg opacity-60 grayscale" aria-label={`חיה ${i + 1} – עוד לא נבחרה`}>
+                      🐾
+                    </span>
+                  )}
+                </span>
+              ))}
+            </span>
+          </div>
+        )}
+
         {step > 0 ? (
-          <Button3D variant="white" onClick={() => goTo(step - 1)} aria-label="הקודם" className="justify-self-start px-3 sm:px-5">
+          <Button3D variant="white" onClick={() => goTo(step - 1)} aria-label="הקודם" className="px-3 sm:px-5">
             <ArrowRight className="size-6" aria-hidden />
             <span className="hidden sm:inline">הקודם</span>
           </Button3D>
@@ -351,52 +402,9 @@ export function Creator({ initial, onLaunch }: CreatorProps) {
           <span />
         )}
 
-        {first || second ? (
-          <span className="flex min-w-0 items-center justify-center gap-0.5 text-white sm:gap-1" aria-label="החיות שבחרתם">
-            {[first, second].map((animal, i) => (
-              <span key={i} className="contents">
-                {i === 1 && (
-                  <span className="text-lg font-black text-lab-neon" aria-hidden>
-                    +
-                  </span>
-                )}
-                {animal ? (
-                  step === 0 ? (
-                    <button
-                      type="button"
-                      onClick={() => setAnimals(i === 0 ? [null, second] : [first, null])}
-                      aria-label={`הסר את ${animal.nameHe}`}
-                      className="flex min-h-11 min-w-0 items-center gap-1 rounded-full bg-white/10 px-1 text-sm font-bold hover:bg-white/20 sm:px-3"
-                    >
-                      <span className="text-2xl leading-none" aria-hidden>
-                        {animal.emoji}
-                      </span>
-                      <span className="hidden truncate lg:inline">{animal.nameHe}</span>
-                    </button>
-                  ) : (
-                    <span className="flex min-h-11 min-w-0 items-center gap-1 rounded-full bg-white/10 px-1 text-sm font-bold sm:px-3" title={animal.nameHe}>
-                      <span className="text-2xl leading-none" aria-hidden>
-                        {animal.emoji}
-                      </span>
-                      <span className="hidden truncate lg:inline">{animal.nameHe}</span>
-                      <span className="sr-only lg:hidden">{animal.nameHe}</span>
-                    </span>
-                  )
-                ) : (
-                  <span className="flex size-11 items-center justify-center rounded-full border-2 border-dashed border-white/30 text-xl opacity-60 grayscale" aria-label={`חיה ${i + 1} – עוד לא נבחרה`}>
-                    🐾
-                  </span>
-                )}
-              </span>
-            ))}
-          </span>
-        ) : (
-          <span />
-        )}
-
         {isLast ? (
-          // Phones: just the rocket (keeps the animals in the middle of the bar steady); the price shows from sm up.
-          <Button3D variant="pink" size="lg" onClick={launch} disabled={!ready} aria-label="שגרו את הגיבור!" className="min-w-[5.75rem] justify-self-end px-4 max-[359px]:min-w-0 sm:min-w-0 sm:px-6">
+          // Phones: just the rocket; the label and price show from sm up.
+          <Button3D variant="pink" size="lg" onClick={launch} disabled={!ready} aria-label="שגרו את הגיבור!" className="px-4 sm:px-6">
             <Rocket className="size-6" aria-hidden />
             <span className="hidden sm:inline">שגרו את הגיבור!</span>
             <span className="hidden sm:inline-flex">
@@ -410,10 +418,10 @@ export function Creator({ initial, onLaunch }: CreatorProps) {
             onClick={() => goTo(step + 1)}
             disabled={step === 0 && !ready}
             aria-label={step === 0 && !ready ? 'הבא – קודם בוחרים שתי חיות' : 'הבא'}
-            className="min-w-[5.75rem] justify-self-end gap-1 px-2.5 max-[359px]:min-w-0 sm:min-w-0 sm:gap-2 sm:px-6"
+            className="gap-1.5 px-4 sm:gap-2 sm:px-6"
           >
             הבא
-            <ArrowLeft className="size-5 max-[359px]:hidden sm:size-6" aria-hidden />
+            <ArrowLeft className="size-5 sm:size-6" aria-hidden />
           </Button3D>
         )}
       </div>
