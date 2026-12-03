@@ -270,10 +270,12 @@ export function deleteColoring(heroId: string): void {
 
 /* ---------- Stories ---------- */
 
+/** All stories, or the stories of one hero (their own books and books they joined as a friend). */
 export function loadStories(heroId?: string): Story[] {
   const list = readData<unknown>('stories', []);
   const stories = Array.isArray(list) ? (list as Story[]) : [];
-  return heroId ? stories.filter((s) => s.heroId === heroId) : stories;
+  // A shared book (two heroes) is listed under both of them.
+  return heroId ? stories.filter((s) => s.heroId === heroId || s.friend?.heroId === heroId) : stories;
 }
 
 export function saveStory(story: Story): boolean {

@@ -95,7 +95,9 @@ src/
                          Redraw / edit always ask first (ui/ConfirmDialog): keep the old hero as a copy, or replace.
     Activities/          ActivityStudio → ColoringBoard (tap-to-color on screen, print, download)
     Gallery/             Saved heroes grid
-    StoryStudio/         Story form (3 picture questions; length 3 / 5 / 10 pages) + StoryBook: a big real book – 2:1 spread of square pages with
+    StoryStudio/         Story form (3 picture questions; length 3 / 5 / 10 pages; folded "🤝 להביא חבר" = a second gallery
+                         hero joins: both bibles in every page prompt (buildDuoScenePrompt, main hero's style), both pictures
+                         as references, `story.friend` → the book is on both heroes' shelves) + StoryBook: a big real book – 2:1 spread of square pages with
                          3D page turns around the spine (md+), single page on phones, side arrows, fullscreen button;
                          BookPages = cover/text/image/end pages
     VideoStudio/         Short video builder + FallbackMovie – FROZEN (FEATURES.video = false), code + tests kept

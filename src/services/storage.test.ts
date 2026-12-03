@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Hero, Story } from '../types/hero';
-import { deleteHero, getHero, loadHeroes, loadSettings, loadStories, saveHero, saveSettings, saveStory, STORAGE_KEYS } from './storage';
+import { deleteHero, deleteStory, getHero, loadHeroes, loadSettings, loadStories, saveHero, saveSettings, saveStory, STORAGE_KEYS } from './storage';
 
 const hero = (id: string, variant = 0): Hero => ({
   id,
@@ -65,6 +65,13 @@ describe('storage', () => {
     saveStory(story('s1', 'a'));
     saveStory(story('s2', 'b'));
     expect(loadStories('a')).toHaveLength(1);
+    // A shared book is on both heroes' shelves; deleting the friend keeps it with its own hero.
+    saveStory({ ...story('s3', 'b'), friend: { heroId: 'c', name: 'בובו' } });
+    expect(loadStories('c').map((s) => s.id)).toEqual(['s3']);
+    expect(loadStories('b').map((s) => s.id)).toEqual(['s3', 's2']);
+    deleteHero('c');
+    expect(loadStories('b')).toHaveLength(2);
+    deleteStory('s3');
     deleteHero('a');
     expect(loadStories().map((s) => s.id)).toEqual(['s2']);
   });

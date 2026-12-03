@@ -13,12 +13,15 @@ import { DownloadButton } from '../ui/DownloadButton';
 import { ReportButton } from '../ui/ReportButton';
 import { ShareButton } from '../ui/ShareButton';
 import { storySharePack } from '../../services/share';
+import { heroNames } from '../../services/storyService';
 import { BackPage, CoverPage, EndPage, ImagePage, SinglePage, TextPage, TitlePage } from './BookPages';
 import { playSound } from '../../services/sound';
 
 interface StoryBookProps {
   story: Story;
   hero: Hero;
+  /** The friend's saved hero in a shared book (for the cover picture). */
+  friend?: Hero | null;
   /** Omitted = read-only viewing (admin page): no "another story" button. */
   onNewStory?: () => void;
   onBack: () => void;
@@ -49,7 +52,7 @@ const FLIP_SECONDS = 0.85;
  * Phones: one page at a time, the page turns away over the spine (right edge).
  * Left/right are intentionally physical here – they are the pages of a book.
  */
-export function StoryBook({ story, hero, onNewStory, onBack }: StoryBookProps) {
+export function StoryBook({ story, hero, friend, onNewStory, onBack }: StoryBookProps) {
   const wide = useMediaQuery('(min-width: 768px)');
   const reduceMotion = useReducedMotion();
   const [index, setIndex] = useState(0);
@@ -63,9 +66,10 @@ export function StoryBook({ story, hero, onNewStory, onBack }: StoryBookProps) {
   const total = story.pages.length;
 
   const spreads: Spread[] = useMemo(() => {
+    const names = heroNames(story, hero);
     if (wide) {
       return [
-        { right: <CoverPage story={story} hero={hero} />, left: <TitlePage hero={hero} />, speak: story.title, label: 'כריכה' },
+        { right: <CoverPage story={story} hero={hero} friend={friend} />, left: <TitlePage hero={hero} />, speak: story.title, label: 'כריכה' },
         ...story.pages.map((p) => ({
           right: <TextPage page={p} total={total} side="right" />,
           left: <ImagePage page={p} side="left" />,
@@ -74,12 +78,12 @@ export function StoryBook({ story, hero, onNewStory, onBack }: StoryBookProps) {
           imageUrl: p.imageUrl,
           pageNumber: p.pageNumber,
         })),
-        { right: <EndPage hero={hero} side="right" />, left: <BackPage hero={hero} side="left" />, speak: `הסוף. כל הכבוד, ${hero.name}!`, label: 'הסוף' },
+        { right: <EndPage names={names} side="right" />, left: <BackPage hero={hero} side="left" />, speak: `הסוף. כל הכבוד, ${names}!`, label: 'הסוף' },
       ];
     }
     // Phone: each "spread" is a single page (stored in `right`).
     return [
-      { right: <CoverPage story={story} hero={hero} />, left: null, speak: story.title, label: 'כריכה' },
+      { right: <CoverPage story={story} hero={hero} friend={friend} />, left: null, speak: story.title, label: 'כריכה' },
       ...story.pages.map((p) => ({
         right: <SinglePage page={p} total={total} />,
         left: null,
@@ -88,9 +92,9 @@ export function StoryBook({ story, hero, onNewStory, onBack }: StoryBookProps) {
         imageUrl: p.imageUrl,
         pageNumber: p.pageNumber,
       })),
-      { right: <EndPage hero={hero} />, left: null, speak: `הסוף. כל הכבוד, ${hero.name}!`, label: 'הסוף' },
+      { right: <EndPage names={names} />, left: null, speak: `הסוף. כל הכבוד, ${names}!`, label: 'הסוף' },
     ];
-  }, [wide, story, hero, total]);
+  }, [wide, story, hero, friend, total]);
 
   const last = spreads.length - 1;
 

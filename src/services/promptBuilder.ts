@@ -193,6 +193,17 @@ export function buildScenePrompt(bible: CharacterBible, scene: SceneSpec): strin
   );
 }
 
+/**
+ * Story page with TWO heroes (a friend from the gallery joins). Both bibles verbatim; the first hero's style anchor
+ * wins so the whole book keeps one look. Sent with both hero pictures as references, in the same order.
+ */
+export function buildDuoScenePrompt(bible: CharacterBible, friend: CharacterBible, scene: SceneSpec): string {
+  const mood = scene.mood ? `, ${scene.mood} mood` : '';
+  return sanitizePrompt(
+    `Two different superhero characters together in one picture, both fully visible and clearly separate. Hero 1: ${bible.visualSummary} ${bible.costumeAndGear} Hero 2: ${friend.visualSummary} ${friend.costumeAndGear} Scene: the two heroes are best friends, ${scene.action} side by side in ${scene.setting}${mood}. Hero 1 looks exactly like the first reference image and Hero 2 exactly like the second one. ${bible.artStyle}.`,
+  );
+}
+
 /** Image-to-video prompt (16:9, ~10s, action → close-up hero shot, like the Sample videos). */
 export function buildVideoPrompt(bible: CharacterBible, scene: SceneSpec): string {
   return sanitizePrompt(

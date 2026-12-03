@@ -4,7 +4,7 @@ import { compressImage } from './imageUtils';
 import { heroArtInput } from './mock/heroArt';
 import { renderSceneImage } from './mock/sceneImage';
 import { mockStoryPlan, type StoryPlan } from './mock/storyTexts';
-import { buildScenePrompt } from './promptBuilder';
+import { buildDuoScenePrompt, buildScenePrompt } from './promptBuilder';
 import { isOutOfCredits, isRasterDataUrl, type LiveProvider } from './providers/types';
 import { hashString, newId } from './random';
 import { containsHebrew, softenText } from './safety';
@@ -24,11 +24,15 @@ Return ONLY JSON: { "title": string (Hebrew), "pages": [ { "text": string (Hebre
 Rules: use the hero's name and animals; give the story a beginning, a playful challenge, the hero using a power, and a happy ending.
 If "plot" is not empty, build the whole story around it – it is the child's idea, so follow it closely (as a kid-safe, friendly version).
 Villains are goofy and end up as friends. No violence, no blood, no fear, no death. Bedtime tone = calm and cozy ending with sleep.
-"action" must be English only, kid-safe and visual.`;
+"action" must be English only, kid-safe and visual.
+If "friend" is given, it is a second hero who teams up with the main hero as a best friend: both heroes are in EVERY page,
+each one uses their own power at least once, they solve the challenge together, and "action" describes what both are doing.`;
 
 export interface StoryOptions {
   provider?: LiveProvider | null;
   mockDelayMs?: number;
+  /** A second hero from the gallery who joins the adventure (both appear on every page). */
+  friend?: Hero | null;
   /** Progress for the loading screen: pages illustrated so far. */
   onProgress?: (done: number, total: number) => void;
 }
@@ -76,6 +80,29 @@ function scrubPlan(plan: StoryPlan): StoryPlan {
   return { ...plan, title: scrub(plan.title), pages: plan.pages.map((p) => ({ ...p, text: scrub(p.text) })) };
 }
 
+/** "קיקי" or, in a shared book, "קיקי ובובו". */
+export function heroNames(story: Story, hero: Hero): string {
+  return story.friend ? `${hero.name} ו${story.friend.name}` : hero.name;
+}
+
+/** Mock / fallback text: the friend joins on the first page and the two end as a team. */
+export function withFriend(plan: StoryPlan, hero: Hero, friend: Hero): StoryPlan {
+  const last = plan.pages.length - 1;
+  return {
+    ...plan,
+    title: plan.title.includes(hero.name) ? plan.title.replace(hero.name, `${hero.name} ו${friend.name}`) : `${hero.name} ו${friend.name}: ${plan.title}`,
+    pages: plan.pages.map((page, i) => {
+      const text =
+        i === 0
+          ? `${page.text} ואיתו הגיע גם החבר הכי טוב שלו, ${friend.name} – חצי ${friend.animals[0].nameHe}, חצי ${friend.animals[1].nameHe}! 🤝`
+          : i === last
+            ? `${page.text} ${hero.name} ו${friend.name} נתנו כיף ענק – צוות הגיבורים הכי טוב בעולם! 🙌`
+            : page.text;
+      return { ...page, text };
+    }),
+  };
+}
+
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export async function generateStory(hero: Hero, rawSettings: StorySettings, options: StoryOptions = {}): Promise<Story> {
@@ -87,7 +114,9 @@ export async function generateStory(hero: Hero, rawSettings: StorySettings, opti
   };
   const provider = options.provider === undefined ? getLiveProvider() : options.provider;
   const seed = hashString(`${hero.id}|${JSON.stringify(settings)}|${Date.now()}`);
-  const mockPlan = mockStoryPlan(hero, settings);
+  const friend = options.friend && options.friend.id !== hero.id ? options.friend : null;
+  const basePlan = mockStoryPlan(hero, settings);
+  const mockPlan = friend ? withFriend(basePlan, hero, friend) : basePlan;
 
   let plan = mockPlan;
   let usedMock = !provider;
@@ -95,6 +124,9 @@ export async function generateStory(hero: Hero, rawSettings: StorySettings, opti
     try {
       const input = JSON.stringify({
         hero: { name: hero.name, animals: hero.animals.map((a) => a.nameHe), powers: hero.powers, personality: hero.personality ?? '' },
+        ...(friend
+          ? { friend: { name: friend.name, animals: friend.animals.map((a) => a.nameHe), powers: friend.powers, personality: friend.personality ?? '' } }
+          : {}),
         setting: mockPlan.pages[0].scene.setting,
         arena: settings.arena === 'custom' ? settings.customArena : settings.arena,
         villain: settings.villain ?? '',
@@ -126,15 +158,19 @@ export async function generateStory(hero: Hero, rawSettings: StorySettings, opti
   const pages: StoryPage[] = [];
   let outOfCredits = false;
   for (const [i, page] of plan.pages.entries()) {
-    const imagePrompt = buildScenePrompt(hero.characterBible, page.scene);
+    const imagePrompt = friend ? buildDuoScenePrompt(hero.characterBible, friend.characterBible, page.scene) : buildScenePrompt(hero.characterBible, page.scene);
     let imageUrl: string | null = null;
     if (provider?.canGenerateImages && !outOfCredits) {
       try {
+        const heroRef = isRasterDataUrl(hero.imageUrl) ? hero.imageUrl : undefined;
+        const friendRef = friend && isRasterDataUrl(friend.imageUrl) ? friend.imageUrl : undefined;
         const raw = await provider.generateImage({
           prompt: imagePrompt,
           negativePrompt: hero.characterBible.negativePrompt,
           aspectRatio: '1:1', // square = fills a whole book page
-          referenceImage: isRasterDataUrl(hero.imageUrl) ? hero.imageUrl : undefined,
+          // Two heroes: both pictures, in the order the prompt names them (only when both are real pictures).
+          referenceImage: heroRef,
+          extraReferenceImages: heroRef && friendRef ? [friendRef] : undefined,
         });
         imageUrl = await compressImage(raw, 900);
       } catch (err) {
@@ -164,6 +200,7 @@ export async function generateStory(hero: Hero, rawSettings: StorySettings, opti
   return {
     id: newId(),
     heroId: hero.id,
+    ...(friend ? { friend: { heroId: friend.id, name: friend.name } } : {}),
     title: plan.title,
     settings,
     pages,

@@ -97,6 +97,10 @@ export function createGeminiProvider(config: GeminiConfig): LiveProvider {
         const parts: GeminiPart[] = [{ text: prompt }];
         const ref = request.referenceImage ? parseDataUrl(request.referenceImage) : null;
         if (ref) parts.push({ inlineData: { mimeType: ref.mimeType, data: ref.base64 } });
+        for (const extra of request.extraReferenceImages ?? []) {
+          const more = parseDataUrl(extra);
+          if (more) parts.push({ inlineData: { mimeType: more.mimeType, data: more.base64 } });
+        }
         const data = await fetchJson<GeminiResponse>(contentUrl(config, config.imageModel), {
           method: 'POST',
           headers,

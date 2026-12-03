@@ -6,6 +6,8 @@ export interface ImageRequest {
   aspectRatio?: AspectRatio;
   /** data: URL of the hero's base image, used for consistency when the model supports image input. */
   referenceImage?: string;
+  /** More reference pictures after the first one (a second hero in a shared story). Gemini only. */
+  extraReferenceImages?: string[];
 }
 
 export interface VideoRequest {

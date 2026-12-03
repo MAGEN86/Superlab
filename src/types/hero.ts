@@ -116,9 +116,17 @@ export interface StoryPage {
   imageUrl: string;
 }
 
+/** A second hero from the gallery who joins the story (a copy of the name, so the book still reads well if they are deleted). */
+export interface StoryFriend {
+  heroId: string;
+  name: string;
+}
+
 export interface Story {
   id: string;
+  /** The hero whose story this is (the book is listed under both heroes when there is a friend). */
   heroId: string;
+  friend?: StoryFriend;
   /** Hebrew title. */
   title: string;
   settings: StorySettings;

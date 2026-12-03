@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { kikiDraft } from '../test/fixtures';
+import { animal, kikiDraft } from '../test/fixtures';
 import type { Hero, StorySettings } from '../types/hero';
 import { generateHero } from './aiService';
 import { mockStoryPlan } from './mock/storyTexts';
@@ -139,6 +139,51 @@ describe('generateStory – Live Mode', () => {
     expect(story.isMock).toBe(true);
     // no reference image for SVG mock heroes
     expect(vi.mocked(provider.generateImage).mock.calls[0][0].referenceImage).toBeUndefined();
+  });
+});
+
+describe('generateStory – two heroes (a friend joins)', () => {
+  const makeFriend = (): Promise<Hero> =>
+    generateHero(kikiDraft({ name: 'בובו', animals: [animal('dolphin'), animal('cat')], artStyle: 'pixar' }), { mockDelayMs: 0, provider: null });
+
+  it('Mock Mode: the friend is in the text, both bibles are in every prompt and the book remembers the friend', async () => {
+    const [hero, friend] = [await makeHero(), await makeFriend()];
+    const story = await generateStory(hero, settings({ pageCount: 3 }), { provider: null, mockDelayMs: 0, friend });
+    expect(story.friend).toEqual({ heroId: friend.id, name: 'בובו' });
+    expect(story.title).toContain('קיקי ובובו');
+    expect(story.pages[0].text).toContain('בובו');
+    expect(story.pages.at(-1)?.text).toContain('קיקי ובובו');
+    story.pages.forEach((p) => {
+      expect(p.imagePrompt).toContain(hero.characterBible.visualSummary);
+      expect(p.imagePrompt).toContain(friend.characterBible.visualSummary);
+      // one look for the whole book: the main hero's style
+      expect(p.imagePrompt).toContain(hero.characterBible.artStyle);
+      expect(p.imagePrompt).not.toContain(friend.characterBible.artStyle);
+      expect(containsHebrew(p.imagePrompt)).toBe(false);
+    });
+  });
+
+  it('Live: the writer hears about the friend and every picture gets both hero pictures in order', async () => {
+    const hero = { ...(await makeHero()), imageUrl: 'data:image/jpeg;base64,SEVSTw==' };
+    const friend = { ...(await makeFriend()), imageUrl: 'data:image/jpeg;base64,RlJJRU5E' };
+    const generateJson = vi.fn<LiveProvider['generateJson']>().mockResolvedValue('{}');
+    const generateImage = vi.fn<LiveProvider['generateImage']>().mockResolvedValue('data:image/png;base64,UEFHRQ==');
+    const provider: LiveProvider = { name: 'gemini', canGenerateImages: true, generateJson, generateImage };
+    await generateStory(hero, settings({ pageCount: 3 }), { provider, friend });
+    const input = JSON.parse(generateJson.mock.calls[0][1]) as { friend?: { name: string; animals: string[] } };
+    expect(input.friend).toMatchObject({ name: 'בובו', animals: ['דולפין', 'חתול'] });
+    expect(generateImage).toHaveBeenCalledTimes(3);
+    expect(generateImage.mock.calls[0][0]).toMatchObject({ referenceImage: hero.imageUrl, extraReferenceImages: [friend.imageUrl] });
+  });
+
+  it('a friend without a real picture (or the hero itself) is not sent as a reference', async () => {
+    const hero = { ...(await makeHero()), imageUrl: 'data:image/jpeg;base64,SEVSTw==' };
+    const generateImage = vi.fn<LiveProvider['generateImage']>().mockResolvedValue('data:image/png;base64,UEFHRQ==');
+    const provider: LiveProvider = { name: 'gemini', canGenerateImages: true, generateJson: vi.fn().mockResolvedValue('{}'), generateImage };
+    await generateStory(hero, settings({ pageCount: 3 }), { provider, friend: await makeFriend() });
+    expect(generateImage.mock.calls[0][0].extraReferenceImages).toBeUndefined();
+    const alone = await generateStory(hero, settings({ pageCount: 3 }), { provider, friend: hero });
+    expect(alone.friend).toBeUndefined();
   });
 });
 

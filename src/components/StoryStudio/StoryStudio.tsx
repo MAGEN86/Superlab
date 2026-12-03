@@ -3,7 +3,7 @@ import { ArrowRight, BookOpen } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { ARENAS, CUSTOM_ARENA, PAGE_COUNTS, STORY_LOADING_MESSAGES, STORY_TONES, VILLAIN_IDEAS } from '../../data/adventureOptions';
 import { creditsMissing, refreshCredits } from '../../services/appConfig';
-import { saveStory } from '../../services/storage';
+import { loadHeroes, saveStory } from '../../services/storage';
 import { generateStory } from '../../services/storyService';
 import type { Hero, Story, StoryArenaId, StorySettings, StoryTone } from '../../types/hero';
 import { Button3D } from '../ui/Button3D';
@@ -58,6 +58,11 @@ export function StoryStudio({ hero, initialStory, onBack, onSaved }: StoryStudio
   const [plot, setPlot] = useState('');
   const [showPlot, setShowPlot] = useState(false);
   const [tone, setTone] = useState<StoryTone>('funny');
+  /** Other heroes from the gallery who can join the story. */
+  const [friends] = useState<Hero[]>(() => loadHeroes().filter((h) => h.id !== hero.id));
+  const [friendId, setFriendId] = useState<string | null>(null);
+  const [showFriends, setShowFriends] = useState(false);
+  const friend = friends.find((h) => h.id === friendId) ?? null;
   const [pageCount, setPageCount] = useState<StorySettings['pageCount']>(5);
   const [story, setStory] = useState<Story | null>(initialStory ?? null);
   const [progress, setProgress] = useState<string | null>(null);
@@ -80,7 +85,7 @@ export function StoryStudio({ hero, initialStory, onBack, onSaved }: StoryStudio
       const result = await generateStory(
         hero,
         { arena, customArena: arena === 'custom' ? customArena.trim() : undefined, villain: villain.trim() || undefined, plot: plot.trim() || undefined, tone, pageCount },
-        { onProgress: (done, total) => setProgress(`🖍️ איור ${done} מתוך ${total}`) },
+        { friend, onProgress: (done, total) => setProgress(`🖍️ איור ${done} מתוך ${total}`) },
       );
       if (!saveStory(result)) setNotice('😬 אין מקום לשמור את הסיפור, אבל אפשר לקרוא אותו עכשיו.');
       onSaved?.(result);
@@ -105,7 +110,7 @@ export function StoryStudio({ hero, initialStory, onBack, onSaved }: StoryStudio
     return (
       <div className="flex flex-col gap-4">
         {notice && <p className="rounded-2xl bg-lab-orange/30 p-3 text-center font-bold">{notice}</p>}
-        <StoryBook story={story} hero={hero} onNewStory={() => setStory(null)} onBack={onBack} />
+        <StoryBook story={story} hero={hero} friend={story.friend ? friends.find((h) => h.id === story.friend?.heroId) : null} onNewStory={() => setStory(null)} onBack={onBack} />
       </div>
     );
   }
@@ -114,7 +119,10 @@ export function StoryStudio({ hero, initialStory, onBack, onSaved }: StoryStudio
     <div className="mx-auto flex max-w-3xl flex-col gap-5">
       {backButton}
       <div className="card-comic flex flex-col gap-7 p-4 sm:p-6">
-        <h2 className="font-display text-center text-3xl font-black sm:text-4xl">📖 סיפור חדש על {hero.name}</h2>
+        <h2 className="font-display text-center text-3xl font-black sm:text-4xl">
+          📖 סיפור חדש על {hero.name}
+          {friend && ` ו${friend.name} 🤝`}
+        </h2>
         {notice && <p className="rounded-2xl bg-lab-orange/30 p-3 text-center font-bold">{notice}</p>}
 
         <Question title="🌍 איפה זה קורה?">
@@ -163,6 +171,36 @@ export function StoryStudio({ hero, initialStory, onBack, onSaved }: StoryStudio
             ))}
           </div>
         </Question>
+
+        {friends.length > 0 &&
+          (showFriends ? (
+            <Question title="🤝 מי מצטרף להרפתקה?">
+              <div className="grid grid-cols-3 gap-2 sm:grid-cols-5 sm:gap-3">
+                {friends.map((f) => (
+                  <motion.button
+                    key={f.id}
+                    type="button"
+                    aria-pressed={friendId === f.id}
+                    onClick={() => setFriendId(friendId === f.id ? null : f.id)}
+                    whileTap={{ scale: 0.95 }}
+                    className={`flex flex-col items-center gap-1 rounded-2xl border-[3px] p-2 text-center text-sm font-bold sm:text-base ${
+                      friendId === f.id ? 'border-lab-ink bg-lab-purple text-white ring-4 ring-lab-yellow' : 'border-lab-ink/20 bg-white hover:border-lab-ink/50'
+                    }`}
+                  >
+                    <img src={f.imageUrl} alt="" className="aspect-square w-full rounded-xl object-cover" />
+                    <span className="line-clamp-1">{f.name}</span>
+                  </motion.button>
+                ))}
+              </div>
+              <p className="text-center text-sm text-lab-ink/60">
+                {friend ? `✨ ${hero.name} ו${friend.name} יהיו יחד בכל עמוד! (נגיעה נוספת מבטלת)` : 'בוחרים גיבור מהגלריה, והוא יופיע בכל עמוד בספר'}
+              </p>
+            </Question>
+          ) : (
+            <button type="button" onClick={() => setShowFriends(true)} className="mx-auto min-h-[48px] text-lg font-bold text-lab-purple underline">
+              🤝 להביא חבר לסיפור? (לא חובה)
+            </button>
+          ))}
 
         {showVillain ? (
           <Question title="😜 מי עושה בלגן?">
@@ -228,7 +266,7 @@ export function StoryStudio({ hero, initialStory, onBack, onSaved }: StoryStudio
       <AnimatePresence>
         {progress !== null && (
           <LabLoader
-            emojis={[hero.animals[0].emoji, hero.animals[1].emoji]}
+            emojis={friend ? [hero.animals[0].emoji, friend.animals[0].emoji] : [hero.animals[0].emoji, hero.animals[1].emoji]}
             messages={STORY_LOADING_MESSAGES}
             centerEmoji="📖"
             note={progress || undefined}

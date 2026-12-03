@@ -3,7 +3,7 @@ import { ArrowRight, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { FEATURES } from '../config/features';
 import { downloadStoryZip } from '../services/download';
-import { deleteStory, loadStories } from '../services/storage';
+import { deleteStory, loadHeroes, loadStories } from '../services/storage';
 import type { Hero, Story } from '../types/hero';
 import { StoryStudio } from './StoryStudio/StoryStudio';
 import { Button3D } from './ui/Button3D';
@@ -31,8 +31,11 @@ export function AdventureHub({ hero, onBack }: AdventureHubProps) {
     else setMode({ name: 'menu' });
   };
 
+  /** A shared book on the friend's shelf still belongs to its own hero (the main hero of the book). */
+  const ownerOf = (story: Story): Hero => (story.heroId === hero.id ? hero : (loadHeroes().find((h) => h.id === story.heroId) ?? hero));
+
   if (mode.name === 'story') {
-    return <StoryStudio key={mode.story?.id ?? 'new'} hero={hero} initialStory={mode.story} onBack={backToMenu} onSaved={refresh} />;
+    return <StoryStudio key={mode.story?.id ?? 'new'} hero={mode.story ? ownerOf(mode.story) : hero} initialStory={mode.story} onBack={backToMenu} onSaved={refresh} />;
   }
   if (mode.name === 'video' && FEATURES.video) {
     return <VideoStudio hero={hero} onBack={backToMenu} />;
@@ -93,13 +96,16 @@ export function AdventureHub({ hero, onBack }: AdventureHubProps) {
               >
                 <img src={s.pages[0]?.imageUrl} alt="" className="aspect-video w-full rounded-xl border-2 border-lab-ink/30 object-cover transition-transform group-hover:scale-[1.02]" />
                 <span className="font-display text-xl font-black">📖 {s.title}</span>
+                {s.friend && (
+                  <span className="text-sm font-bold text-lab-purple">🤝 עם {s.heroId === hero.id ? s.friend.name : ownerOf(s).name}</span>
+                )}
                 <span className="text-sm text-lab-ink/60">{s.pages.length} עמודים</span>
               </button>
               <div className="flex gap-2">
                 <Button3D variant="yellow" onClick={() => setMode({ name: 'story', story: s })} className="flex-1">
                   לקרוא
                 </Button3D>
-                <DownloadButton label="הורדה" compact onDownload={() => downloadStoryZip(s, hero)} />
+                <DownloadButton label="הורדה" compact onDownload={() => downloadStoryZip(s, ownerOf(s))} />
                 {confirmId === s.id ? (
                   <Button3D
                     variant="orange"

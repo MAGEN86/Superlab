@@ -40,6 +40,23 @@ describe('Gemini provider', () => {
     expect(parts[1].inlineData).toEqual({ mimeType: 'image/jpeg', data: 'UkVG' });
   });
 
+  it('Gemini image model: a second hero picture goes right after the first one', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      jsonResponse({ candidates: [{ content: { parts: [{ inlineData: { mimeType: 'image/png', data: 'WFla' } }] } }] }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    await gemini('gemini-2.5-flash-image').generateImage({
+      prompt: 'two heroes',
+      referenceImage: 'data:image/jpeg;base64,T05F',
+      extraReferenceImages: ['data:image/png;base64,VFdP'],
+    });
+    const parts = JSON.parse(fetchMock.mock.calls[0][1].body).contents[0].parts;
+    expect(parts.slice(1).map((p: { inlineData: unknown }) => p.inlineData)).toEqual([
+      { mimeType: 'image/jpeg', data: 'T05F' },
+      { mimeType: 'image/png', data: 'VFdP' },
+    ]);
+  });
+
   it('retries a temporarily overloaded model (503) and then succeeds', async () => {
     vi.useFakeTimers();
     const fetchMock = vi

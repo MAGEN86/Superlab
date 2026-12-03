@@ -1,4 +1,5 @@
 import { useState, type ReactNode, type SyntheticEvent } from 'react';
+import { heroNames } from '../../services/storyService';
 import type { Hero, Story, StoryPage } from '../../types/hero';
 
 /** The individual paper pages of the picture book. All are full-size boxes inside a page slot. */
@@ -18,13 +19,23 @@ function Paper({ children, className = '', side }: { children: ReactNode; classN
   );
 }
 
-export function CoverPage({ story, hero }: { story: Story; hero: Hero }) {
+/** Cover: the hero's picture – two overlapping pictures when a friend joined (friend = their saved hero, if found). */
+export function CoverPage({ story, hero, friend }: { story: Story; hero: Hero; friend?: Hero | null }) {
   return (
     <div className="@container flex h-full w-full flex-col items-center justify-center gap-[4cqw] bg-gradient-to-br from-lab-purple via-[#6d28d9] to-lab-pink p-[6cqw] text-center text-white">
       <span className="rounded-full bg-white/20 px-4 py-1 text-[max(0.75rem,3.5cqw)] font-bold">📚 ספר מאויר</span>
       <h2 className="font-display text-[max(1.25rem,8cqw)] leading-tight font-black drop-shadow">{story.title}</h2>
-      <img src={hero.imageUrl} alt="" draggable={false} className="aspect-square w-[42cqw] rounded-full border-4 border-white object-cover shadow-xl" />
-      <p className="text-[max(0.9rem,4.5cqw)] font-bold opacity-90">גיבור הסיפור: {hero.name}</p>
+      {story.friend && friend ? (
+        <div className="flex items-center">
+          <img src={hero.imageUrl} alt="" draggable={false} className="z-10 aspect-square w-[34cqw] rounded-full border-4 border-white object-cover shadow-xl" />
+          <img src={friend.imageUrl} alt="" draggable={false} className="-ms-[6cqw] aspect-square w-[34cqw] rounded-full border-4 border-white object-cover shadow-xl" />
+        </div>
+      ) : (
+        <img src={hero.imageUrl} alt="" draggable={false} className="aspect-square w-[42cqw] rounded-full border-4 border-white object-cover shadow-xl" />
+      )}
+      <p className="text-[max(0.9rem,4.5cqw)] font-bold opacity-90">
+        {story.friend ? `גיבורי הסיפור: ${heroNames(story, hero)} 🤝` : `גיבור הסיפור: ${hero.name}`}
+      </p>
     </div>
   );
 }
@@ -101,14 +112,14 @@ export function SinglePage({ page, total }: { page: StoryPage; total: number }) 
   );
 }
 
-export function EndPage({ hero, side }: { hero: Hero; side?: 'left' | 'right' }) {
+export function EndPage({ names, side }: { names: string; side?: 'left' | 'right' }) {
   return (
     <Paper side={side} className="items-center justify-center gap-4 p-6 text-center">
       <p className="font-display text-[14cqw] font-black text-lab-purple">הסוף</p>
       <p className="text-5xl" aria-hidden>
         🎉
       </p>
-      <p className="text-xl font-bold">כל הכבוד, {hero.name}!</p>
+      <p className="text-xl font-bold">כל הכבוד, {names}!</p>
     </Paper>
   );
 }
