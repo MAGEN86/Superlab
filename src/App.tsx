@@ -15,6 +15,7 @@ import { useHeroes } from './hooks/useHeroes';
 import { generateHero, isMockMode } from './services/aiService';
 import { creditsMissing, isAdmin, refreshCredits } from './services/appConfig';
 import { isOutOfCredits } from './services/providers/types';
+import { notifyHeroCreated } from './services/notices';
 import type { LabUser } from './services/auth';
 import { loadSettings, saveSettings, type AppSettings } from './services/storage';
 import type { Hero, HeroDraft } from './types/hero';
@@ -123,6 +124,7 @@ export default function App({ account }: AppProps = {}) {
       const hero = await generateHero(draft, options);
       // Heroes are saved automatically – no "save" button needed.
       if (!save(hero)) setError('😬 אין מקום בגלריה. מחקו גיבור ישן ונסו שוב.');
+      else if (!hero.isMock) notifyHeroCreated(hero, options !== undefined);
       else if (!isMockMode() && hero.isMock) setError('✨ חלק מהקסם לא עבד הפעם, אז השתמשנו בציור הדגמה. אפשר לנסות "ציור חדש".');
       if (viewRef.current.name === 'card') setView({ name: 'card', hero });
       else go({ name: 'card', hero });

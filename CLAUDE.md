@@ -66,6 +66,8 @@ src/
                          The paid AI line art is saved per hero (storage `coloring`) so each hero pays only once.
     lineArt.ts           Pure image algorithms (edges, dark-line extraction, thicken, cleanup) – unit tested
     fill.ts              Tap-to-color bucket fill (walls from the original line art)
+    notices.ts           notifyHeroCreated: after a real (non-demo) hero is drawn, fire-and-forget POST of the picture to
+                         /api/lab?action=hero-created → Telegram photo to the owner (published site only)
     share.ts             "📤 שיתוף": hero picture / coloring page / book (cover + one card per page, text under the picture,
                          drawn on canvas) → the phone's share sheet (WhatsApp) with a short Hebrew message; no file
                          sharing → download + WhatsApp Web with the message
@@ -141,6 +143,9 @@ Tests live next to the code they test as `*.test.ts(x)`.
   "🙋 לבקש עוד קרדיטים" (`RequestCreditsButton`: in `NoCreditsNotice` and the header balance) → `request-credits` →
   Telegram to the owner with +5 / +14 / +30 buttons (`grant-credits`, HMAC-signed, valid once per request via
   `profiles.credit_request_at`; at most one request an hour).
+- Owner notices on Telegram: a visit (config call of an approved user, at most once per 30 min per user – checked in the
+  activity log) and every new / redrawn hero with its picture (`hero-created`, 3 a minute / 40 a day per user). The
+  owner's own visits and heroes are not reported.
 - Read-aloud recordings are kept in IndexedDB (`saveSpeech`, newest 300 pages) – each page is paid for once per device.
   When a book opens, StoryBook prepares the voice of every page in the background (`prefetchAllSpeech`, one page at a
   time, in reading order), so "הקרא לי" starts instantly.

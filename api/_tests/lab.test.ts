@@ -20,7 +20,8 @@ interface FakeDb {
   profiles: Record<string, { approved: boolean; notified_at: string | null; email: string; name: string; credits?: number; welcome_given?: boolean; credit_request_at?: string | null; blocked?: boolean }>;
   telegram: { text: string; url: string; urls: string[] }[];
   google: string[];
-  activity: { user_id: string; kind: string; detail: string | null }[];
+  activity: { user_id: string; kind: string; detail: string | null; created_at?: string }[];
+  photos: { caption: string; type: string; size: number }[];
   config: unknown;
   /** Make the next calls fail: Google returns 503 / the database is down. */
   failGoogle?: 'error' | 'db';
@@ -52,8 +53,14 @@ function fakeServices(db: FakeDb) {
     }
     if (url === 'https://db.test/rest/v1/activity') {
       expect(headers.apikey).toBe('service-secret');
-      db.activity.push(JSON.parse(init?.body as string));
+      db.activity.push({ ...JSON.parse(init?.body as string), created_at: new Date(deps.now()).toISOString() });
       return new Response(null, { status: 201 });
+    }
+    if (url.startsWith('https://db.test/rest/v1/activity?')) {
+      // the user's last visit
+      const uid = decodeURIComponent(/user_id=eq\.([^&]+)/.exec(url)?.[1] ?? '');
+      const visits = db.activity.filter((a) => a.user_id === uid && a.kind === 'visit');
+      return Response.json(visits.slice(-1).map((a) => ({ created_at: a.created_at })));
     }
     if (url === 'https://db.test/rest/v1/rpc/images_today') {
       const { uid } = JSON.parse(init?.body as string);
@@ -94,6 +101,13 @@ function fakeServices(db: FakeDb) {
       db.telegram.push({ text: body.text, url: row[0]?.url ?? '', urls: row.map((b) => b.url) });
       return Response.json({ ok: true });
     }
+    if (url === 'https://api.telegram.org/botbot-token/sendPhoto') {
+      const form = init?.body as FormData;
+      expect(form.get('chat_id')).toBe('123');
+      const photo = form.get('photo') as File;
+      db.photos.push({ caption: String(form.get('caption')), type: photo.type, size: photo.size });
+      return Response.json({ ok: true });
+    }
     if (url.startsWith('https://generativelanguage.googleapis.com/')) {
       expect(headers['x-goog-api-key']).toBe('gemini-secret');
       db.google.push(url);
@@ -117,6 +131,7 @@ const freshDb = (): FakeDb => ({
   telegram: [],
   google: [],
   activity: [],
+  photos: [],
   config: null,
 });
 
@@ -429,5 +444,67 @@ describe('lab server – asking the owner for more credits', () => {
     db.profiles['kid-1'].approved = false;
     expect((await ask()).status).toBe(403);
     expect(db.telegram).toHaveLength(0);
+  });
+});
+
+describe('lab server – Telegram notices to the owner', () => {
+  const PNG = 'data:image/png;base64,iVBORw0KGgo=';
+  const visit = (token: string) => handleLab(req('/api/lab?action=config', { token }), ENV, deps);
+  const created = (token: string | undefined, body: unknown) =>
+    handleLab(req('/api/lab?action=hero-created', { method: 'POST', token, body: JSON.stringify(body) }), ENV, deps);
+  const hero = { name: 'קיקי', animals: '🦜 תוכי + 🦌 צבי', image: PNG, redraw: false };
+
+  beforeEach(() => {
+    db.profiles['kid-1'].approved = true;
+  });
+
+  it('a visit: one message with the name and email, not again within 30 minutes (even on another server)', async () => {
+    await visit('kid-token');
+    expect(db.telegram).toHaveLength(1);
+    expect(db.telegram[0].text).toContain('Noa');
+    expect(db.telegram[0].text).toContain('kid@test.com');
+    await visit('kid-token');
+    resetLabState(); // a fresh server instance – the activity log still knows
+    await visit('kid-token');
+    expect(db.telegram).toHaveLength(1);
+    deps.now = () => 1_000_000 + 31 * 60_000;
+    resetLabState();
+    await visit('kid-token');
+    expect(db.telegram).toHaveLength(2);
+  });
+
+  it('the owner’s own visits and users waiting for approval are not reported', async () => {
+    db.profiles['owner-1'].approved = true;
+    await visit('owner-token');
+    db.profiles['kid-1'].approved = false;
+    await visit('kid-token');
+    expect(db.telegram).toHaveLength(0);
+  });
+
+  it('a new hero: its picture with a caption (who, name, animals); redraw says so', async () => {
+    expect(await (await created('kid-token', hero)).json()).toEqual({ sent: true });
+    expect(db.photos).toHaveLength(1);
+    expect(db.photos[0].type).toBe('image/png');
+    expect(db.photos[0].size).toBeGreaterThan(0);
+    expect(db.photos[0].caption).toContain('Noa');
+    expect(db.photos[0].caption).toContain('קיקי');
+    expect(db.photos[0].caption).toContain('🦜 תוכי + 🦌 צבי');
+    await created('kid-token', { ...hero, redraw: true });
+    expect(db.photos[1].caption).toContain('מחדש');
+  });
+
+  it('no usable picture → a text message; signed-out 401, waiting 403, the owner is skipped, spam is 429', async () => {
+    await created('kid-token', { ...hero, image: 'data:image/svg+xml;base64,PHN2Zz4=' });
+    expect(db.photos).toHaveLength(0);
+    expect(db.telegram.at(-1)?.text).toContain('קיקי');
+    await created('kid-token', hero);
+    await created('kid-token', hero);
+    expect((await created('kid-token', hero)).status).toBe(429); // 4th in a minute
+    expect((await created(undefined, hero)).status).toBe(401);
+    db.profiles['owner-1'].approved = true;
+    expect(await (await created('owner-token', hero)).json()).toEqual({ sent: false });
+    db.profiles['kid-1'].approved = false;
+    resetLabState();
+    expect((await created('kid-token', hero)).status).toBe(403);
   });
 });

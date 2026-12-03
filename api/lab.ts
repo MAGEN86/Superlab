@@ -12,6 +12,8 @@ import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
  *  GET  /api/lab?action=config                       → app settings + content (public), { admin, credits } for the user
  *                                                      (the first call of a new user gives the welcome credits)
  *  GET  /api/lab?action=credits                      → { credits } of the signed-in user
+ *  POST /api/lab?action=hero-created                 → Telegram photo of a new hero to the owner (approved users,
+ *                                                      rate-limited; the owner's own heroes are not reported)
  *  POST /api/lab?action=request-credits              → "I need more credits": Telegram to the owner with +5 / +14 / +30
  *                                                      buttons (once an hour per user)
  *  GET  /api/lab?action=grant-credits&user&amount&t&sig → the owner's Telegram button (signed, works once per request)
@@ -189,6 +191,17 @@ async function sendTelegram(
       ...(buttonText && buttonUrl ? { reply_markup: { inline_keyboard: [[{ text: buttonText, url: buttonUrl }, ...moreButtons]] } } : {}),
     }),
   });
+  return res.ok;
+}
+
+/** A photo with a caption to the owner's Telegram (multipart upload). */
+async function sendTelegramPhoto(env: LabEnv, deps: LabDeps, photo: Blob, caption: string): Promise<boolean> {
+  if (!env.TELEGRAM_BOT_TOKEN || !env.TELEGRAM_CHAT_ID) return false;
+  const form = new FormData();
+  form.append('chat_id', env.TELEGRAM_CHAT_ID);
+  form.append('caption', caption.slice(0, 1000));
+  form.append('photo', photo, 'hero.jpg');
+  const res = await deps.fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/sendPhoto`, { method: 'POST', body: form });
   return res.ok;
 }
 
@@ -400,6 +413,7 @@ export function resetLabState(): void {
   imagesPerDay.clear();
   userImages.clear();
   lastVisit.clear();
+  heroNotices.clear();
   welcomeChecked.clear();
   sessionCache.clear();
   approvedCache.clear();
@@ -590,12 +604,72 @@ async function getConfig(request: Request, env: LabEnv, deps: LabDeps): Promise<
   const user = await sessionUser(request, env, deps);
   const config = await loadConfig(env, deps);
   if (user) await giveWelcomeCredits(user, config, env, deps);
-  // A visit of an approved user (at most once per 30 minutes per server instance).
-  if (user && (lastVisit.get(user.id) ?? 0) < deps.now() - 30 * 60_000 && (await isApproved(user, env, deps))) {
-    lastVisit.set(user.id, deps.now());
-    await logActivity(env, deps, user.id, 'visit');
-  }
+  if (user) await noteVisit(user, env, deps);
   return json(200, { config, admin: isAdminUser(user, env), credits: user ? await creditsOf(user, env, deps) : null });
+}
+
+const VISIT_EVERY_MS = 30 * 60_000;
+
+/**
+ * An approved user entered the lab: logged + a Telegram notice to the owner – at most once per 30 minutes per user
+ * (checked in the activity log, so it holds across server instances; memory saves the lookups). The owner's own
+ * visits are logged but not reported.
+ */
+async function noteVisit(user: SessionUser, env: LabEnv, deps: LabDeps): Promise<void> {
+  const last = lastVisit.get(user.id);
+  if (last !== undefined && last > deps.now() - VISIT_EVERY_MS) return;
+  if (!(await isApproved(user, env, deps))) return;
+  lastVisit.set(user.id, deps.now());
+  try {
+    const res = await rest(env, deps, `activity?user_id=eq.${encodeURIComponent(user.id)}&kind=eq.visit&select=created_at&order=id.desc&limit=1`);
+    if (res.ok) {
+      const rows = (await res.json()) as { created_at: string }[];
+      if (rows[0] && Date.parse(rows[0].created_at) > deps.now() - VISIT_EVERY_MS) return;
+    }
+  } catch {
+    // unknown → treat as a new visit
+  }
+  await logActivity(env, deps, user.id, 'visit');
+  if (!isAdminUser(user, env)) await sendTelegram(env, deps, `👋 ${user.name} נכנס/ה למעבדה\n✉️ ${user.email}`);
+}
+
+/** A hero picture the client may send for the notice: JPEG / PNG / WebP, at most ~1.5 MB. */
+function decodeHeroPicture(dataUrl: unknown): Blob | null {
+  if (typeof dataUrl !== 'string') return null;
+  const m = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/.exec(dataUrl);
+  if (!m || m[2].length > 2_000_000) return null;
+  return new Blob([Buffer.from(m[2], 'base64')], { type: `image/${m[1]}` });
+}
+
+const heroNotices = new Map<string, number[]>();
+
+/** A new hero → its picture on the owner's Telegram (the owner's own heroes are not reported). */
+async function heroCreated(request: Request, env: LabEnv, deps: LabDeps): Promise<Response> {
+  const user = await sessionUser(request, env, deps);
+  if (!user) return json(401, { error: 'sign in first' });
+  if (!(await isApproved(user, env, deps))) return json(403, { error: 'waiting for approval' });
+  if (isAdminUser(user, env)) return json(200, { sent: false });
+  // At most 3 a minute and 40 a day per user (a hero is created at most every few seconds anyway).
+  const now = deps.now();
+  const recent = (heroNotices.get(user.id) ?? []).filter((t) => now - t < 24 * 60 * 60_000);
+  if (recent.filter((t) => now - t < 60_000).length >= 3 || recent.length >= 40) return json(429, { error: 'too many' });
+  heroNotices.set(user.id, [...recent, now]);
+
+  const raw = await request.text();
+  if (raw.length > 2_500_000) return json(413, { error: 'too large' });
+  let body: Record<string, unknown>;
+  try {
+    body = asObject(JSON.parse(raw));
+  } catch {
+    return json(400, { error: 'invalid JSON' });
+  }
+  const name = cleanText(body.name, 40) || 'גיבור חדש';
+  const animals = cleanText(body.animals, 80);
+  const redraw = body.redraw === true;
+  const caption = `🦸 ${user.name} ${redraw ? 'צייר/ה מחדש את' : 'יצר/ה גיבור חדש:'} ${name}${animals ? `\n${animals}` : ''}`;
+  const photo = decodeHeroPicture(body.image);
+  const sent = photo ? await sendTelegramPhoto(env, deps, photo, caption) : await sendTelegram(env, deps, caption);
+  return json(200, { sent });
 }
 
 /** "I need more credits" → one Telegram message to the owner with quick-add buttons (at most once an hour). */
@@ -805,6 +879,7 @@ export async function handleLab(request: Request, env: LabEnv, deps: LabDeps = {
     if (request.method === 'POST' && action === 'generate') return await generate(request, env, deps);
     if (request.method === 'GET' && action === 'config') return await getConfig(request, env, deps);
     if (request.method === 'GET' && action === 'credits') return await getCredits(request, env, deps);
+    if (request.method === 'POST' && action === 'hero-created') return await heroCreated(request, env, deps);
     if (request.method === 'POST' && action === 'request-credits') return await requestCredits(request, env, deps);
     if (request.method === 'GET' && action === 'grant-credits') return await grantCredits(request, env, deps);
     if (action.startsWith('admin-')) return await adminAction(action, request, env, deps);
