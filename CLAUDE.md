@@ -68,6 +68,8 @@ src/
     fill.ts              Tap-to-color bucket fill (walls from the original line art)
     notices.ts           notifyHeroCreated: after a real (non-demo) hero is drawn, fire-and-forget POST of the picture to
                          /api/lab?action=hero-created → Telegram photo to the owner (published site only)
+    pwa.ts               registerServiceWorker (production build only) → public/sw.js: pages network-first with a Hebrew
+                         offline screen, /assets + /icons cache-first, /api and other sites never touched
     share.ts             "📤 שיתוף": hero picture / coloring page / book (cover + one card per page, text under the picture,
                          drawn on canvas) → the phone's share sheet (WhatsApp) with a short Hebrew message; no file
                          sharing → download + WhatsApp Web with the message
@@ -109,6 +111,7 @@ supabase/schema.sql      profiles (approved flag, set only by the server), heroe
                          row) – Row Level Security: own rows only, and only once approved. Admin: app_config (settings +
                          content), activity (log: server writes AI calls / visits / access, triggers log new creations),
                          admin_overview() / admin_user_stats() / images_today() – service role only
+public/manifest.webmanifest + public/icons/  Installable app (PWA, Hebrew RTL, standalone) – the base of the Google Play app (TWA)
 vercel.json              Vercel build + function settings
 ```
 Tests live next to the code they test as `*.test.ts(x)`.
