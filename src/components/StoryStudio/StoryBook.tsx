@@ -6,7 +6,7 @@ import { useFullscreen } from '../../hooks/useFullscreen';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { speakableText, useSpeech } from '../../hooks/useSpeech';
 import { downloadImage, downloadStoryZip } from '../../services/download';
-import { prefetchSpeech } from '../../services/speechService';
+import { prefetchAllSpeech, prefetchSpeech } from '../../services/speechService';
 import type { Hero, Story } from '../../types/hero';
 import { Button3D } from '../ui/Button3D';
 import { DownloadButton } from '../ui/DownloadButton';
@@ -90,6 +90,17 @@ export function StoryBook({ story, hero, onNewStory, onBack }: StoryBookProps) {
   }, [wide, story, hero, total]);
 
   const last = spreads.length - 1;
+
+  // Prepare the voice of the whole book as soon as it opens, so "הקרא לי" starts right away on every page.
+  const speakTexts = useMemo(() => spreads.map((s) => speakableText(s.speak)), [spreads]);
+  useEffect(() => {
+    if (!readAloud) return;
+    let cancelled = false;
+    void prefetchAllSpeech(speakTexts, { tone: story.settings.tone }, () => cancelled);
+    return () => {
+      cancelled = true;
+    };
+  }, [readAloud, speakTexts, story.settings.tone]);
   const current = spreads[Math.min(index, last)];
 
   // While a page is being read, quietly prepare the next page's voice so it starts instantly.

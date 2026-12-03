@@ -139,6 +139,8 @@ Tests live next to the code they test as `*.test.ts(x)`.
   Telegram to the owner with +5 / +14 / +30 buttons (`grant-credits`, HMAC-signed, valid once per request via
   `profiles.credit_request_at`; at most one request an hour).
 - Read-aloud recordings are kept in IndexedDB (`saveSpeech`, newest 300 pages) – each page is paid for once per device.
+  When a book opens, StoryBook prepares the voice of every page in the background (`prefetchAllSpeech`, one page at a
+  time, in reading order), so "הקרא לי" starts instantly.
 - OPEN MODE (temporary, the owner's decision): while Supabase is not configured on the server, `/api/lab` serves AI to
   everyone without sign-in (per-IP rate limit, `MAX_IMAGES_PER_DAY_OPEN` = 20). Configuring Supabase closes it automatically.
   The Vercel build fails on purpose if `VITE_GEMINI_API_KEY` / `VITE_OPENAI_API_KEY` is set there.

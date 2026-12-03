@@ -129,6 +129,21 @@ async function keepRecording(key: string, url: string): Promise<void> {
   }
 }
 
+/**
+ * Prepares the voice of EVERY page of a book in the background, one page after another (in reading order, so
+ * the first pages are ready first; one at a time keeps well under the server's per-minute limit). Pages read
+ * before on this device come from the saved recordings for free. A tap meanwhile reuses the same request.
+ * `isCancelled` stops the queue (e.g. the book was closed). Errors are ignored – that page loads on tap.
+ */
+export async function prefetchAllSpeech(texts: readonly string[], options: SpeechOptions = {}, isCancelled: () => boolean = () => false): Promise<void> {
+  if (!liveSpeechAvailable(options.provider === undefined ? undefined : options.provider)) return;
+  for (const text of texts) {
+    if (isCancelled()) return;
+    if (!text) continue;
+    await synthesizeSpeech(text, options).catch(() => {});
+  }
+}
+
 /** Prepare the next page's voice in the background so it starts instantly. Errors are ignored. */
 export function prefetchSpeech(text: string, options: SpeechOptions = {}): void {
   if (!text || !liveSpeechAvailable(options.provider === undefined ? undefined : options.provider)) return;

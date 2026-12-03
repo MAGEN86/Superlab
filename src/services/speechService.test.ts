@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { getLiveProvider, getSpeechProvider } from './aiService';
 import type { LiveProvider } from './providers/types';
-import { addNiqqud, isSameTextWithNiqqud, liveSpeechAvailable, synthesizeSpeech } from './speechService';
+import { addNiqqud, isSameTextWithNiqqud, liveSpeechAvailable, prefetchAllSpeech, synthesizeSpeech } from './speechService';
 
 type SpeechFn = NonNullable<LiveProvider['generateSpeech']>;
 
@@ -108,5 +108,30 @@ describe('speechService', () => {
     expect(json).not.toHaveBeenCalled();
     storage.resetStorageForTests();
     vi.unstubAllGlobals();
+  });
+  it('prepares every page of a book in reading order, one at a time, and stops when the book closes', async () => {
+    const order: string[] = [];
+    let inFlight = 0;
+    let maxInFlight = 0;
+    const impl = vi.fn<SpeechFn>().mockImplementation(async ({ text }) => {
+      inFlight++;
+      maxInFlight = Math.max(maxInFlight, inFlight);
+      await new Promise((r) => setTimeout(r, 1));
+      order.push(text);
+      inFlight--;
+      return `blob:${text}`;
+    });
+    const { provider } = providerWithSpeech(impl);
+    await prefetchAllSpeech(['כריכה א', 'עמוד ב', 'עמוד ג'], { provider, voice: 'Kore' });
+    expect(order).toEqual(['כריכה א', 'עמוד ב', 'עמוד ג']);
+    expect(maxInFlight).toBe(1);
+
+    // closed after the first page → the rest is not requested
+    let closed = false;
+    const calls = impl.mock.calls.length;
+    const run = prefetchAllSpeech(['עמוד ד', 'עמוד ה', 'עמוד ו'], { provider, voice: 'Kore' }, () => closed);
+    closed = true;
+    await run;
+    expect(impl.mock.calls.length - calls).toBeLessThanOrEqual(1);
   });
 });
