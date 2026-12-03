@@ -163,8 +163,14 @@ export function HeroCard({ hero, onActivity, onRegenerate, onEdit }: HeroCardPro
             text={`הציור הנוכחי של ${hero.name} יוחלף בציור חדש. מה עושים?`}
             onCancel={() => setAsk(null)}
             options={[
-              { label: '➕ ציור חדש – ולשמור גם את הישן', variant: 'green', onClick: () => onRegenerate('copy') },
-              { label: '🔄 להחליף את הציור הישן', variant: 'orange', onClick: () => onRegenerate('replace') },
+              { label: '➕ ציור חדש – ולשמור גם את הישן', variant: 'green', onClick: () => {
+                  setAsk(null);
+                  onRegenerate('copy');
+                } },
+              { label: '🔄 להחליף את הציור הישן', variant: 'orange', onClick: () => {
+                  setAsk(null);
+                  onRegenerate('replace');
+                } },
             ]}
           />
         )}
@@ -175,8 +181,14 @@ export function HeroCard({ hero, onActivity, onRegenerate, onEdit }: HeroCardPro
             text={`אם משנים ושומרים, ${hero.name} הנוכחי יוחלף. מה עושים?`}
             onCancel={() => setAsk(null)}
             options={[
-              { label: '➕ ליצור עותק חדש לשינויים', variant: 'green', onClick: () => onEdit('copy') },
-              { label: '✏️ לשנות את הגיבור הזה', variant: 'orange', onClick: () => onEdit('replace') },
+              { label: '➕ ליצור עותק חדש לשינויים', variant: 'green', onClick: () => {
+                  setAsk(null);
+                  onEdit('copy');
+                } },
+              { label: '✏️ לשנות את הגיבור הזה', variant: 'orange', onClick: () => {
+                  setAsk(null);
+                  onEdit('replace');
+                } },
             ]}
           />
         )}

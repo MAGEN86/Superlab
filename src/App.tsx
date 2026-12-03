@@ -1,11 +1,12 @@
 import { AnimatePresence, motion } from 'framer-motion';
-import { FlaskConical, Images, Megaphone, ShieldCheck, Volume2, VolumeX } from 'lucide-react';
-import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
+import { ArrowRight, FlaskConical, Images, Megaphone, ShieldCheck, Volume2, VolumeX } from 'lucide-react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Creator } from './components/Creator/Creator';
 import { Gallery } from './components/Gallery/Gallery';
 import { HeroCard } from './components/HeroCard/HeroCard';
 import { FloatingDecor } from './components/ui/FloatingDecor';
 import { AccountChip } from './components/ui/AccountChip';
+import { Button3D } from './components/ui/Button3D';
 import { CreditBalance, NoCreditsNotice } from './components/ui/CreditCost';
 import { LabLoader } from './components/ui/LabLoader';
 import { SecretLabBackdrop } from './components/ui/SecretLab';
@@ -52,6 +53,30 @@ interface AppProps {
 export default function App({ account }: AppProps = {}) {
   const { heroes, save, remove } = useHeroes();
   const [view, setView] = useState<View>({ name: 'create' });
+  // Screens go into the browser history, so the phone's back button (and the "back" arrows) return to the
+  // previous screen instead of leaving the lab. The views themselves stay in memory (they hold heroes).
+  const viewRef = useRef(view);
+  useEffect(() => {
+    viewRef.current = view;
+  }, [view]);
+  const backStack = useRef<View[]>([]);
+  const [previous, setPrevious] = useState<View | null>(null);
+  const go = useCallback((next: View) => {
+    backStack.current.push(viewRef.current);
+    setPrevious(viewRef.current);
+    window.history.pushState({ lab: backStack.current.length }, '');
+    setView(next);
+  }, []);
+  const goBack = useCallback(() => window.history.back(), []);
+  useEffect(() => {
+    const onPop = () => {
+      const prev = backStack.current.pop();
+      setPrevious(backStack.current.at(-1) ?? null);
+      if (prev) setView(prev);
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
   const [loadingEmojis, setLoadingEmojis] = useState<[string, string] | null>(null);
   const [error, setError] = useState<string | null>(null);
   /** Credits missing for the last action (shown with an "ask for more" button). */
@@ -99,7 +124,8 @@ export default function App({ account }: AppProps = {}) {
       // Heroes are saved automatically – no "save" button needed.
       if (!save(hero)) setError('😬 אין מקום בגלריה. מחקו גיבור ישן ונסו שוב.');
       else if (!isMockMode() && hero.isMock) setError('✨ חלק מהקסם לא עבד הפעם, אז השתמשנו בציור הדגמה. אפשר לנסות "ציור חדש".');
-      setView({ name: 'card', hero });
+      if (viewRef.current.name === 'card') setView({ name: 'card', hero });
+      else go({ name: 'card', hero });
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (err) {
       if (isOutOfCredits(err)) setMissingCredits(1);
@@ -119,7 +145,7 @@ export default function App({ account }: AppProps = {}) {
         onClick={() => {
           setError(null);
           setMissingCredits(null);
-          setView(target === 'create' ? { name: 'create' } : { name: 'gallery' });
+          go(target === 'create' ? { name: 'create' } : { name: 'gallery' });
         }}
         aria-current={active ? 'page' : undefined}
         aria-label={label}
@@ -146,7 +172,7 @@ export default function App({ account }: AppProps = {}) {
             {navButton('gallery', `גלריה (${heroes.length})`, <Images className="size-5" aria-hidden />, String(heroes.length))}
           </nav>
 
-          <button type="button" onClick={() => setView({ name: 'create' })} className="flex min-h-11 min-w-11 items-center justify-center gap-2" aria-label="מעבדת גיבורי-העל – למעבדה">
+          <button type="button" onClick={() => go({ name: 'create' })} className="flex min-h-11 min-w-11 items-center justify-center gap-2" aria-label="מעבדת גיבורי-העל – למעבדה">
             <motion.span
               aria-hidden
               animate={{ rotate: [0, -12, 12, -6, 0] }}
@@ -181,7 +207,7 @@ export default function App({ account }: AppProps = {}) {
             {showAdmin && (
               <button
                 type="button"
-                onClick={() => setView({ name: 'admin' })}
+                onClick={() => go({ name: 'admin' })}
                 aria-current={view.name === 'admin' ? 'page' : undefined}
                 aria-label="דף ניהול"
                 title="דף ניהול"
@@ -198,7 +224,7 @@ export default function App({ account }: AppProps = {}) {
                 onSignOut={account.onSignOut}
                 sounds={settings.sounds}
                 onToggleSounds={() => updateSettings({ ...settings, sounds: !settings.sounds })}
-                onAdmin={showAdmin ? () => setView({ name: 'admin' }) : undefined}
+                onAdmin={showAdmin ? () => go({ name: 'admin' }) : undefined}
               />
             )}
           </div>
@@ -241,38 +267,45 @@ export default function App({ account }: AppProps = {}) {
           />
         )}
 
+        {view.name === 'card' && previous && (
+          <Button3D variant="white" onClick={goBack} className="mb-3">
+            <ArrowRight className="size-6" aria-hidden />
+            {previous.name === 'gallery' ? 'חזרה לגלריה' : 'חזרה'}
+          </Button3D>
+        )}
+
         {view.name === 'card' && (
           <HeroCard
             hero={view.hero}
             onActivity={(activity) =>
-              setView(activity === 'story' ? { name: 'adventure', hero: view.hero } : { name: 'activity', hero: view.hero })
+              go(activity === 'story' ? { name: 'adventure', hero: view.hero } : { name: 'activity', hero: view.hero })
             }
             onRegenerate={(mode) =>
               runGeneration(toDraft(view.hero), { id: mode === 'replace' ? view.hero.id : undefined, variant: view.hero.variant + 1 })
             }
-            onEdit={(mode) => setView({ name: 'create', draft: toDraft(view.hero), heroId: mode === 'replace' ? view.hero.id : undefined })}
+            onEdit={(mode) => go({ name: 'create', draft: toDraft(view.hero), heroId: mode === 'replace' ? view.hero.id : undefined })}
           />
         )}
 
         {view.name === 'gallery' && (
           <Gallery
             heroes={heroes}
-            onOpen={(hero) => setView({ name: 'card', hero })}
-            onAdventure={(hero) => setView({ name: 'adventure', hero })}
+            onOpen={(hero) => go({ name: 'card', hero })}
+            onAdventure={(hero) => go({ name: 'adventure', hero })}
             onDelete={(hero) => remove(hero.id)}
-            onCreate={() => setView({ name: 'create' })}
+            onCreate={() => go({ name: 'create' })}
           />
         )}
 
         <Suspense fallback={<ScreenLoading />}>
           {view.name === 'activity' && (
-            <ActivityStudio hero={view.hero} onBack={() => setView({ name: 'card', hero: view.hero })} />
+            <ActivityStudio hero={view.hero} onBack={goBack} />
           )}
 
           {view.name === 'admin' && showAdmin && <AdminPage />}
 
           {view.name === 'adventure' && (
-            <AdventureHub hero={view.hero} onBack={() => setView({ name: 'card', hero: view.hero })} />
+            <AdventureHub hero={view.hero} onBack={goBack} />
           )}
         </Suspense>
       </main>
