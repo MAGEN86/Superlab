@@ -1,5 +1,6 @@
 import { motion, useMotionTemplate, useMotionValue, useReducedMotion, useSpring, useTransform } from 'framer-motion';
-import type { PointerEvent } from 'react';
+import { useCallback, type PointerEvent } from 'react';
+import { useDeviceTilt } from '../../hooks/useDeviceTilt';
 import type { Hero } from '../../types/hero';
 
 /** Rarity from the hero's stats – just for fun on the card. */
@@ -11,8 +12,8 @@ function rarityOf(hero: Hero): { label: string; emoji: string; cls: string } {
 }
 
 /**
- * Collectible holographic card: tilts in 3D toward the pointer / finger with a moving rainbow foil
- * and a glare spot. The Hebrew name is NOT drawn here (it sits above the card, never over the picture).
+ * Collectible holographic card: tilts in 3D toward the pointer / finger – and on phones with the phone's own
+ * motion (gyroscope) – with a moving rainbow foil and a glare spot. The Hebrew name is NOT drawn here (it sits above the card, never over the picture).
  */
 export function HoloCard({ hero }: { hero: Hero }) {
   const reduceMotion = useReducedMotion();
@@ -41,12 +42,23 @@ export function HoloCard({ hero }: { hero: Hero }) {
     py.set(0.5);
   };
 
+  // Phones: tilting the phone tilts the card (iPhone asks for the motion sensor once, from a tap on the card).
+  const onTilt = useCallback(
+    (x: number, y: number) => {
+      px.set(0.5 + x / 2);
+      py.set(0.5 + y / 2);
+    },
+    [px, py],
+  );
+  const tilt = useDeviceTilt(onTilt, !reduceMotion);
+
   return (
     <div className="mx-auto w-full" style={{ perspective: 1200 }}>
       <motion.div
         onPointerMove={onMove}
         onPointerLeave={reset}
         onPointerCancel={reset}
+        onClick={() => void tilt.requestPermission()}
         style={{ rotateX, rotateY, transformStyle: 'preserve-3d' }}
         className="relative rounded-[2rem] bg-gradient-to-br from-amber-300 via-fuchsia-400 to-sky-400 p-2.5 shadow-soft sm:p-3"
       >
@@ -75,6 +87,9 @@ export function HoloCard({ hero }: { hero: Hero }) {
           </span>
         </div>
       </motion.div>
+      {tilt.needsPermission && !reduceMotion && (
+        <p className="mt-2 text-center text-sm font-bold text-lab-ink/60">📱 הקישו על הקלף והטו את הטלפון ✨</p>
+      )}
     </div>
   );
 }
