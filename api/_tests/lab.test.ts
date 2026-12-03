@@ -16,7 +16,7 @@ const ENV: LabEnv = {
 };
 
 interface FakeDb {
-  users: Record<string, { id: string; email: string; name: string }>;
+  users: Record<string, { id: string; email: string; name: string; provider?: string }>;
   profiles: Record<string, { approved: boolean; notified_at: string | null; email: string; name: string; credits?: number; welcome_given?: boolean; credit_request_at?: string | null; blocked?: boolean }>;
   telegram: { text: string; url: string; urls: string[] }[];
   google: string[];
@@ -35,7 +35,9 @@ function fakeServices(db: FakeDb) {
     if (url === 'https://db.test/auth/v1/user') {
       const token = headers.Authorization?.replace('Bearer ', '') ?? '';
       const user = db.users[token];
-      return user ? Response.json({ id: user.id, email: user.email, user_metadata: { full_name: user.name } }) : new Response('{}', { status: 401 });
+      return user
+        ? Response.json({ id: user.id, email: user.email, user_metadata: { full_name: user.name }, app_metadata: { provider: user.provider ?? 'google' } })
+        : new Response('{}', { status: 401 });
     }
     if (url.startsWith('https://db.test/rest/v1/profiles')) {
       expect(headers.apikey).toBe('service-secret');
@@ -556,5 +558,32 @@ describe('lab server – 🚩 reports and account deletion (Google Play rules)',
     expect(db.profiles['owner-1']).toBeDefined();
     delete db.profiles['kid-1'];
     expect((await post('delete-account', 'kid-token')).status).toBe(502);
+  });
+});
+
+describe('lab server – email + password accounts (Google Play reviewers)', () => {
+  beforeEach(() => {
+    db.users['review-token'] = { id: 'review-1', email: 'review@test.com', name: 'review@test.com', provider: 'email' };
+    db.profiles['review-1'] = { approved: false, notified_at: null, email: 'review@test.com', name: 'review@test.com' };
+  });
+  const ask = (token: string) => handleLab(req('/api/lab?action=request-access', { method: 'POST', token }), ENV, deps);
+
+  it('are not let in automatically: one Telegram notice, then the owner approves on the admin page', async () => {
+    expect(await (await ask('review-token')).json()).toEqual({ approved: false });
+    expect(db.profiles['review-1'].approved).toBe(false);
+    expect(db.telegram).toHaveLength(1);
+    expect(db.telegram[0].text).toContain('review@test.com');
+    await ask('review-token');
+    expect(db.telegram).toHaveLength(1); // not again
+    db.profiles['review-1'].approved = true; // approved on the admin page
+    expect(await (await ask('review-token')).json()).toEqual({ approved: true });
+  });
+
+  it('an email account with the owner’s address is NOT the owner', async () => {
+    db.users['fake-owner'] = { id: 'fake-1', email: 'owner@test.com', name: 'x', provider: 'email' };
+    db.profiles['fake-1'] = { approved: false, notified_at: null, email: 'owner@test.com', name: 'x' };
+    expect(await (await ask('fake-owner')).json()).toEqual({ approved: false });
+    const res = await handleLab(req('/api/lab?action=admin-overview', { token: 'fake-owner' }), ENV, deps);
+    expect(res.status).toBe(403);
   });
 });

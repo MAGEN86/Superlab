@@ -105,6 +105,26 @@ describe('generateStory – Live Mode', () => {
     expect(generateJson.mock.calls[0][0]).toContain('"plot"');
   });
 
+  it('foreign letters in the Hebrew ("המצחיχη") → the text is written again once; still wrong → they are cleaned out', async () => {
+    const plan = (title: string) => JSON.stringify({ title, pages: [{ text: 'עמוד ראשון.' }, { text: 'עמוד שני.' }, { text: 'עמוד שלישי.' }] });
+    const fixed = vi.fn<LiveProvider['generateJson']>().mockResolvedValueOnce(plan('ההרפתקה המצחיχη')).mockResolvedValueOnce(plan('ההרפתקה המצחיקה'));
+    const once: LiveProvider = { name: 'gemini', canGenerateImages: false, generateJson: fixed, generateImage: vi.fn() };
+    expect((await generateStory(await makeHero(), settings({ pageCount: 3 }), { provider: once })).title).toBe('ההרפתקה המצחיקה');
+    expect(fixed).toHaveBeenCalledTimes(2);
+
+    const stuck = vi.fn<LiveProvider['generateJson']>().mockResolvedValue(plan('ההרפתקה המצחיχη של קיקי'));
+    const twice: LiveProvider = { name: 'gemini', canGenerateImages: false, generateJson: stuck, generateImage: vi.fn() };
+    expect((await generateStory(await makeHero(), settings({ pageCount: 3 }), { provider: twice })).title).toBe('ההרפתקה המצחי של קיקי');
+    expect(stuck).toHaveBeenCalledTimes(2);
+  });
+
+  it('a clean Hebrew text (with emoji or an English word) is accepted the first time', async () => {
+    const generateJson = vi.fn<LiveProvider['generateJson']>().mockResolvedValue(JSON.stringify({ title: 'קיקי ו-BOOM 💥', pages: [{ text: 'בום!' }, { text: 'ב' }, { text: 'ג' }] }));
+    const provider: LiveProvider = { name: 'gemini', canGenerateImages: false, generateJson, generateImage: vi.fn() };
+    expect((await generateStory(await makeHero(), settings({ pageCount: 3 }), { provider })).title).toBe('קיקי ו-BOOM 💥');
+    expect(generateJson).toHaveBeenCalledTimes(1);
+  });
+
   it('falls back per page when an image fails', async () => {
     const hero = await makeHero();
     const provider: LiveProvider = {

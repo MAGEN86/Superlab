@@ -36,3 +36,17 @@ Sample/
 
 # Test coverage
 coverage
+
+# Android app (TWA): keep only the config + sources; never the build output or signing keys
+android/**/build/
+android/.gradle/
+android/*.apk
+android/*.aab
+android/*.idx
+android/*.idsig
+android/local.properties
+*.keystore
+*.jks
+
+# Google Play store images (made locally, uploaded by hand)
+store/

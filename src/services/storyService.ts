@@ -60,6 +60,22 @@ export function parseStoryPlan(raw: string, fallback: StoryPlan): StoryPlan {
   };
 }
 
+/**
+ * Letters from another script inside the Hebrew text – the model sometimes slips, e.g. "המצחיχη" (Greek) for
+ * "המצחיק". Any non-Hebrew, non-Latin letter, or a Latin letter glued to a Hebrew one, counts.
+ */
+const FOREIGN_LETTER = /[^\P{L}\p{Script=Hebrew}\p{Script=Latin}]|\p{Script=Hebrew}\p{Script=Latin}|\p{Script=Latin}\p{Script=Hebrew}/u;
+
+export function storyPlanGarbled(plan: StoryPlan): boolean {
+  return FOREIGN_LETTER.test(plan.title) || plan.pages.some((p) => FOREIGN_LETTER.test(p.text));
+}
+
+/** Last resort: drops the stray letters (keeps Hebrew, Latin words, digits, punctuation and emoji). */
+function scrubPlan(plan: StoryPlan): StoryPlan {
+  const scrub = (t: string) => t.replace(/[^\P{L}\p{Script=Hebrew}\p{Script=Latin}]/gu, '');
+  return { ...plan, title: scrub(plan.title), pages: plan.pages.map((p) => ({ ...p, text: scrub(p.text) })) };
+}
+
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export async function generateStory(hero: Hero, rawSettings: StorySettings, options: StoryOptions = {}): Promise<Story> {
@@ -86,7 +102,18 @@ export async function generateStory(hero: Hero, rawSettings: StorySettings, opti
         tone: settings.tone,
         pageCount: settings.pageCount,
       });
-      plan = parseStoryPlan(await provider.generateJson(STORY_INSTRUCTIONS, input), mockPlan);
+      const write = async () => parseStoryPlan(await provider.generateJson(STORY_INSTRUCTIONS, input), mockPlan);
+      plan = await write();
+      if (plan !== mockPlan && storyPlanGarbled(plan)) {
+        // Foreign letters slipped into the Hebrew – ask once more (text is free); otherwise clean them out.
+        try {
+          const again = await write();
+          if (again !== mockPlan && !storyPlanGarbled(again)) plan = again;
+        } catch {
+          // keep the first version
+        }
+        if (storyPlanGarbled(plan)) plan = scrubPlan(plan);
+      }
       if (plan === mockPlan) usedMock = true;
     } catch {
       usedMock = true;

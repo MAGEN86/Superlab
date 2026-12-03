@@ -113,6 +113,13 @@ supabase/schema.sql      profiles (approved flag, set only by the server), heroe
                          content), activity (log: server writes AI calls / visits / access, triggers log new creations),
                          admin_overview() / admin_user_stats() / images_today() – service role only
 public/manifest.webmanifest + public/icons/  Installable app (PWA, Hebrew RTL, standalone) – the base of the Google Play app (TWA)
+android/                Google Play app = TWA of the live site (Bubblewrap project, package com.magen86.superlab).
+                         twa-manifest.json is the source of truth (`npx @bubblewrap/cli update` regenerates the project).
+                         Build: `gradlew.bat bundleRelease assembleRelease` (JAVA_HOME = Temurin 17), then `sign.ps1` (asks
+                         the upload-key password; the keystore lives OUTSIDE the repo in C:/Users/APTDM/superlab-android-key).
+                         Bump appVersionCode for every upload. Build output, *.aab / *.apk and keys are gitignored.
+public/.well-known/assetlinks.json  Links the app to the site (full screen, no address bar): Google Play's app-signing key
+                         SHA-256 (Play Console → מוגן על ידי Play → חתימת אפליקציה, "מפתח קלאסי") + the upload key's
 vercel.json              Vercel build + function settings
 ```
 Tests live next to the code they test as `*.test.ts(x)`.
@@ -147,6 +154,10 @@ Tests live next to the code they test as `*.test.ts(x)`.
   "🙋 לבקש עוד קרדיטים" (`RequestCreditsButton`: in `NoCreditsNotice` and the header balance) → `request-credits` →
   Telegram to the owner with +5 / +14 / +30 buttons (`grant-credits`, HMAC-signed, valid once per request via
   `profiles.credit_request_at`; at most one request an hour).
+- ONLY GOOGLE users are let in automatically (and only a Google account can be the owner – `SessionUser.google`).
+  Email + password accounts – the Google Play reviewers' test account, created by the owner in Supabase (Authentication →
+  Users → Add user, auto-confirm) – sign in via the folded "🧪 כניסה לבודקים" on the sign-in screen and wait for the
+  owner's approval on the admin page (one Telegram notice).
 - GOOGLE PLAY rules (the app ships as a TWA of the site): every AI picture / book has "🚩 דיווח" (ReportButton →
   Telegram photo + reason to the owner, 10 an hour); signed-in users can delete their account in the app (footer
   "🗑️ מחיקת החשבון", two confirmations → `delete-account` → `delete_account()` in the database: the auth user and, by

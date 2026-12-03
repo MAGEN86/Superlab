@@ -1,7 +1,7 @@
 import { motion } from 'framer-motion';
 import { LogOut, RefreshCw } from 'lucide-react';
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
-import { recheckAccess, signInWithGoogle, signOut, watchAccess, type AccessState, type LabUser } from '../services/auth';
+import { recheckAccess, signInWithEmail, signInWithGoogle, signOut, watchAccess, type AccessState, type LabUser } from '../services/auth';
 import { loadAppConfig } from '../services/appConfig';
 import { closeUserData, openUserData } from '../services/cloud';
 import { hydrateStorage } from '../services/storage';
@@ -62,10 +62,55 @@ function SignInScreen() {
         <GoogleIcon />
         {busy ? 'פותחים את Google...' : 'התחברות עם Google'}
       </button>
+      <ReviewerSignIn />
       <a href="/privacy.html" className="inline-flex min-h-12 items-center gap-1 text-sm text-cyan-100/80 underline underline-offset-4">
         <span aria-hidden>🔒</span> מדיניות פרטיות
       </a>
     </LabDoor>
+  );
+}
+
+/** Small, folded: email + password for the app-store reviewers' test account (approved by the owner). */
+export function ReviewerSignIn() {
+  const [open, setOpen] = useState(false);
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  if (!open) {
+    return (
+      <button type="button" onClick={() => setOpen(true)} className="min-h-12 text-sm text-cyan-100/70 underline underline-offset-4">
+        <span aria-hidden>🧪</span> כניסה לבודקים (Reviewer sign-in)
+      </button>
+    );
+  }
+  const field = 'min-h-12 w-full rounded-2xl border-2 border-cyan-300/60 bg-white/10 px-4 text-start text-lg text-white placeholder:text-cyan-100/50';
+  return (
+    <form
+      className="flex w-full flex-col gap-2"
+      onSubmit={(e) => {
+        e.preventDefault();
+        setBusy(true);
+        setError('');
+        void signInWithEmail(email, password).then((err) => {
+          setError(err);
+          setBusy(false);
+        });
+      }}
+    >
+      <label className="sr-only" htmlFor="review-email">מייל</label>
+      <input id="review-email" type="email" dir="ltr" autoComplete="username" required placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} className={field} />
+      <label className="sr-only" htmlFor="review-password">סיסמה</label>
+      <input id="review-password" type="password" dir="ltr" autoComplete="current-password" required placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)} className={field} />
+      {error && (
+        <p role="alert" className="text-sm font-bold text-red-300">
+          😕 {error}
+        </p>
+      )}
+      <button type="submit" disabled={busy} className="btn-3d w-full bg-cyan-300 text-lab-ink">
+        {busy ? 'נכנסים...' : '🔑 כניסה (Sign in)'}
+      </button>
+    </form>
   );
 }
 

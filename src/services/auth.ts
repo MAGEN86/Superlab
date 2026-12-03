@@ -59,6 +59,17 @@ export async function signInWithGoogle(): Promise<void> {
   await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: window.location.origin } });
 }
 
+/**
+ * Email + password sign-in – only for accounts the owner created in Supabase (the Google Play reviewers' test
+ * account). Such accounts wait for the owner's approval. Returns an error message in Hebrew, or '' on success.
+ */
+export async function signInWithEmail(email: string, password: string): Promise<string> {
+  const sb = supabase();
+  if (!sb) return 'הכניסה לא זמינה כאן.';
+  const { error } = await sb.auth.signInWithPassword({ email: email.trim(), password });
+  return error ? 'המייל או הסיסמה לא נכונים.' : '';
+}
+
 export async function signOut(): Promise<void> {
   accessToken = '';
   await supabase()?.auth.signOut();

@@ -58,6 +58,9 @@ interface SessionUser {
   id: string;
   email: string;
   name: string;
+  /** Signed in with Google. Only Google users are let in automatically (and only they can be the owner); email +
+   *  password accounts (the Google Play reviewers' test account) wait for the owner's approval on the admin page. */
+  google: boolean;
 }
 
 interface Profile {
@@ -131,9 +134,15 @@ async function sessionUser(request: Request, env: LabEnv, deps: LabDeps): Promis
     headers: { apikey: env.SUPABASE_SERVICE_ROLE_KEY!, Authorization: `Bearer ${token}` },
   });
   if (!res.ok) return null;
-  const data = (await res.json()) as { id?: string; email?: string; user_metadata?: { full_name?: string; name?: string } };
+  const data = (await res.json()) as {
+    id?: string;
+    email?: string;
+    user_metadata?: { full_name?: string; name?: string };
+    app_metadata?: { provider?: string; providers?: string[] };
+  };
   if (!data.id) return null;
-  const user = { id: data.id, email: data.email ?? '', name: data.user_metadata?.full_name || data.user_metadata?.name || data.email || '' };
+  const google = data.app_metadata?.provider === 'google' || Boolean(data.app_metadata?.providers?.includes('google'));
+  const user = { id: data.id, email: data.email ?? '', name: data.user_metadata?.full_name || data.user_metadata?.name || data.email || '', google };
   sessionCache.set(token, { user, exp: deps.now() + 60_000 });
   return user;
 }
@@ -402,7 +411,7 @@ async function creditsOf(user: SessionUser, env: LabEnv, deps: LabDeps): Promise
 }
 
 const isAdminUser = (user: SessionUser | null, env: LabEnv) =>
-  Boolean(user && env.ADMIN_EMAIL && user.email && user.email.toLowerCase() === env.ADMIN_EMAIL.trim().toLowerCase());
+  Boolean(user?.google && env.ADMIN_EMAIL && user.email && user.email.toLowerCase() === env.ADMIN_EMAIL.trim().toLowerCase());
 
 /* ---------- limits (memory of one server instance) ---------- */
 const minuteHits = new Map<string, number[]>();
@@ -480,13 +489,24 @@ async function requestAccess(request: Request, env: LabEnv, deps: LabDeps): Prom
   if (profile.approved) return json(200, { approved: true });
 
   // The owner is approved automatically.
-  if (env.ADMIN_EMAIL && user.email && user.email.toLowerCase() === env.ADMIN_EMAIL.toLowerCase()) {
+  if (isAdminUser(user, env)) {
     await updateProfile(user.id, { approved: true }, env, deps);
     return json(200, { approved: true });
   }
 
   // Blocked by the owner → stays out (the owner can let them back in from the admin page).
   if (profile.blocked) return json(200, { approved: false });
+
+  // Email + password accounts (not Google) wait for the owner's approval on the admin page – one notice.
+  if (!user.google) {
+    if (!profile.notified_at && (await updateProfile(user.id, { notified_at: new Date(deps.now()).toISOString() }, env, deps))) {
+      await logActivity(env, deps, user.id, 'access', `חשבון מייל מחכה לאישור · ${user.email}`);
+      await sendTelegram(env, deps, `🔑 חשבון מייל (לא Google) מחכה לאישור בדף הניהול
+👤 ${user.name}
+✉️ ${user.email}`);
+    }
+    return json(200, { approved: false });
+  }
 
   // Everyone else gets in right away (the owner's decision) – the owner just gets a notice, once.
   const firstTime = !profile.notified_at;
