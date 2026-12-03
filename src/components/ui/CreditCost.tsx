@@ -4,15 +4,28 @@ import { useAppConfig, useCredits } from '../../hooks/useAppConfig';
 import { requestMoreCredits, type CreditRequestResult } from '../../services/appConfig';
 
 /**
- * "🪙 5" next to a button that draws AI pictures. Red with "חסרים 2" when the balance is not enough.
+ * "🪙 5" next to a button that draws AI pictures. Red with "חסרים 2" when the balance is not enough
+ * (`compact`: just a small "🪙5" coin, red when short).
  * Nothing when credits are not used here or pictures are free.
  */
-export function CreditCost({ pictures }: { pictures: number }) {
+export function CreditCost({ pictures, compact = false }: { pictures: number; compact?: boolean }) {
   const credits = useCredits();
   const perImage = useAppConfig().credits.perImage;
   const price = pictures * perImage;
   if (credits === null || price <= 0) return null;
   const missing = Math.max(0, price - credits);
+  if (compact) {
+    // Small coin badge for tight places (phones): red when there are not enough credits.
+    return (
+      <span
+        className={`flex items-center gap-0.5 whitespace-nowrap rounded-full px-1.5 py-0.5 text-sm font-black ${missing > 0 ? 'bg-red-100 text-red-700' : 'bg-white/85 text-lab-ink'}`}
+        aria-label={missing > 0 ? `עולה ${price} קרדיטים – חסרים ${missing}` : `עולה ${price} קרדיטים`}
+      >
+        <span aria-hidden>🪙</span>
+        {price}
+      </span>
+    );
+  }
   return missing > 0 ? (
     <span className="whitespace-nowrap rounded-full bg-red-100 px-2 py-0.5 text-sm font-black text-red-700" aria-label={`עולה ${price} קרדיטים – חסרים ${missing}`}>
       🪙 {price} · חסרים {missing}

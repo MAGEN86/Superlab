@@ -143,6 +143,19 @@ export function Creator({ initial, onLaunch }: CreatorProps) {
         <h2 className="font-display mb-3 text-center text-2xl font-black sm:mb-5 sm:text-4xl">
           <span aria-hidden>{STEPS[step].emoji}</span> {STEPS[step].title}
         </h2>
+        {step > 0 && first && second && (
+          <p className="-mt-1 mb-4 flex items-center justify-center gap-2 text-base font-bold text-lab-ink/80 sm:mb-5 sm:text-lg" aria-label={`הגיבור שלכם: ${first.nameHe} ו${second.nameHe}`}>
+            <span className="flex items-center gap-1 rounded-full bg-lab-mist px-3 py-1" aria-hidden>
+              <span className="text-xl leading-none">{first.emoji}</span> {first.nameHe}
+            </span>
+            <span className="font-black text-lab-purple" aria-hidden>
+              +
+            </span>
+            <span className="flex items-center gap-1 rounded-full bg-lab-mist px-3 py-1" aria-hidden>
+              <span className="text-xl leading-none">{second.emoji}</span> {second.nameHe}
+            </span>
+          </p>
+        )}
 
         <AnimatePresence mode="wait" custom={direction} initial={false}>
           <motion.div
@@ -339,60 +352,8 @@ export function Creator({ initial, onLaunch }: CreatorProps) {
         </AnimatePresence>
       </section>
 
-      {/* Navigation (RTL): "back" on the right, "next" on the left – one at each end of the bar.
-          The chosen animals sit in a small tab on the bar's top edge, centered, so button widths never unbalance them.
-          Sticky: always reachable on phones too. */}
-      <div
-        className={`sticky bottom-[max(0.5rem,env(safe-area-inset-bottom))] z-30 flex items-center justify-between gap-2 rounded-3xl bg-lab-night/85 p-2 shadow-soft backdrop-blur ${
-          first || second ? 'mt-6' : ''
-        }`}
-      >
-        {(first || second) && (
-          <div className="pointer-events-none absolute inset-x-0 -top-6 flex justify-center">
-            <span
-              className="pointer-events-auto flex items-center gap-1 rounded-full border-2 border-lab-neon/70 bg-lab-night px-1.5 py-1 text-white shadow-[0_0_14px_rgb(34_211_238_/_0.35)]"
-              aria-label="החיות שבחרתם"
-            >
-              {[first, second].map((animal, i) => (
-                <span key={i} className="contents">
-                  {i === 1 && (
-                    <span className="text-base font-black text-lab-neon" aria-hidden>
-                      +
-                    </span>
-                  )}
-                  {animal ? (
-                    step === 0 ? (
-                      <button
-                        type="button"
-                        onClick={() => setAnimals(i === 0 ? [null, second] : [first, null])}
-                        aria-label={`הסר את ${animal.nameHe}`}
-                        className="flex min-h-9 min-w-9 items-center justify-center gap-1 rounded-full bg-white/10 px-1.5 text-sm font-bold hover:bg-white/20 sm:px-3"
-                      >
-                        <span className="text-xl leading-none" aria-hidden>
-                          {animal.emoji}
-                        </span>
-                        <span className="hidden truncate sm:inline">{animal.nameHe}</span>
-                      </button>
-                    ) : (
-                      <span className="flex min-h-9 min-w-9 items-center justify-center gap-1 rounded-full bg-white/10 px-1.5 text-sm font-bold sm:px-3" title={animal.nameHe}>
-                        <span className="text-xl leading-none" aria-hidden>
-                          {animal.emoji}
-                        </span>
-                        <span className="hidden truncate sm:inline">{animal.nameHe}</span>
-                        <span className="sr-only sm:hidden">{animal.nameHe}</span>
-                      </span>
-                    )
-                  ) : (
-                    <span className="flex size-9 items-center justify-center rounded-full border-2 border-dashed border-white/30 text-lg opacity-60 grayscale" aria-label={`חיה ${i + 1} – עוד לא נבחרה`}>
-                      🐾
-                    </span>
-                  )}
-                </span>
-              ))}
-            </span>
-          </div>
-        )}
-
+      {/* Navigation (RTL): "back" on the right, "next" on the left. Sticky: always reachable on phones too. */}
+      <div className="sticky bottom-[max(0.5rem,env(safe-area-inset-bottom))] z-30 flex items-center justify-between gap-2 rounded-3xl bg-lab-night/85 p-2 shadow-soft backdrop-blur">
         {step > 0 ? (
           <Button3D variant="white" onClick={() => goTo(step - 1)} aria-label="הקודם" className="px-3 sm:px-5">
             <ArrowRight className="size-6" aria-hidden />
@@ -403,10 +364,14 @@ export function Creator({ initial, onLaunch }: CreatorProps) {
         )}
 
         {isLast ? (
-          // Phones: just the rocket; the label and price show from sm up.
+          // Phones: the rocket + a small coin price; the label shows from sm up.
           <Button3D variant="pink" size="lg" onClick={launch} disabled={!ready} aria-label="שגרו את הגיבור!" className="px-4 sm:px-6">
             <Rocket className="size-6" aria-hidden />
             <span className="hidden sm:inline">שגרו את הגיבור!</span>
+            {/* The price: a small coin on phones, "🪙 1" with text from sm up */}
+            <span className="sm:hidden">
+              <CreditCost pictures={1} compact />
+            </span>
             <span className="hidden sm:inline-flex">
               <CreditCost pictures={1} />
             </span>
