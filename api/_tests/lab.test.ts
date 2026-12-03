@@ -85,6 +85,13 @@ function fakeServices(db: FakeDb) {
       }
       return Response.json(p.credits);
     }
+    if (url === 'https://db.test/rest/v1/rpc/delete_account') {
+      const { uid } = JSON.parse(init?.body as string) as { uid: string };
+      if (!db.profiles[uid]) return Response.json(false);
+      delete db.profiles[uid];
+      for (const [token, u] of Object.entries(db.users)) if (u.id === uid) delete db.users[token];
+      return Response.json(true);
+    }
     if (url === 'https://db.test/rest/v1/rpc/admin_overview') return Response.json({ users: 2 });
     if (url === 'https://db.test/rest/v1/rpc/admin_user_stats') return Response.json([{ id: 'kid-1' }]);
     if (url.startsWith('https://db.test/rest/v1/app_config')) {
@@ -506,5 +513,48 @@ describe('lab server – Telegram notices to the owner', () => {
     db.profiles['kid-1'].approved = false;
     resetLabState();
     expect((await created('kid-token', hero)).status).toBe(403);
+  });
+});
+
+describe('lab server – 🚩 reports and account deletion (Google Play rules)', () => {
+  const PNG = 'data:image/png;base64,iVBORw0KGgo=';
+  const post = (action: string, token?: string, body: unknown = {}) =>
+    handleLab(req(`/api/lab?action=${action}`, { method: 'POST', token, body: JSON.stringify(body) }), ENV, deps);
+
+  it('a report sends the picture, what it is, the reason and who reported it', async () => {
+    const res = await post('report', 'kid-token', { what: 'story', name: 'קיקי והגלידה', page: 3, reason: 'scary', image: PNG });
+    expect(await res.json()).toEqual({ sent: true });
+    expect(db.photos).toHaveLength(1);
+    const caption = db.photos[0].caption;
+    for (const part of ['🚩', 'קיקי והגלידה', 'עמוד 3', 'מפחיד', 'Noa']) expect(caption).toContain(part);
+    expect(db.activity.some((a) => a.kind === 'report')).toBe(true);
+  });
+
+  it('reports: signed-out 401, no picture → text, at most 10 an hour', async () => {
+    expect((await post('report', undefined, { reason: 'other' })).status).toBe(401);
+    await post('report', 'kid-token', { what: 'hero', name: 'קיקי', reason: 'nonsense', image: 'data:image/svg+xml;base64,PHN2Zz4=' });
+    expect(db.photos).toHaveLength(0);
+    expect(db.telegram.at(-1)?.text).toContain('אחר'); // unknown reason → "other"
+    for (let i = 0; i < 9; i++) await post('report', 'kid-token', { reason: 'other' });
+    expect((await post('report', 'kid-token', { reason: 'other' })).status).toBe(429);
+  });
+
+  it('delete-account removes the user (and with it all their data) and signs them out on the server', async () => {
+    db.profiles['kid-1'].approved = true;
+    const res = await post('delete-account', 'kid-token');
+    expect(await res.json()).toEqual({ deleted: true });
+    expect(db.profiles['kid-1']).toBeUndefined();
+    expect(db.telegram.at(-1)?.text).toContain('מחק/ה את החשבון');
+    expect(db.telegram.at(-1)?.text).not.toContain('kid@test.com');
+    // the old session no longer works (no cached approval / session)
+    expect((await post('delete-account', 'kid-token')).status).toBe(401);
+  });
+
+  it('delete-account: signed-out 401; the owner cannot delete the owner account; a database failure is 502', async () => {
+    expect((await post('delete-account')).status).toBe(401);
+    expect((await post('delete-account', 'owner-token')).status).toBe(403);
+    expect(db.profiles['owner-1']).toBeDefined();
+    delete db.profiles['kid-1'];
+    expect((await post('delete-account', 'kid-token')).status).toBe(502);
   });
 });

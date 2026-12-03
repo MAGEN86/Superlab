@@ -10,6 +10,7 @@ import { prefetchAllSpeech, prefetchSpeech } from '../../services/speechService'
 import type { Hero, Story } from '../../types/hero';
 import { Button3D } from '../ui/Button3D';
 import { DownloadButton } from '../ui/DownloadButton';
+import { ReportButton } from '../ui/ReportButton';
 import { ShareButton } from '../ui/ShareButton';
 import { storySharePack } from '../../services/share';
 import { BackPage, CoverPage, EndPage, ImagePage, SinglePage, TextPage, TitlePage } from './BookPages';
@@ -318,6 +319,7 @@ export function StoryBook({ story, hero, onNewStory, onBack }: StoryBookProps) {
         {current.imageUrl && (
           <DownloadButton label="הורדת הציור" onDownload={() => downloadImage(current.imageUrl!, `${story.title} - עמוד ${current.pageNumber}`)} />
         )}
+        <ReportButton getReport={() => ({ what: 'story', name: story.title, image: current.imageUrl, page: current.pageNumber })} />
         {index === last && (
           <>
             {onNewStory && (

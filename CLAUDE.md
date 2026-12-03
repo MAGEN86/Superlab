@@ -67,7 +67,8 @@ src/
     lineArt.ts           Pure image algorithms (edges, dark-line extraction, thicken, cleanup) – unit tested
     fill.ts              Tap-to-color bucket fill (walls from the original line art)
     notices.ts           notifyHeroCreated: after a real (non-demo) hero is drawn, fire-and-forget POST of the picture to
-                         /api/lab?action=hero-created → Telegram photo to the owner (published site only)
+                         /api/lab?action=hero-created → Telegram photo to the owner (published site only).
+                         reportContent: "🚩 דיווח" (ui/ReportButton on the hero card, book and coloring page) → action=report
     pwa.ts               registerServiceWorker (production build only) → public/sw.js: pages network-first with a Hebrew
                          offline screen, /assets + /icons cache-first, /api and other sites never touched
     share.ts             "📤 שיתוף": hero picture / coloring page / book (cover + one card per page, text under the picture,
@@ -146,6 +147,11 @@ Tests live next to the code they test as `*.test.ts(x)`.
   "🙋 לבקש עוד קרדיטים" (`RequestCreditsButton`: in `NoCreditsNotice` and the header balance) → `request-credits` →
   Telegram to the owner with +5 / +14 / +30 buttons (`grant-credits`, HMAC-signed, valid once per request via
   `profiles.credit_request_at`; at most one request an hour).
+- GOOGLE PLAY rules (the app ships as a TWA of the site): every AI picture / book has "🚩 דיווח" (ReportButton →
+  Telegram photo + reason to the owner, 10 an hour); signed-in users can delete their account in the app (footer
+  "🗑️ מחיקת החשבון", two confirmations → `delete-account` → `delete_account()` in the database: the auth user and, by
+  cascade, all their data; only a sha256 email fingerprint stays in `private.deleted_accounts` so re-joining gives no
+  second welcome gift and keeps a block). The web deletion link is `/privacy.html#delete`. The owner account can't be deleted.
 - Owner notices on Telegram: a visit (config call of an approved user, at most once per 30 min per user – checked in the
   activity log) and every new / redrawn hero with its picture (`hero-created`, 3 a minute / 40 a day per user). The
   owner's own visits and heroes are not reported.

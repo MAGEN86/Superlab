@@ -11,6 +11,7 @@ import { playSound } from '../../services/sound';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { Confetti } from '../ui/Confetti';
 import { DownloadButton } from '../ui/DownloadButton';
+import { ReportButton } from '../ui/ReportButton';
 import { ShareButton } from '../ui/ShareButton';
 import { heroSharePack } from '../../services/share';
 import { HoloCard } from './HoloCard';
@@ -130,6 +131,7 @@ export function HeroCard({ hero, onActivity, onRegenerate, onEdit }: HeroCardPro
             <Pencil className="size-6" aria-hidden />
             לשנות
           </Button3D>
+          <ReportButton getReport={() => ({ what: 'hero', name: hero.name, image: hero.imageUrl })} />
         </div>
       </section>
 

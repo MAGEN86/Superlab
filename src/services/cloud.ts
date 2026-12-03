@@ -1,6 +1,6 @@
 import type { Hero, Story } from '../types/hero';
-import { supabase } from './auth';
-import { hydrateStorage, replaceLocalData, setStorageScope, setSyncHandler, type SyncHandler } from './storage';
+import { currentAccessToken, LAB_API, signOut, supabase } from './auth';
+import { flushStorage, hydrateStorage, replaceLocalData, setStorageScope, setSyncHandler, type SyncHandler } from './storage';
 
 /**
  * Cloud copy of each user's heroes, books and coloring pages (Supabase tables, see supabase/schema.sql).
@@ -65,4 +65,23 @@ export async function openUserData(userId: string): Promise<boolean> {
 export function closeUserData(): void {
   setSyncHandler(null);
   setStorageScope('');
+}
+
+/**
+ * Deletes the signed-in user's account on the server (with every hero, book and coloring page), wipes this
+ * device's copy and signs out. false = nothing was deleted (try again).
+ */
+export async function deleteMyAccount(): Promise<boolean> {
+  try {
+    const res = await fetch(`${LAB_API}?action=delete-account`, { method: 'POST', headers: { Authorization: `Bearer ${currentAccessToken()}` } });
+    if (!res.ok) return false;
+  } catch {
+    return false;
+  }
+  setSyncHandler(null); // the cloud copy is already gone – don't push the wipe
+  replaceLocalData({ heroes: [], stories: [], coloring: {} });
+  await flushStorage();
+  closeUserData();
+  await signOut();
+  return true;
 }

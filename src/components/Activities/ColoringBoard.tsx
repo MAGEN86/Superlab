@@ -10,6 +10,7 @@ import { printImage } from '../../services/print';
 import type { Hero } from '../../types/hero';
 import { Button3D } from '../ui/Button3D';
 import { DownloadButton } from '../ui/DownloadButton';
+import { ReportButton } from '../ui/ReportButton';
 import { ShareButton } from '../ui/ShareButton';
 import { coloringSharePack } from '../../services/share';
 import { playSound } from '../../services/sound';
@@ -182,6 +183,7 @@ export function ColoringBoard({ hero }: { hero: Hero }) {
           </Button3D>
           <DownloadButton label="הורדת הציור" disabled={!ready} onDownload={() => downloadImage(colored(), `${hero.name} - הציור שלי`)} />
           <ShareButton label="שיתוף דף הצביעה" getPack={() => coloringSharePack(hero)} className="w-full" />
+          <ReportButton getReport={() => ({ what: 'coloring', name: hero.name, image: sheet?.url })} className="w-full" />
         </div>
       </div>
 

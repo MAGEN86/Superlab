@@ -292,3 +292,62 @@ alter table public.profiles add column if not exists credit_request_at timestamp
 
 -- Set by the owner (admin page / Telegram "block" button). New users get in automatically; blocked users never do.
 alter table public.profiles add column if not exists blocked boolean not null default false;
+
+-- ---------- Account deletion (in the app: account menu → "מחיקת החשבון") ----------
+-- Deleting the auth user removes the profile, heroes, stories, coloring pages and activity (on delete cascade).
+-- Kept: only a one-way fingerprint of the email (sha256 of the lowercase address – no name, no email) so that
+-- signing up again does not give the welcome credits again and does not lift a block.
+create table if not exists private.deleted_accounts (
+  email_hash text primary key,
+  blocked boolean not null default false,
+  deleted_at timestamptz not null default now()
+);
+revoke all on private.deleted_accounts from public, anon, authenticated;
+
+create or replace function private.email_hash(email text)
+returns text language sql immutable as $$
+  select encode(sha256(convert_to(lower(trim(coalesce(email, ''))), 'UTF8')), 'hex')
+$$;
+
+-- Called by the server (service role) for the signed-in user only. true = deleted.
+create or replace function public.delete_account(uid uuid)
+returns boolean language plpgsql security definer set search_path = public as $$
+declare
+  p public.profiles%rowtype;
+begin
+  select * into p from public.profiles where id = uid;
+  if not found then return false; end if;
+  if coalesce(p.email, '') <> '' then
+    insert into private.deleted_accounts (email_hash, blocked)
+    values (private.email_hash(p.email), p.blocked)
+    on conflict (email_hash) do update
+      set blocked = private.deleted_accounts.blocked or excluded.blocked, deleted_at = now();
+  end if;
+  delete from auth.users where id = uid;
+  return true;
+end;
+$$;
+revoke all on function public.delete_account(uuid) from public, anon, authenticated;
+grant execute on function public.delete_account(uuid) to service_role;
+
+-- New Google sign-in → profile row; a returning (deleted) email gets no second welcome gift and stays blocked.
+create or replace function public.handle_new_user()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare
+  gone private.deleted_accounts%rowtype;
+begin
+  select * into gone from private.deleted_accounts where email_hash = private.email_hash(new.email);
+  insert into public.profiles (id, email, name, avatar_url, welcome_given, blocked)
+  values (
+    new.id,
+    new.email,
+    coalesce(new.raw_user_meta_data ->> 'full_name', new.raw_user_meta_data ->> 'name', new.email),
+    new.raw_user_meta_data ->> 'avatar_url',
+    gone.email_hash is not null,
+    coalesce(gone.blocked, false)
+  )
+  on conflict (id) do nothing;
+  return new;
+end;
+$$;
+revoke all on function public.handle_new_user() from public, anon, authenticated;

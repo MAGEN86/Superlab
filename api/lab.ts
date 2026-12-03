@@ -12,6 +12,8 @@ import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
  *  GET  /api/lab?action=config                       → app settings + content (public), { admin, credits } for the user
  *                                                      (the first call of a new user gives the welcome credits)
  *  GET  /api/lab?action=credits                      → { credits } of the signed-in user
+ *  POST /api/lab?action=report                       → 🚩 a child / parent reports a picture or text (Telegram photo to the owner)
+ *  POST /api/lab?action=delete-account               → deletes the signed-in user's account and all their data
  *  POST /api/lab?action=hero-created                 → Telegram photo of a new hero to the owner (approved users,
  *                                                      rate-limited; the owner's own heroes are not reported)
  *  POST /api/lab?action=request-credits              → "I need more credits": Telegram to the owner with +5 / +14 / +30
@@ -414,6 +416,7 @@ export function resetLabState(): void {
   userImages.clear();
   lastVisit.clear();
   heroNotices.clear();
+  reportHits.clear();
   welcomeChecked.clear();
   sessionCache.clear();
   approvedCache.clear();
@@ -672,6 +675,75 @@ async function heroCreated(request: Request, env: LabEnv, deps: LabDeps): Promis
   return json(200, { sent });
 }
 
+export const REPORT_REASONS: Record<string, string> = {
+  scary: '😱 מפחיד',
+  inappropriate: '🙈 לא מתאים לילדים',
+  wrong: '🤔 משהו לא בסדר בתוכן',
+  other: '✏️ אחר',
+};
+const REPORT_WHAT: Record<string, string> = { hero: '🦸 ציור גיבור', story: '📖 ספר', coloring: '🖍️ דף צביעה' };
+const reportHits = new Map<string, number[]>();
+
+/**
+ * 🚩 Report AI content (Google Play rule for AI apps): the picture + reason to the owner's Telegram.
+ * Signed-in users (any account – a parent may report even when blocked); open mode: by IP. At most 10 an hour.
+ */
+async function report(request: Request, env: LabEnv, deps: LabDeps): Promise<Response> {
+  const open = !authReady(env);
+  const user = open ? null : await sessionUser(request, env, deps);
+  if (!open && !user) return json(401, { error: 'sign in first' });
+  const who = user?.id ?? `ip:${request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'local'}`;
+  const now = deps.now();
+  const recent = (reportHits.get(who) ?? []).filter((t) => now - t < 60 * 60_000);
+  if (recent.length >= 10) return json(429, { error: 'too many' });
+  reportHits.set(who, [...recent, now]);
+
+  const raw = await request.text();
+  if (raw.length > 2_500_000) return json(413, { error: 'too large' });
+  let body: Record<string, unknown>;
+  try {
+    body = asObject(JSON.parse(raw));
+  } catch {
+    return json(400, { error: 'invalid JSON' });
+  }
+  const what = REPORT_WHAT[String(body.what)] ?? REPORT_WHAT.hero;
+  const reason = REPORT_REASONS[String(body.reason)] ?? REPORT_REASONS.other;
+  const name = cleanText(body.name, 60);
+  const note = cleanText(body.note, 300);
+  const page = clampInt(body.page, 0, 100, 0);
+  const caption =
+    `🚩 דיווח על תוכן
+${what}${name ? `: ${name}` : ''}${page ? ` · עמוד ${page}` : ''}
+סיבה: ${reason}` +
+    `${note ? `
+💬 ${note}` : ''}
+👤 ${user ? `${user.name} · ${user.email}` : 'אורח/ת'}`;
+  const photo = decodeHeroPicture(body.image);
+  const sent = photo ? await sendTelegramPhoto(env, deps, photo, caption) : await sendTelegram(env, deps, caption);
+  if (user) await logActivity(env, deps, user.id, 'report', `🚩 ${what}${name ? ` · ${name}` : ''} · ${reason}`);
+  return json(200, { sent });
+}
+
+/**
+ * Deletes the signed-in user's account: the auth user and – by cascade – profile, heroes, books, coloring pages and
+ * activity. The database keeps only a one-way email fingerprint (no second welcome gift, a block stays). The owner's
+ * account cannot be deleted this way.
+ */
+async function deleteAccount(request: Request, env: LabEnv, deps: LabDeps): Promise<Response> {
+  const user = await sessionUser(request, env, deps);
+  if (!user) return json(401, { error: 'sign in first' });
+  if (isAdminUser(user, env)) return json(403, { error: 'the owner account cannot be deleted here' });
+  const res = await rest(env, deps, 'rpc/delete_account', { method: 'POST', body: JSON.stringify({ uid: user.id }) });
+  if (!res.ok || (await res.json()) !== true) return json(502, { error: 'could not delete' });
+  for (const [token, entry] of sessionCache) if (entry.user.id === user.id) sessionCache.delete(token);
+  approvedCache.delete(user.id);
+  welcomeChecked.delete(user.id);
+  lastVisit.delete(user.id);
+  heroNotices.delete(user.id);
+  await sendTelegram(env, deps, `🗑️ ${user.name} מחק/ה את החשבון (וכל הגיבורים והספרים נמחקו)`);
+  return json(200, { deleted: true });
+}
+
 /** "I need more credits" → one Telegram message to the owner with quick-add buttons (at most once an hour). */
 async function requestCredits(request: Request, env: LabEnv, deps: LabDeps): Promise<Response> {
   const user = await sessionUser(request, env, deps);
@@ -880,6 +952,8 @@ export async function handleLab(request: Request, env: LabEnv, deps: LabDeps = {
     if (request.method === 'GET' && action === 'config') return await getConfig(request, env, deps);
     if (request.method === 'GET' && action === 'credits') return await getCredits(request, env, deps);
     if (request.method === 'POST' && action === 'hero-created') return await heroCreated(request, env, deps);
+    if (request.method === 'POST' && action === 'report') return await report(request, env, deps);
+    if (request.method === 'POST' && action === 'delete-account') return await deleteAccount(request, env, deps);
     if (request.method === 'POST' && action === 'request-credits') return await requestCredits(request, env, deps);
     if (request.method === 'GET' && action === 'grant-credits') return await grantCredits(request, env, deps);
     if (action.startsWith('admin-')) return await adminAction(action, request, env, deps);

@@ -23,3 +23,29 @@ export function notifyHeroCreated(hero: Hero, redraw: boolean): void {
     keepalive: body.length < 60_000, // small notices survive a closing tab
   }).catch(() => {});
 }
+
+export type ReportReason = 'scary' | 'inappropriate' | 'wrong' | 'other';
+
+export interface ContentReport {
+  what: 'hero' | 'story' | 'coloring';
+  name: string;
+  /** The reported picture (only real JPEG/PNG/WebP pictures are attached). */
+  image?: string;
+  page?: number;
+}
+
+/** 🚩 Sends a report about AI content to the owner (with the picture). true = it reached the server. */
+export async function reportContent(report: ContentReport, reason: ReportReason): Promise<boolean> {
+  const token = currentAccessToken();
+  const image = report.image && /^data:image\/(jpeg|png|webp);base64,/.test(report.image) ? report.image : undefined;
+  try {
+    const res = await fetch(`${LAB_API}?action=report`, {
+      method: 'POST',
+      headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...report, image, reason }),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
