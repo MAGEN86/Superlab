@@ -10,6 +10,8 @@ import { prefetchAllSpeech, prefetchSpeech } from '../../services/speechService'
 import type { Hero, Story } from '../../types/hero';
 import { Button3D } from '../ui/Button3D';
 import { DownloadButton } from '../ui/DownloadButton';
+import { ShareButton } from '../ui/ShareButton';
+import { storySharePack } from '../../services/share';
 import { BackPage, CoverPage, EndPage, ImagePage, SinglePage, TextPage, TitlePage } from './BookPages';
 import { playSound } from '../../services/sound';
 
@@ -311,6 +313,7 @@ export function StoryBook({ story, hero, onNewStory, onBack }: StoryBookProps) {
       </div>
 
       <div className="flex flex-wrap items-center justify-center gap-2">
+        <ShareButton label="שיתוף הספר" getPack={() => storySharePack(story, hero)} variant="pink" />
         <DownloadButton label="הורדת הספר" variant="green" onDownload={() => downloadStoryZip(story, hero)} />
         {current.imageUrl && (
           <DownloadButton label="הורדת הציור" onDownload={() => downloadImage(current.imageUrl!, `${story.title} - עמוד ${current.pageNumber}`)} />

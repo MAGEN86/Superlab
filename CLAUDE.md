@@ -66,7 +66,10 @@ src/
                          The paid AI line art is saved per hero (storage `coloring`) so each hero pays only once.
     lineArt.ts           Pure image algorithms (edges, dark-line extraction, thicken, cleanup) – unit tested
     fill.ts              Tap-to-color bucket fill (walls from the original line art)
-    print.ts             Print one image on an A4 page via a hidden iframe
+    share.ts             "📤 שיתוף": hero picture / coloring page / book (cover + one card per page, text under the picture,
+                         drawn on canvas) → the phone's share sheet (WhatsApp) with a short Hebrew message; no file
+                         sharing → download + WhatsApp Web with the message
+    print.ts             Print one image on an A4 page via a hidden iframe (landscape / portrait follows the picture)
     sound.ts             Lab sound effects synthesized with Web Audio (pop, whoosh, page, splash, hoot, fanfare);
                          obeys the `sounds` setting (🔊 button in the header)
     random.ts            Seeded RNG / ids (mock output is deterministic per draft + variant)

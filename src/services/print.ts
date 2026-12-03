@@ -1,8 +1,26 @@
+/** A4 orientation that fits the picture best: wide pictures print landscape, tall / square ones portrait. */
+export function a4Orientation(width: number, height: number): 'portrait' | 'landscape' {
+  return width > height ? 'landscape' : 'portrait';
+}
+
+/** Loads the picture first, to know its shape. */
+function imageSize(url: string): Promise<{ width: number; height: number }> {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => resolve({ width: img.naturalWidth, height: img.naturalHeight });
+    img.onerror = () => resolve({ width: 1, height: 1.414 });
+    img.src = url;
+  });
+}
+
 /**
  * Prints one image on its own A4 page through a hidden iframe (the app itself is not printed).
+ * The page turns to fit the picture (landscape / portrait) and the picture fills it, never spilling onto a second page.
  * Works with data: URLs and same-origin images.
  */
-export function printImage(url: string, title: string): Promise<void> {
+export async function printImage(url: string, title: string): Promise<void> {
+  const { width, height } = await imageSize(url);
+  const orientation = a4Orientation(width, height);
   return new Promise((resolve, reject) => {
     const frame = document.createElement('iframe');
     frame.setAttribute('aria-hidden', 'true');
@@ -18,8 +36,9 @@ export function printImage(url: string, title: string): Promise<void> {
     const cleanup = () => setTimeout(() => frame.remove(), 1000);
     doc.open();
     doc.write(`<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"><title></title>
-      <style>@page{size:A4 portrait;margin:8mm}html,body{margin:0;height:100%}
-      img{display:block;width:100%;height:100%;object-fit:contain}</style></head><body><img alt=""></body></html>`);
+      <style>@page{size:A4 ${orientation};margin:8mm}html,body{margin:0;width:100%;height:100%;overflow:hidden}
+      body{display:flex;align-items:center;justify-content:center}
+      img{display:block;max-width:100%;max-height:100vh;width:100%;height:100%;object-fit:contain;page-break-inside:avoid;break-inside:avoid}</style></head><body><img alt=""></body></html>`);
     doc.close();
     doc.title = title;
     const img = doc.querySelector('img')!;

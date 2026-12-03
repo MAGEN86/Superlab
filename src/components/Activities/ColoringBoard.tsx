@@ -10,6 +10,8 @@ import { printImage } from '../../services/print';
 import type { Hero } from '../../types/hero';
 import { Button3D } from '../ui/Button3D';
 import { DownloadButton } from '../ui/DownloadButton';
+import { ShareButton } from '../ui/ShareButton';
+import { coloringSharePack } from '../../services/share';
 import { playSound } from '../../services/sound';
 
 /** 24 colors in rainbow order (light and dark shades) – 6 per row on phones, 4 per row beside the page on big screens. */
@@ -179,6 +181,7 @@ export function ColoringBoard({ hero }: { hero: Hero }) {
             להדפיס דף ריק לצביעה
           </Button3D>
           <DownloadButton label="הורדת הציור" disabled={!ready} onDownload={() => downloadImage(colored(), `${hero.name} - הציור שלי`)} />
+          <ShareButton label="שיתוף דף הצביעה" getPack={() => coloringSharePack(hero)} className="w-full" />
         </div>
       </div>
 

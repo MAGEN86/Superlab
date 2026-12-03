@@ -11,6 +11,8 @@ import { playSound } from '../../services/sound';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { Confetti } from '../ui/Confetti';
 import { DownloadButton } from '../ui/DownloadButton';
+import { ShareButton } from '../ui/ShareButton';
+import { heroSharePack } from '../../services/share';
 import { HoloCard } from './HoloCard';
 import { StarRating } from '../ui/StarRating';
 
@@ -117,6 +119,7 @@ export function HeroCard({ hero, onActivity, onRegenerate, onEdit }: HeroCardPro
           ))}
         </div>
         <div className="flex flex-wrap justify-center gap-2">
+          <ShareButton label="שיתוף" getPack={() => heroSharePack(hero)} variant="green" className="text-base" />
           <DownloadButton label="הורדת התמונה" onDownload={() => downloadHeroImage(hero)} className="text-base" />
           <Button3D variant="white" onClick={() => setAsk('redraw')} className="text-base">
             <RefreshCw className="size-6" aria-hidden />

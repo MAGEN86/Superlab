@@ -267,10 +267,11 @@ export default function App({ account }: AppProps = {}) {
           />
         )}
 
-        {view.name === 'card' && previous && (
-          <Button3D variant="white" onClick={goBack} className="mb-3">
+        {/* The card's back button always leads to the gallery (a real "back" when we came from there). */}
+        {view.name === 'card' && (
+          <Button3D variant="white" onClick={() => (previous?.name === 'gallery' ? goBack() : go({ name: 'gallery' }))} className="mb-3">
             <ArrowRight className="size-6" aria-hidden />
-            {previous.name === 'gallery' ? 'חזרה לגלריה' : 'חזרה'}
+            חזרה לגלריה
           </Button3D>
         )}
 
