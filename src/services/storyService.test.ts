@@ -94,6 +94,17 @@ describe('generateStory – Live Mode', () => {
     expect(generateImage.mock.calls[0][0]).toMatchObject({ aspectRatio: '1:1', referenceImage: hero.imageUrl });
   });
 
+  it("sends the child's own plot idea (softened) to the story writer", async () => {
+    const generateJson = vi.fn<LiveProvider['generateJson']>().mockResolvedValue('{}');
+    const provider: LiveProvider = { name: 'gemini', canGenerateImages: false, generateJson, generateImage: vi.fn() };
+    const story = await generateStory(await makeHero(), settings({ pageCount: 3, plot: 'הגיבור מוצא ביצה זוהרת ונלחם עם חרב בדם' }), { provider });
+    const input = JSON.parse(generateJson.mock.calls[0][1]) as { plot: string };
+    expect(input.plot).toContain('ביצה זוהרת');
+    expect(input.plot).not.toContain('דם');
+    expect(story.settings.plot).toBe(input.plot);
+    expect(generateJson.mock.calls[0][0]).toContain('"plot"');
+  });
+
   it('falls back per page when an image fails', async () => {
     const hero = await makeHero();
     const provider: LiveProvider = {

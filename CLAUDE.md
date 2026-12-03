@@ -119,8 +119,9 @@ Tests live next to the code they test as `*.test.ts(x)`.
 - Empty hero name → plain `defaultHeroName` ("תוכי-צבי"), never a blended made-up word. "הצע לי שם" uses whole animal names.
 - Safety: violent / scary input is softened to a comic, friendly version before it reaches any model.
 - API keys come only from `.env.local` (`VITE_*`, see `.env.example`); never commit keys.
-- Published site = `VITE_AI_PROVIDER=proxy` + accounts: Google sign-in (Supabase) → owner approves on Telegram →
-  `AuthGate` lets the user in. Each user's heroes/books/coloring are scoped locally (`setStorageScope`) and synced to the
+- Published site = `VITE_AI_PROVIDER=proxy` + accounts: Google sign-in (Supabase) → new users get in automatically and the
+  owner gets a Telegram notice (no buttons). Blocking is done on the admin page (`profiles.blocked`: blocked users are
+  never let in again automatically; the admin page can undo it) → `AuthGate` lets the user in. Each user's heroes/books/coloring are scoped locally (`setStorageScope`) and synced to the
   cloud (`services/cloud.ts`). Gemini calls go to `/api/lab?action=generate` with the session token. No settings panel.
   Without `VITE_SUPABASE_URL` (local dev) there is no sign-in and the app opens directly. Video is never proxied.
 - Admin page: only for `ADMIN_EMAIL`. The header button is just a hint (`isAdmin()` from the config call) – every

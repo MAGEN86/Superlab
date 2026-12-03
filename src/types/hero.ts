@@ -99,6 +99,8 @@ export interface StorySettings {
   customArena?: string;
   /** Optional villain / challenge, Hebrew. */
   villain?: string;
+  /** Optional: the child's own idea of what happens in the story (Hebrew, softened for safety). */
+  plot?: string;
   tone: StoryTone;
   /** Number of book pages, 3–5. */
   /** 3, 5 or 10 in the story form; 4 still exists in older saved stories. */

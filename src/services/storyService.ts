@@ -18,10 +18,11 @@ import { containsHebrew, softenText } from './safety';
 
 export const STORY_INSTRUCTIONS = `You write short illustrated picture-book stories in Hebrew for children aged 4-9.
 You receive JSON describing the hero (name, animals, powers, personality), the setting, an optional villain/challenge,
-the tone (funny / adventurous / bedtime) and the exact number of pages.
+the tone (funny / adventurous / bedtime), an optional "plot" (the child's own idea of what happens) and the exact number of pages.
 Return ONLY JSON: { "title": string (Hebrew), "pages": [ { "text": string (Hebrew, 2-3 short sentences),
 "action": string (English, what the hero is doing in the illustration, 6-14 words) } ] } with exactly the requested number of pages.
 Rules: use the hero's name and animals; give the story a beginning, a playful challenge, the hero using a power, and a happy ending.
+If "plot" is not empty, build the whole story around it – it is the child's idea, so follow it closely (as a kid-safe, friendly version).
 Villains are goofy and end up as friends. No violence, no blood, no fear, no death. Bedtime tone = calm and cozy ending with sleep.
 "action" must be English only, kid-safe and visual.`;
 
@@ -66,6 +67,7 @@ export async function generateStory(hero: Hero, rawSettings: StorySettings, opti
     ...rawSettings,
     customArena: rawSettings.customArena ? softenText(rawSettings.customArena) : undefined,
     villain: rawSettings.villain ? softenText(rawSettings.villain) : undefined,
+    plot: rawSettings.plot?.trim() ? softenText(rawSettings.plot.trim().slice(0, 300)) : undefined,
   };
   const provider = options.provider === undefined ? getLiveProvider() : options.provider;
   const seed = hashString(`${hero.id}|${JSON.stringify(settings)}|${Date.now()}`);
@@ -80,6 +82,7 @@ export async function generateStory(hero: Hero, rawSettings: StorySettings, opti
         setting: mockPlan.pages[0].scene.setting,
         arena: settings.arena === 'custom' ? settings.customArena : settings.arena,
         villain: settings.villain ?? '',
+        plot: settings.plot ?? '',
         tone: settings.tone,
         pageCount: settings.pageCount,
       });

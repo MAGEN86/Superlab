@@ -55,6 +55,8 @@ export function StoryStudio({ hero, initialStory, onBack, onSaved }: StoryStudio
   const [customArena, setCustomArena] = useState('');
   const [villain, setVillain] = useState('');
   const [showVillain, setShowVillain] = useState(false);
+  const [plot, setPlot] = useState('');
+  const [showPlot, setShowPlot] = useState(false);
   const [tone, setTone] = useState<StoryTone>('funny');
   const [pageCount, setPageCount] = useState<StorySettings['pageCount']>(5);
   const [story, setStory] = useState<Story | null>(initialStory ?? null);
@@ -77,7 +79,7 @@ export function StoryStudio({ hero, initialStory, onBack, onSaved }: StoryStudio
     try {
       const result = await generateStory(
         hero,
-        { arena, customArena: arena === 'custom' ? customArena.trim() : undefined, villain: villain.trim() || undefined, tone, pageCount },
+        { arena, customArena: arena === 'custom' ? customArena.trim() : undefined, villain: villain.trim() || undefined, plot: plot.trim() || undefined, tone, pageCount },
         { onProgress: (done, total) => setProgress(`🖍️ איור ${done} מתוך ${total}`) },
       );
       if (!saveStory(result)) setNotice('😬 אין מקום לשמור את הסיפור, אבל אפשר לקרוא אותו עכשיו.');
@@ -189,6 +191,25 @@ export function StoryStudio({ hero, initialStory, onBack, onSaved }: StoryStudio
         ) : (
           <button type="button" onClick={() => setShowVillain(true)} className="mx-auto min-h-[48px] text-lg font-bold text-lab-purple underline">
             😜 להוסיף נבל? (לא חובה)
+          </button>
+        )}
+
+        {showPlot ? (
+          <Question title="✍️ מה קורה בסיפור?">
+            <textarea
+              className="input-kid min-h-28 py-3 leading-relaxed"
+              placeholder="למשל: הגיבור מוצא ביצה זוהרת ביער ועוזר לה לבקוע… (לא חובה)"
+              value={plot}
+              maxLength={300}
+              onChange={(e) => setPlot(e.target.value)}
+              aria-label="מה קורה בסיפור"
+              autoFocus
+            />
+            <p className="text-center text-sm text-lab-ink/60">הסיפור ייכתב לפי הרעיון שלכם ✨ ({plot.length}/300)</p>
+          </Question>
+        ) : (
+          <button type="button" onClick={() => setShowPlot(true)} className="mx-auto min-h-[48px] text-lg font-bold text-lab-purple underline">
+            ✍️ לספר מה קורה בסיפור? (לא חובה)
           </button>
         )}
       </div>

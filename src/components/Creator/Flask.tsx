@@ -1,4 +1,4 @@
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import { motion, useReducedMotion } from 'framer-motion';
 import { useId } from 'react';
 
 interface FlaskProps {
@@ -80,19 +80,17 @@ export function Flask({ emoji, tone, active }: FlaskProps) {
 
       {/* the animal, floating in the liquid */}
       <span className="absolute inset-x-0 bottom-[14%] flex justify-center">
-        <AnimatePresence mode="wait">
+        {/* Keyed: a new animal remounts with its entrance animation (no exit step – it could get stuck). */}
           <motion.span
             key={emoji ?? 'empty'}
             initial={{ y: 16, opacity: 0, scale: 0.6 }}
             animate={emoji && !reduceMotion ? { y: [0, -4, 0], opacity: 1, scale: 1 } : { y: 0, opacity: 1, scale: 1 }}
-            exit={{ y: -12, opacity: 0, scale: 0.6 }}
             transition={emoji && !reduceMotion ? { y: { duration: 2.4, repeat: Infinity, ease: 'easeInOut' }, default: { type: 'spring', stiffness: 300, damping: 20 } } : { type: 'spring', stiffness: 300, damping: 20 }}
             className={emoji ? 'text-4xl leading-none drop-shadow sm:text-5xl' : 'text-2xl leading-none opacity-30 grayscale sm:text-3xl'}
             aria-hidden
           >
             {emoji ?? '🐾'}
           </motion.span>
-        </AnimatePresence>
       </span>
     </span>
   );

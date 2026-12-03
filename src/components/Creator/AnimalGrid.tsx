@@ -1,9 +1,9 @@
 import { motion } from 'framer-motion';
-import { Check } from 'lucide-react';
+import { ArrowLeftRight, Check } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { visibleAnimals } from '../../data/catalog';
 import { CUSTOM_ANIMAL_EMOJI } from '../../data/options';
-import type { AnimalChoice } from '../../types/hero';
+import type { AnimalChoice, FusionLayout } from '../../types/hero';
 import { playSound } from '../../services/sound';
 import { Flask } from './Flask';
 
@@ -12,6 +12,9 @@ export type AnimalSlots = [AnimalChoice | null, AnimalChoice | null];
 interface AnimalGridProps {
   value: AnimalSlots;
   onChange: (next: AnimalSlots) => void;
+  /** Who gives the head and who the body (chosen right on the flasks). */
+  layout: FusionLayout;
+  onLayoutChange: (next: FusionLayout) => void;
   /** Shown right under the two flasks (surprise button) – not at the end of the long list. */
   children?: ReactNode;
 }
@@ -20,7 +23,7 @@ interface AnimalGridProps {
  * Two big slots + one grid of animals. Tapping an animal fills the active slot
  * (the first empty one by default); tapping a filled slot empties it.
  */
-export function AnimalGrid({ value, onChange, children }: AnimalGridProps) {
+export function AnimalGrid({ value, onChange, layout, onLayoutChange, children }: AnimalGridProps) {
   const [first, second] = value;
   const [customOpen, setCustomOpen] = useState(false);
   const [customText, setCustomText] = useState('');
@@ -43,27 +46,91 @@ export function AnimalGrid({ value, onChange, children }: AnimalGridProps) {
     setCustomOpen(false);
   };
 
-  /** A lab flask: the chosen animal floats in the colored liquid; empty = a faint paw print waiting. */
-  const slot = (animal: AnimalChoice | null, index: 0 | 1) => (
-    <button
-      type="button"
-      onClick={() => animal && onChange(index === 0 ? [null, second] : [first, null])}
-      aria-label={animal ? `הסר את ${animal.nameHe}` : `חיה ${index + 1} – עוד לא נבחרה`}
-      className="flex flex-col items-center gap-1"
-    >
-      <Flask emoji={animal?.emoji ?? null} tone={index === 0 ? 'cyan' : 'pink'} active={activeSlot === index} />
-      <span className={`max-w-[7rem] truncate text-sm font-black ${animal ? '' : 'text-lab-ink/50'}`}>{animal?.nameHe ?? `חיה ${index + 1}`}</span>
-    </button>
-  );
+  const ready = Boolean(first && second);
+  /** "ראש" / "גוף" of each flask (or "?" when the AI decides). */
+  const roleOf = (index: 0 | 1) => {
+    if (layout === 'free') return { emoji: '🎲', text: 'ה-AI יחליט' };
+    const head = (layout === 'top-bottom') === (index === 0);
+    return head ? { emoji: '⬆️', text: 'ראש' } : { emoji: '⬇️', text: 'גוף' };
+  };
+
+  /** A lab flask: the chosen animal floats in the colored liquid; empty = a faint paw print waiting. Above it: its role. */
+  const slot = (animal: AnimalChoice | null, index: 0 | 1) => {
+    const role = roleOf(index);
+    return (
+      <div className="flex flex-col items-center gap-1">
+        {ready ? (
+          <motion.span
+            key={`${layout}-${index}`}
+            initial={{ y: -6, opacity: 0, scale: 0.8 }}
+            animate={{ y: 0, opacity: 1, scale: 1 }}
+            transition={{ type: 'spring', stiffness: 400, damping: 22 }}
+            className={`rounded-full px-3 py-0.5 text-sm font-black ${
+              layout === 'free' ? 'bg-lab-ink/10 text-lab-ink/70' : role.text === 'ראש' ? 'bg-lab-purple text-white' : 'bg-lab-yellow text-lab-ink'
+            }`}
+          >
+            <span aria-hidden>{role.emoji}</span> {role.text}
+          </motion.span>
+        ) : (
+          <span className="h-6" aria-hidden />
+        )}
+        <button
+          type="button"
+          onClick={() => animal && onChange(index === 0 ? [null, second] : [first, null])}
+          aria-label={animal ? `הסר את ${animal.nameHe}${ready && layout !== 'free' ? ` (${role.text})` : ''}` : `חיה ${index + 1} – עוד לא נבחרה`}
+          className="flex flex-col items-center gap-1"
+        >
+          <Flask emoji={animal?.emoji ?? null} tone={index === 0 ? 'cyan' : 'pink'} active={activeSlot === index} />
+          <span className={`max-w-[7rem] truncate text-sm font-black ${animal ? '' : 'text-lab-ink/50'}`}>{animal?.nameHe ?? `חיה ${index + 1}`}</span>
+        </button>
+      </div>
+    );
+  };
+
+  const swap = () => {
+    playSound('whoosh');
+    onLayoutChange(layout === 'top-bottom' ? 'bottom-top' : 'top-bottom');
+  };
 
   return (
     <div className="flex flex-col gap-5">
-      <div className="flex items-end justify-center gap-3 sm:gap-6">
-        {slot(first, 0)}
-        <span className="mb-16 flex size-9 items-center justify-center rounded-full bg-lab-purple text-2xl font-black text-white shadow-pop-sm sm:mb-20" aria-hidden>
-          +
-        </span>
-        {slot(second, 1)}
+      <div className="flex flex-col items-center gap-3">
+        <div className="flex items-center justify-center gap-3 sm:gap-6">
+          {slot(first, 0)}
+          {/* Between the flasks: "+" until both are chosen, then a swap button (who is the head / the body). */}
+          {ready && layout !== 'free' ? (
+            <motion.button
+              type="button"
+              onClick={swap}
+              whileTap={{ rotate: 180, scale: 0.9 }}
+              aria-label="להחליף בין הראש לגוף"
+              title="להחליף בין הראש לגוף"
+              className="flex size-12 items-center justify-center rounded-full border-[3px] border-lab-ink bg-lab-purple text-white shadow-pop-sm"
+            >
+              <ArrowLeftRight className="size-6" strokeWidth={3} aria-hidden />
+            </motion.button>
+          ) : (
+            <span className="flex size-9 items-center justify-center rounded-full bg-lab-purple text-2xl font-black text-white shadow-pop-sm" aria-hidden>
+              +
+            </span>
+          )}
+          {slot(second, 1)}
+        </div>
+        {ready && (
+          <button
+            type="button"
+            aria-pressed={layout === 'free'}
+            onClick={() => {
+              playSound('pop');
+              onLayoutChange(layout === 'free' ? 'top-bottom' : 'free');
+            }}
+            className={`flex min-h-11 items-center gap-2 rounded-full border-2 px-4 text-sm font-bold ${
+              layout === 'free' ? 'border-lab-purple bg-lab-purple text-white' : 'border-lab-ink/20 bg-white text-lab-ink/70 hover:bg-lab-mist'
+            }`}
+          >
+            <span aria-hidden>🎲</span> ה-AI יחליט מי ראש ומי גוף
+          </button>
+        )}
       </div>
 
       {children}

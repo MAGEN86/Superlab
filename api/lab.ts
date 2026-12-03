@@ -4,8 +4,10 @@ import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
  * The lab's server (one Vercel Function, /api/lab). Secrets live ONLY here.
  *
  *  GET  /api/lab?action=status                       → { ai, signedIn, approved }
- *  POST /api/lab?action=request-access               → new user: Telegram alert to the owner (once) → { approved }
- *  GET  /api/lab?action=approve&user=…&sig=…         → owner's Telegram button: approves the user (HTML page)
+ *  POST /api/lab?action=request-access               → new user: let in automatically + a Telegram notice to the owner
+ *                                                      (once, no buttons – blocking is done on the admin page);
+ *                                                      blocked users stay out → { approved }
+ *  GET  /api/lab?action=approve&user=…&sig=…         → older Telegram "approve" buttons: approves the user (HTML page)
  *  POST /api/lab?action=generate&model=…             → one Gemini `generateContent` call (approved users only)
  *  GET  /api/lab?action=config                       → app settings + content (public), { admin, credits } for the user
  *                                                      (the first call of a new user gives the welcome credits)
@@ -56,6 +58,8 @@ interface SessionUser {
 
 interface Profile {
   approved: boolean;
+  /** Set only by the owner. Blocked users are never let in automatically. */
+  blocked?: boolean;
   credits?: number;
   credit_request_at?: string | null;
   notified_at: string | null;
@@ -131,7 +135,7 @@ async function sessionUser(request: Request, env: LabEnv, deps: LabDeps): Promis
 }
 
 async function loadProfile(userId: string, env: LabEnv, deps: LabDeps): Promise<Profile | null> {
-  const res = await deps.fetch(`${supabaseUrl(env)}/rest/v1/profiles?id=eq.${encodeURIComponent(userId)}&select=approved,notified_at,email,name,credits,credit_request_at`, {
+  const res = await deps.fetch(`${supabaseUrl(env)}/rest/v1/profiles?id=eq.${encodeURIComponent(userId)}&select=approved,blocked,notified_at,email,name,credits,credit_request_at`, {
     headers: serviceHeaders(env),
   });
   if (!res.ok) return null;
@@ -171,8 +175,8 @@ async function sendTelegram(
   env: LabEnv,
   deps: LabDeps,
   text: string,
-  buttonText: string,
-  buttonUrl: string,
+  buttonText?: string,
+  buttonUrl?: string,
   moreButtons: { text: string; url: string }[] = [],
 ): Promise<boolean> {
   if (!env.TELEGRAM_BOT_TOKEN || !env.TELEGRAM_CHAT_ID) return false;
@@ -182,7 +186,7 @@ async function sendTelegram(
     body: JSON.stringify({
       chat_id: env.TELEGRAM_CHAT_ID,
       text,
-      reply_markup: { inline_keyboard: [[{ text: buttonText, url: buttonUrl }, ...moreButtons]] },
+      ...(buttonText && buttonUrl ? { reply_markup: { inline_keyboard: [[{ text: buttonText, url: buttonUrl }, ...moreButtons]] } } : {}),
     }),
   });
   return res.ok;
@@ -464,21 +468,21 @@ async function requestAccess(request: Request, env: LabEnv, deps: LabDeps): Prom
     return json(200, { approved: true });
   }
 
-  // Tell the owner once (Telegram, with an approve button).
-  if (!profile.notified_at && env.APPROVE_SECRET) {
-    const origin = new URL(request.url).origin;
-    const link = `${origin}/api/lab?action=approve&user=${encodeURIComponent(user.id)}&sig=${approveSignature(user.id, env.APPROVE_SECRET)}`;
-    const sent = await sendTelegram(
-      env,
-      deps,
-      `🧪 בקשת כניסה חדשה למעבדת גיבורי-העל\n👤 ${user.name}\n✉️ ${user.email}\n\nלאשר כניסה?`,
-      '✅ לאשר כניסה',
-      link,
-    );
-    if (sent) await updateProfile(user.id, { notified_at: new Date(deps.now()).toISOString() }, env, deps);
-    await logActivity(env, deps, user.id, 'request', `${user.name} · ${user.email}`);
+  // Blocked by the owner → stays out (the owner can let them back in from the admin page).
+  if (profile.blocked) return json(200, { approved: false });
+
+  // Everyone else gets in right away (the owner's decision) – the owner just gets a notice, once.
+  const firstTime = !profile.notified_at;
+  if (!(await updateProfile(user.id, { approved: true, ...(firstTime ? { notified_at: new Date(deps.now()).toISOString() } : {}) }, env, deps))) {
+    return json(502, { error: 'could not save' });
   }
-  return json(200, { approved: false });
+  approvedCache.delete(user.id);
+  if (firstTime) {
+    await logActivity(env, deps, user.id, 'approved', `משתמש חדש · ${user.name} · ${user.email}`);
+    // Just a notice (no buttons) – blocking, if ever needed, is done on the admin page.
+    await sendTelegram(env, deps, `🧪 משתמש חדש נכנס למעבדת גיבורי-העל\n👤 ${user.name}\n✉️ ${user.email}`);
+  }
+  return json(200, { approved: true });
 }
 
 async function approve(request: Request, env: LabEnv, deps: LabDeps): Promise<Response> {
@@ -490,7 +494,7 @@ async function approve(request: Request, env: LabEnv, deps: LabDeps): Promise<Re
   }
   const profile = await loadProfile(userId, env, deps);
   if (!profile) return html(404, '🤔 משתמש לא נמצא', 'ייתכן שהחשבון נמחק.');
-  if (!profile.approved && !(await updateProfile(userId, { approved: true }, env, deps))) {
+  if (!profile.approved && !(await updateProfile(userId, { approved: true, blocked: false }, env, deps))) {
     return html(500, '😕 משהו השתבש', 'נסו ללחוץ שוב בעוד רגע.');
   }
   if (!profile.approved) await logActivity(env, deps, userId, 'approved', 'טלגרם');
@@ -766,7 +770,7 @@ async function adminAction(action: string, request: Request, env: LabEnv, deps: 
     const user = typeof input?.user === 'string' && UUID.test(input.user) ? input.user : '';
     if (!input || !user || typeof input.approved !== 'boolean') return json(400, { error: 'user and approved required' });
     if (user === admin.id) return json(400, { error: 'the owner always has access' });
-    if (!(await updateProfile(user, { approved: input.approved }, env, deps))) return json(502, { error: 'could not save' });
+    if (!(await updateProfile(user, { approved: input.approved, blocked: !input.approved }, env, deps))) return json(502, { error: 'could not save' });
     approvedCache.delete(user);
     await logActivity(env, deps, user, input.approved ? 'approved' : 'blocked', 'דף הניהול');
     return json(200, { ok: true });

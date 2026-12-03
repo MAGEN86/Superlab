@@ -289,3 +289,6 @@ grant execute on function public.admin_user_stats() to service_role;
 
 -- When the user last asked the owner for more credits (Telegram "add credits" buttons work once per request).
 alter table public.profiles add column if not exists credit_request_at timestamptz;
+
+-- Set by the owner (admin page / Telegram "block" button). New users get in automatically; blocked users never do.
+alter table public.profiles add column if not exists blocked boolean not null default false;

@@ -10,7 +10,6 @@ import { Button3D } from '../ui/Button3D';
 import { CreditCost } from '../ui/CreditCost';
 import { LabGuide } from '../ui/LabGuide';
 import { SecretLabSign } from '../ui/SecretLab';
-import { FusionPicker } from './FusionPicker';
 import { AnimalGrid, type AnimalSlots } from './AnimalGrid';
 import { ColorPicker } from './ColorPicker';
 import { MultiChipPicker } from './MultiChipPicker';
@@ -22,7 +21,7 @@ interface CreatorProps {
 }
 
 const STEPS = [
-  { emoji: '🧬', title: 'בחרו שתי חיות', tips: ['בחרו שתי חיות, ואני אערבב אותן במבחנה! 🧪', 'לא מחליטים? לחצו על "תפתיע אותי" 🎲', 'החיה הראשונה נותנת ראש וידיים, השנייה – רגליים!'] },
+  { emoji: '🧬', title: 'בחרו שתי חיות', tips: ['בחרו שתי חיות, ואני אערבב אותן במבחנה! 🧪', 'לא מחליטים? לחצו על "תפתיע אותי" 🎲', 'לחצו על ⇄ בין המבחנות כדי להחליף מי הראש ומי הגוף!'] },
   { emoji: '⚡', title: 'איזה כוחות-על?', tips: ['איזה כוחות יהיו לגיבור? אפשר כמה שרוצים!', 'יש לכם רעיון משלכם? לחצו על "משהו אחר" ✨'] },
   { emoji: '🦸', title: 'מה הגיבור לובש?', tips: ['גלימה? כתר? חליפת חלל? אתם המעצבים! 👗', 'בחרו עד 3 צבעים לתלבושת 🎨'] },
   { emoji: '⚔️', title: "נשקים וגאדג'טים", tips: ['כל נשק אצלנו הוא צעצוע קסום וזוהר ✨', "לא חייבים נשק – גם גאדג'ט מגניב מספיק! ⌚"] },
@@ -169,7 +168,7 @@ export function Creator({ initial, onLaunch }: CreatorProps) {
           >
             {step === 0 && (
               <>
-                <AnimalGrid value={animals} onChange={setAnimals}>
+                <AnimalGrid value={animals} onChange={setAnimals} layout={fusionLayout} onLayoutChange={setFusionLayout}>
                   {/* Right under the two slots – not after the long list of animals. */}
                   <div className="flex justify-center">
                     <Button3D variant="sky" onClick={surpriseMe}>
@@ -178,8 +177,6 @@ export function Creator({ initial, onLaunch }: CreatorProps) {
                     </Button3D>
                   </div>
                 </AnimalGrid>
-                {/* Head / body: at the bottom of the page, after choosing the animals. */}
-                {first && second && <FusionPicker first={first} second={second} value={fusionLayout} onChange={setFusionLayout} />}
               </>
             )}
 

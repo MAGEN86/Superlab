@@ -17,7 +17,7 @@ const ENV: LabEnv = {
 
 interface FakeDb {
   users: Record<string, { id: string; email: string; name: string }>;
-  profiles: Record<string, { approved: boolean; notified_at: string | null; email: string; name: string; credits?: number; welcome_given?: boolean; credit_request_at?: string | null }>;
+  profiles: Record<string, { approved: boolean; notified_at: string | null; email: string; name: string; credits?: number; welcome_given?: boolean; credit_request_at?: string | null; blocked?: boolean }>;
   telegram: { text: string; url: string; urls: string[] }[];
   google: string[];
   activity: { user_id: string; kind: string; detail: string | null }[];
@@ -90,8 +90,8 @@ function fakeServices(db: FakeDb) {
     }
     if (url.startsWith('https://api.telegram.org/botbot-token/sendMessage')) {
       const body = JSON.parse(init?.body as string);
-      const row = body.reply_markup.inline_keyboard[0] as { url: string }[];
-      db.telegram.push({ text: body.text, url: row[0].url, urls: row.map((b) => b.url) });
+      const row = (body.reply_markup?.inline_keyboard?.[0] ?? []) as { url: string }[];
+      db.telegram.push({ text: body.text, url: row[0]?.url ?? '', urls: row.map((b) => b.url) });
       return Response.json({ ok: true });
     }
     if (url.startsWith('https://generativelanguage.googleapis.com/')) {
@@ -138,16 +138,25 @@ beforeEach(() => {
 });
 
 describe('lab server – accounts and approval', () => {
-  it('a new user is NOT approved and the owner gets ONE Telegram message with a signed approve button', async () => {
+  it('a new user gets in right away, and the owner gets ONE Telegram notice (no buttons)', async () => {
     const first = await handleLab(req('/api/lab?action=request-access', { method: 'POST', token: 'kid-token' }), ENV, deps);
-    expect(await first.json()).toEqual({ approved: false });
+    expect(await first.json()).toEqual({ approved: true });
+    expect(db.profiles['kid-1'].approved).toBe(true);
     expect(db.telegram).toHaveLength(1);
     expect(db.telegram[0].text).toContain('Noa');
     expect(db.telegram[0].text).toContain('kid@test.com');
-    expect(db.telegram[0].url).toBe(`https://lab.test/api/lab?action=approve&user=kid-1&sig=${approveSignature('kid-1', 'approve-secret')}`);
+    expect(db.telegram[0].urls).toEqual([]);
 
     await handleLab(req('/api/lab?action=request-access', { method: 'POST', token: 'kid-token' }), ENV, deps);
     expect(db.telegram).toHaveLength(1); // not again
+  });
+
+  it('a user blocked on the admin page is not let in again automatically', async () => {
+    db.profiles['kid-1'] = { ...db.profiles['kid-1'], approved: false, blocked: true, notified_at: '2026-01-01T00:00:00Z' };
+    const again = await handleLab(req('/api/lab?action=request-access', { method: 'POST', token: 'kid-token' }), ENV, deps);
+    expect(await again.json()).toEqual({ approved: false });
+    expect(db.profiles['kid-1'].approved).toBe(false);
+    expect(db.telegram).toHaveLength(0);
   });
 
   it('the approve button approves; a forged link does not', async () => {

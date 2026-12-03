@@ -69,7 +69,17 @@ export const STORY_TONES: readonly { id: StoryTone; labelHe: string; emoji: stri
   { id: 'bedtime', labelHe: 'רגוע לפני השינה', emoji: '🌙', moodEn: 'calm and cozy, soft pastel night light' },
 ];
 
-export const VILLAIN_IDEAS = ['רובוט שובב 🤖', 'ענן גשם רטנן 🌧️', 'מכשף שאיבד את המשקפיים 🧙', 'דינוזאור שמפחד מעכברים 🦖'];
+/** Goofy villains only (they end up friends) – see the safety rules in CLAUDE.md. */
+export const VILLAIN_IDEAS = [
+  'רובוט שובב 🤖',
+  'מכשף שאיבד את המשקפיים 🧙',
+  'דינוזאור שמפחד מעכברים 🦖',
+  'פינגווין שגנב את כל הגלידות 🐧',
+  'חייזר שאיבד את החללית 👽',
+  'פיראט מבולבל בלי מפה 🏴‍☠️',
+  'מכונת עוגות שהשתגעה 🎂',
+  'חתול ענק שרק רוצה ליטוף 😺',
+];
 
 export const PAGE_COUNTS = [3, 5, 10] as const;
 

@@ -74,11 +74,11 @@ function PendingScreen({ user, onChecked }: { user: LabUser; onChecked: (state: 
   return (
     <LabDoor>
       <motion.span className="text-7xl" animate={{ rotate: [0, -10, 10, 0] }} transition={{ duration: 2, repeat: Infinity }} aria-hidden>
-        ⏳
+        🔒
       </motion.span>
       <h1 className="font-display text-3xl font-black">שלום {user.name}!</h1>
       <p className="text-lg text-cyan-100/90">
-        הבקשה שלכם להיכנס למעבדה נשלחה. ברגע שהבקשה תאושר – אפשר להתחיל ליצור גיבורים. 🦸
+        הכניסה למעבדה סגורה כרגע בשבילכם. אם זו טעות – פנו למנהל המעבדה, ואחרי שיפתח לכם אפשר לבדוק שוב. 🦉
       </p>
       <div className="flex w-full flex-col gap-2">
         <button
@@ -93,7 +93,7 @@ function PendingScreen({ user, onChecked }: { user: LabUser; onChecked: (state: 
           className="btn-3d w-full bg-lab-yellow text-lab-ink"
         >
           <RefreshCw className={`size-6 ${checking ? 'animate-spin' : ''}`} aria-hidden />
-          כבר אישרו? בדיקה
+          לבדוק שוב
         </button>
         <button type="button" onClick={() => void signOut()} className="btn-3d w-full bg-white/10 text-white">
           <LogOut className="size-6" aria-hidden />
