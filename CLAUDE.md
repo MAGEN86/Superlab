@@ -47,6 +47,8 @@ src/
     cloud.ts             Pull the user's data on sign-in, push every change (RLS-protected tables)
     aiService.ts         Public AI API; picks Live (Gemini/OpenAI) or Mock; step-by-step fallback to Mock
     promptBuilder.ts     Hebrew choices → English CharacterBible; hero / scene / video prompt builders
+    heroScene.ts         Variety for the hero picture: pose (from powers / personality), camera angle and setting (from the
+                         animals), seeded per draft + variant – the CharacterBible is untouched
     heroEnhancer.ts      Live "Prompt Enhancer": one text call → translations + Hebrew bio + stats (validated)
     storyService.ts      Illustrated story: text plan + per-page SQUARE scenes (fill a book page; hero image as reference)
     videoService.ts      Image-to-Video (Veo) or `isFallback` → client-side FallbackMovie + Hebrew captions

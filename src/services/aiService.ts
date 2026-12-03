@@ -4,6 +4,7 @@ import { compressImage } from './imageUtils';
 import { heroArtInput } from './mock/heroArt';
 import { renderHeroImage } from './mock/heroImage';
 import { defaultHeroName, mockDescription, mockStats, suggestName } from './mock/heroTexts';
+import { pickHeroScene } from './heroScene';
 import { buildCharacterBible, buildHeroImagePrompt } from './promptBuilder';
 import { createGeminiProvider } from './providers/gemini';
 import { createOpenAiProvider } from './providers/openai';
@@ -160,7 +161,8 @@ export async function generateHero(rawDraft: HeroDraft, options: GenerateHeroOpt
   if (provider?.canGenerateImages) {
     try {
       const raw = await provider.generateImage({
-        prompt: buildHeroImagePrompt(characterBible),
+        // A different moment for every hero (pose / camera / setting that fit it); "new drawing" = a new variant = a new moment.
+        prompt: buildHeroImagePrompt(characterBible, pickHeroScene(draft, seed)),
         negativePrompt: characterBible.negativePrompt,
         aspectRatio: '1:1',
       });

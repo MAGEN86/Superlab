@@ -1,3 +1,4 @@
+import type { HeroScene } from './heroScene';
 import { ANIMALS, COLORS, OUTFIT, POWERS } from '../data/options';
 import type { AnimalChoice, ArtStyle, CharacterBible, HeroDraft } from '../types/hero';
 import { containsHebrew, sanitizePrompt, softenText } from './safety';
@@ -14,7 +15,7 @@ export const PIXAR_STYLE_ANCHOR =
 
 export const STYLE_ANCHORS: Record<ArtStyle, string> = {
   comic:
-    'bold-outline colorful comic book cartoon illustration, vibrant saturated rainbow colors, glowing neon city background with sparkles, expressive friendly face, heroic dynamic pose, kid-friendly, high detail, clean uncluttered composition',
+    'bold-outline colorful comic book cartoon illustration, vibrant saturated rainbow colors, glowing sparkles and light effects, expressive friendly face, heroic dynamic pose, kid-friendly, high detail, clean uncluttered composition',
   pixar: PIXAR_STYLE_ANCHOR,
   epic: 'cinematic semi-realistic superhero movie poster art, bright warm golden-hour lighting, vibrant colors, expressive friendly face, heroic dynamic pose, kid-friendly, high detail, clean uncluttered composition',
   anime:
@@ -150,10 +151,15 @@ export function buildCharacterBible(draft: HeroDraft, t: HeroTranslations = {}):
 /* ---------------- Prompts (bible injected verbatim + only the new scene) ---------------- */
 
 /** Hero portrait prompt. */
-export function buildHeroImagePrompt(bible: CharacterBible): string {
-  return sanitizePrompt(
-    `${bible.visualSummary} ${bible.costumeAndGear} Personality: ${bible.personality}. Full body hero portrait, centered, facing the viewer. ${bible.artStyle}.`,
-  );
+/**
+ * The hero's main picture. `scene` (pose, camera, setting – see heroScene.ts) makes every hero a different moment;
+ * without it (older callers) a classic centered portrait.
+ */
+export function buildHeroImagePrompt(bible: CharacterBible, scene?: HeroScene): string {
+  const moment = scene
+    ? `Pose: ${scene.pose}. Camera: ${scene.camera}. Setting: ${scene.setting}. The whole character is visible inside the frame.`
+    : 'Full body hero portrait, centered, facing the viewer.';
+  return sanitizePrompt(`${bible.visualSummary} ${bible.costumeAndGear} Personality: ${bible.personality}. ${moment} ${bible.artStyle}.`);
 }
 
 /** Fixed anchor for printable pages – replaces the color style anchor (a coloring page must have no color). */
