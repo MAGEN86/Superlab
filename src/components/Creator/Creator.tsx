@@ -31,6 +31,9 @@ const STEPS = [
 ] as const;
 
 /** Step-by-step hero builder: one simple question per screen, big next / back buttons. */
+/** Personality traits a hero can have at once (kept short so the AI uses all of them). */
+const MAX_TRAITS = 3;
+
 export function Creator({ initial, onLaunch }: CreatorProps) {
   const [step, setStep] = useState(0);
   const [direction, setDirection] = useState(1);
@@ -47,7 +50,11 @@ export function Creator({ initial, onLaunch }: CreatorProps) {
   const gearLabels = GEAR.map((g) => g.labelHe);
   const customWear = outfit.filter((o) => !wearLabels.includes(o) && !gearLabels.includes(o) && !customGear.includes(o));
   const [colors, setColors] = useState<string[]>(initial?.colors ?? ['#ef4444', '#2563eb', '#facc15']);
-  const [personality, setPersonality] = useState(initial?.personality ?? '');
+  // Several traits are kept in the same `personality` text, joined with ", " (older heroes have just one).
+  const [traits, setTraits] = useState<string[]>(() => (initial?.personality ?? '').split(', ').map((t) => t.trim()).filter(Boolean));
+  const [traitDraft, setTraitDraft] = useState('');
+  const customTraits = traits.filter((t) => !PERSONALITY_IDEAS.includes(t));
+  const personality = traits.join(', ');
   const [nameAttempt, setNameAttempt] = useState(0);
 
   const [first, second] = animals;
@@ -210,41 +217,78 @@ export function Creator({ initial, onLaunch }: CreatorProps) {
 
             {step === 4 && (
               <div className="flex flex-col items-center gap-4">
+                <p className="text-center text-lg text-lab-ink/70">אפשר לבחור עד {MAX_TRAITS} 😄</p>
                 <div className="grid w-full grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3">
                   {visiblePersonality().map((idea) => {
-                    const chosen = personality === idea;
+                    const chosen = traits.includes(idea);
                     const cut = idea.lastIndexOf(' ');
                     const emoji = idea.slice(cut + 1);
+                    const full = !chosen && traits.length >= MAX_TRAITS;
                     return (
                       <motion.button
                         key={idea}
                         type="button"
                         aria-pressed={chosen}
+                        disabled={full}
                         onClick={() => {
                           playSound(chosen ? 'unpop' : 'pop');
-                          setPersonality(chosen ? '' : idea);
+                          setTraits(chosen ? traits.filter((t) => t !== idea) : [...traits, idea]);
                         }}
-                        whileTap={{ scale: 0.94 }}
-                        className={`flex min-h-[64px] items-center gap-2 rounded-2xl border-[3px] px-3 text-start text-base font-bold sm:text-lg ${
-                          chosen ? 'border-lab-ink bg-lab-pink text-white ring-4 ring-lab-yellow' : 'border-lab-ink/30 bg-white hover:bg-lab-cream'
+                        whileTap={full ? undefined : { scale: 0.94 }}
+                        className={`relative flex min-h-[64px] items-center gap-2 rounded-2xl border-[3px] px-3 text-start text-base font-bold transition-colors disabled:opacity-40 sm:text-lg ${
+                          chosen ? 'border-lab-ink bg-lab-pink text-white' : 'border-lab-ink/30 bg-white hover:bg-lab-cream'
                         }`}
                       >
                         <span className="text-3xl" aria-hidden>
                           {emoji}
                         </span>
                         <span>{idea.slice(0, cut)}</span>
+                        {chosen && (
+                          <span className="absolute -top-2 -end-2 flex size-6 items-center justify-center rounded-full border-2 border-white bg-lab-yellow text-sm text-lab-ink shadow" aria-hidden>
+                            ✓
+                          </span>
+                        )}
                       </motion.button>
                     );
                   })}
                 </div>
-                <input
-                  className="input-kid max-w-xl text-center"
-                  placeholder="✏️ או כתבו אופי משלכם..."
-                  value={PERSONALITY_IDEAS.includes(personality) ? '' : personality}
-                  maxLength={40}
-                  onChange={(e) => setPersonality(e.target.value)}
-                  aria-label="אופי מיוחד משלכם"
-                />
+                {customTraits.length > 0 && (
+                  <div className="flex flex-wrap justify-center gap-2">
+                    {customTraits.map((t) => (
+                      <button
+                        key={t}
+                        type="button"
+                        onClick={() => setTraits(traits.filter((x) => x !== t))}
+                        aria-label={`להסיר את ${t}`}
+                        className="flex min-h-11 items-center gap-2 rounded-full border-[3px] border-lab-ink bg-lab-pink px-3 font-bold text-white"
+                      >
+                        ✏️ {t} <span aria-hidden>✕</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+                <form
+                  className="flex w-full max-w-xl gap-2"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const text = traitDraft.trim();
+                    if (text && !traits.includes(text) && traits.length < MAX_TRAITS) setTraits([...traits, text]);
+                    setTraitDraft('');
+                  }}
+                >
+                  <input
+                    className="input-kid text-center"
+                    placeholder="✏️ או כתבו אופי משלכם..."
+                    value={traitDraft}
+                    maxLength={40}
+                    onChange={(e) => setTraitDraft(e.target.value)}
+                    aria-label="אופי מיוחד משלכם"
+                    disabled={traits.length >= MAX_TRAITS}
+                  />
+                  <button type="submit" disabled={!traitDraft.trim() || traits.length >= MAX_TRAITS} className="btn-3d shrink-0 bg-lab-green text-white">
+                    הוסף
+                  </button>
+                </form>
               </div>
             )}
 
@@ -297,7 +341,7 @@ export function Creator({ initial, onLaunch }: CreatorProps) {
 
       {/* Navigation (RTL): "back" on the right, the chosen animals in the middle (every step), "next" on the left.
           Sticky: always reachable on phones too. */}
-      <div className="sticky bottom-[max(0.5rem,env(safe-area-inset-bottom))] z-30 grid grid-cols-[1fr_auto_1fr] items-center gap-1.5 rounded-3xl bg-lab-night/80 p-2 shadow-soft backdrop-blur sm:gap-3">
+      <div className="sticky bottom-[max(0.5rem,env(safe-area-inset-bottom))] z-30 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-1 rounded-3xl bg-lab-night/80 p-2 shadow-soft backdrop-blur sm:gap-3">
         {step > 0 ? (
           <Button3D variant="white" onClick={() => goTo(step - 1)} aria-label="הקודם" className="justify-self-start px-3 sm:px-5">
             <ArrowRight className="size-6" aria-hidden />
@@ -322,7 +366,7 @@ export function Creator({ initial, onLaunch }: CreatorProps) {
                       type="button"
                       onClick={() => setAnimals(i === 0 ? [null, second] : [first, null])}
                       aria-label={`הסר את ${animal.nameHe}`}
-                      className="flex min-h-11 min-w-0 items-center gap-1 rounded-full bg-white/10 px-1.5 text-sm font-bold hover:bg-white/20 sm:px-3"
+                      className="flex min-h-11 min-w-0 items-center gap-1 rounded-full bg-white/10 px-1 text-sm font-bold hover:bg-white/20 sm:px-3"
                     >
                       <span className="text-2xl leading-none" aria-hidden>
                         {animal.emoji}
@@ -330,7 +374,7 @@ export function Creator({ initial, onLaunch }: CreatorProps) {
                       <span className="hidden truncate lg:inline">{animal.nameHe}</span>
                     </button>
                   ) : (
-                    <span className="flex min-h-11 min-w-0 items-center gap-1 rounded-full bg-white/10 px-1.5 text-sm font-bold sm:px-3" title={animal.nameHe}>
+                    <span className="flex min-h-11 min-w-0 items-center gap-1 rounded-full bg-white/10 px-1 text-sm font-bold sm:px-3" title={animal.nameHe}>
                       <span className="text-2xl leading-none" aria-hidden>
                         {animal.emoji}
                       </span>
@@ -352,7 +396,7 @@ export function Creator({ initial, onLaunch }: CreatorProps) {
 
         {isLast ? (
           // Phones: just the rocket (keeps the animals in the middle of the bar steady); the price shows from sm up.
-          <Button3D variant="pink" size="lg" onClick={launch} disabled={!ready} aria-label="שגרו את הגיבור!" className="min-w-[6.75rem] justify-self-end px-4 sm:min-w-0 sm:px-6">
+          <Button3D variant="pink" size="lg" onClick={launch} disabled={!ready} aria-label="שגרו את הגיבור!" className="min-w-[5.75rem] justify-self-end px-4 max-[359px]:min-w-0 sm:min-w-0 sm:px-6">
             <Rocket className="size-6" aria-hidden />
             <span className="hidden sm:inline">שגרו את הגיבור!</span>
             <span className="hidden sm:inline-flex">
@@ -360,9 +404,16 @@ export function Creator({ initial, onLaunch }: CreatorProps) {
             </span>
           </Button3D>
         ) : (
-          <Button3D variant="yellow" size="lg" onClick={() => goTo(step + 1)} disabled={step === 0 && !ready} className="min-w-[6.75rem] justify-self-end px-2.5 sm:min-w-0 sm:px-6">
-            {step === 0 && !ready ? 'בחרו שתי חיות' : 'הבא'}
-            <ArrowLeft className="size-6" aria-hidden />
+          <Button3D
+            variant="yellow"
+            size="lg"
+            onClick={() => goTo(step + 1)}
+            disabled={step === 0 && !ready}
+            aria-label={step === 0 && !ready ? 'הבא – קודם בוחרים שתי חיות' : 'הבא'}
+            className="min-w-[5.75rem] justify-self-end gap-1 px-2.5 max-[359px]:min-w-0 sm:min-w-0 sm:gap-2 sm:px-6"
+          >
+            הבא
+            <ArrowLeft className="size-5 max-[359px]:hidden sm:size-6" aria-hidden />
           </Button3D>
         )}
       </div>
