@@ -11,13 +11,11 @@ const pack = { files: [{ blob: new Blob(['x'], { type: 'image/png' }), name: 'ק
 afterEach(() => vi.unstubAllGlobals());
 
 describe('share messages', () => {
-  it('hero: name, both animals, the bio and the lab link', () => {
+  it('hero: short – name, both animals, one line and the link (no long bio)', () => {
+    const [x, y] = hero.animals;
     const text = heroShareText(hero, 'https://lab.test');
-    expect(text).toContain('קיקי');
-    expect(text).toContain(hero.animals[0].nameHe);
-    expect(text).toContain(hero.animals[1].nameHe);
-    expect(text).toContain('גיבורה מצחיקה');
-    expect(text).toContain('https://lab.test');
+    expect(text).toBe(`🦸 הכירו את קיקי – ${x.emoji} ${x.nameHe} + ${y.emoji} ${y.nameHe}!\nגיבור-העל שהמצאתי במעבדת גיבורי-העל 🧪\nhttps://lab.test`);
+    expect(text).not.toContain('גיבורה מצחיקה');
   });
 
   it('coloring page and book', () => {

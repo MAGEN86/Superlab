@@ -25,10 +25,10 @@ const siteLink = () => (typeof location !== 'undefined' ? location.origin : '');
 
 /* ---------- the messages (pure, tested) ---------- */
 
+/** Short and clean (the owner's choice): name + the two animals, one line about the lab, the link. */
 export function heroShareText(hero: Hero, link = siteLink()): string {
   const [a, b] = hero.animals;
-  const bio = hero.description ? `\n${hero.description}` : '';
-  return `🦸 הכירו את ${hero.name}! גיבור-העל שהמצאתי במעבדת גיבורי-העל – ${a.emoji} ${a.nameHe} + ${b.emoji} ${b.nameHe}.${bio}${link ? `\n🧪 ${link}` : ''}`;
+  return `🦸 הכירו את ${hero.name} – ${a.emoji} ${a.nameHe} + ${b.emoji} ${b.nameHe}!\nגיבור-העל שהמצאתי במעבדת גיבורי-העל 🧪${link ? `\n${link}` : ''}`;
 }
 
 export function coloringShareText(hero: Hero, link = siteLink()): string {
