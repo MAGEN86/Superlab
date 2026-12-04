@@ -71,36 +71,54 @@ const INTRO: Record<StoryTone, (n: string, a: string, b: string, place: string) 
   funny: (n, a, b, place) => `יום אחד ${place}, ${n} – חצי ${a} וחצי ${b} – התעורר עם שיהוקים של גיבור-על. "היק! היום יהיה יום מיוחד!" הוא צחק.`,
   adventurous: (n, a, b, place) => `${place}, הרחק הרחק מכאן, חי גיבור-על אמיץ בשם ${n}. יש לו לב של ${a} ורגליים של ${b}, והוא תמיד מוכן להרפתקה!`,
   bedtime: (n, a, b, place) => `${place}, כשהשמש התחילה לשקוע לאט לאט, ${n} – החבר הכי טוב של כולם, חצי ${a} וחצי ${b} – ישב ונשם עמוק. היה יום רגוע ונעים.`,
+  magical: (n, a, b, place) => `${place} נפל פתאום גשם של נצנצים, ומכל טיפה צמח פרח זוהר. ${n} – חצי ${a} וחצי ${b} – פקח עיניים גדולות: "וואו, היום הכול קסום!"`,
+  mystery: (n, a, b, place) => `${place} קרה דבר מוזר: כל הכובעים נעלמו בלילה! ${n} – חצי ${a} וחצי ${b} – הוציא זכוכית מגדלת. "יש לנו תעלומה לפתור!"`,
+  friendship: (n, a, b, place) => `${place} גר ${n}, חצי ${a} וחצי ${b}. יש לו כוחות-על מדהימים, אבל הדבר שהוא הכי אוהב זה לעזור לחברים שלו.`,
 };
 
 const CHALLENGE: Record<StoryTone, (n: string, v: string) => string> = {
   funny: (n, v) => `פתאום – בום! הופיע ${v}! כולם הסתכלו על ${n}. "אל דאגה," הוא אמר וסידר את הגלימה, "אני כבר מטפל בזה!"`,
   adventurous: (n, v) => `אבל אז נשמע רעש גדול: הופיע ${v}! ${n} הידק את החגורה ואמר: "זו משימה בשבילי!"`,
   bedtime: (n, v) => `ואז, בשקט בשקט, הגיע ${v}. "אוי," לחש ${n}, "בוא נראה איך אפשר לעזור."`,
+  magical: (n, v) => `אבל אז הופיע ${v}, והקסם התחיל להשתבש: פרחים התחילו לפהק ועננים התהפכו! "הקסם צריך עזרה," אמר ${n}.`,
+  mystery: (n, v) => `${n} עקב אחרי עקבות קטנות ונוצצות... והן הובילו בדיוק אל ${v}! "אהה!" אמר ${n}, "הנה רמז ראשון."`,
+  friendship: (n, v) => `יום אחד הוא פגש את ${v}. כולם ברחו ממנו, אבל ${n} שם לב שהוא בכלל עצוב ובודד.`,
 };
 
 const TRY: Record<StoryTone, (n: string) => string> = {
   funny: (n) => `${n} ניסה לעצור אותו עם תנועת קרטה מגניבה, אבל החליק על קליפת בננה – בּוּם! כולם צחקו, וגם ${n} צחק הכי חזק.`,
   adventurous: (n) => `${n} ניסה פעם אחת ועוד פעם, אבל זה לא הצליח. "גיבורים אמיתיים לא מוותרים!" אמר ונשם עמוק.`,
   bedtime: (n) => `${n} ניסה לדבר בעדינות, אבל כולם היו עייפים ומבולבלים. "צריך רעיון קטן ורך," חשב ${n}.`,
+  magical: (n) => `${n} אמר מילת קסם – אבל במקום קשת יצאו ממנו בועות סבון בצורת ברווזים! כולם צחקו. "אוקיי, ננסה שוב," חייך ${n}.`,
+  mystery: (n) => `${n} חיפש מתחת לשיחים, מאחורי העננים ואפילו בתוך גרב ישנה – אבל הכובעים לא היו שם. "בלש טוב לא מוותר!"`,
+  friendship: (n) => `${n} ניסה לדבר איתו, אבל הוא התבייש והסתתר. "לפעמים צריך קצת סבלנות כדי להכיר חבר חדש," חשב ${n}.`,
 };
 
 const ENDING: Record<StoryTone, (n: string) => string> = {
   funny: (n) => `הנבל הבין שהרבה יותר כיף להיות חברים, וכולם עשו מסיבת ריקודים ענקית. ${n} רקד הכי מצחיק! הסוף! 🎉`,
   adventurous: (n) => `המשימה הצליחה! כולם הריעו ל${n}, והוא כבר הסתכל לאופק וחיכה להרפתקה הבאה. 🚀`,
   bedtime: (n) => `כשהכול נרגע, ${n} חזר הביתה, התכרבל בגלימה הרכה ועצם עיניים. לילה טוב, גיבור קטן. 🌙`,
+  magical: (n) => `הקסם חזר להיות שמח ונוצץ, וכל השמיים התמלאו בזיקוקי צבעים. ${n} שלח נשיקה לירח: "תודה, קסם!" ✨`,
+  mystery: (n) => `התעלומה נפתרה! הנבל רק רצה לבנות מגדל כובעים מצחיק. כולם קיבלו את הכובעים בחזרה, ו${n} קיבל מדליית בלש. 🔍`,
+  friendship: (n) => `מאותו יום, הנבל כבר לא היה נבל – הוא היה החבר הכי טוב של ${n}. כי חבר אמיתי הוא הכוח הכי חזק שיש. 💞`,
 };
 
 const TITLES: Record<StoryTone, (n: string) => string> = {
   funny: (n) => `${n} והיום הכי מצחיק בעולם`,
   adventurous: (n) => `ההרפתקה הגדולה של ${n}`,
   bedtime: (n) => `לילה טוב, ${n}`,
+  magical: (n) => `${n} ויום הקסמים`,
+  mystery: (n) => `${n} והתעלומה הגדולה`,
+  friendship: (n) => `${n} והחבר החדש`,
 };
 
 const ENDING_SCENE: Record<StoryTone, string> = {
   funny: 'dancing at a joyful party with new friends and confetti',
   adventurous: 'celebrating victory while cheering friends wave',
   bedtime: 'cuddled up asleep in a soft cape under twinkling stars',
+  magical: 'smiling under a sky full of colorful magic fireworks',
+  mystery: 'proudly wearing a shiny detective medal next to a tall tower of hats',
+  friendship: 'hugging a new best friend with little hearts floating around',
 };
 
 export function mockStoryPlan(hero: Hero, settings: StorySettings): StoryPlan {

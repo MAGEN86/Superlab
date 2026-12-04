@@ -167,4 +167,31 @@ describe('useSpeech – AI voice', () => {
     expect((FakeAudio.last as FakeAudio | null)?.src).not.toBe('blob:late');
     expect(result.current.speaking).toBe(false);
   });
+
+  it('next page: while its voice loads, the PREVIOUS page is not heard again (the reused player gets silence first)', async () => {
+    speech.liveSpeechAvailable.mockReturnValue(true);
+    vi.stubGlobal('Audio', FakeAudio);
+    speech.synthesizeSpeech.mockResolvedValueOnce('blob:page-1');
+    const { result } = renderHook(() => useSpeech());
+    await act(() => result.current.speak('עמוד 1'));
+    expect(FakeAudio.last?.src).toBe('blob:page-1');
+
+    // page 2: its voice is still being prepared
+    let resolve: (url: string) => void = () => {};
+    speech.synthesizeSpeech.mockReturnValueOnce(new Promise((r) => (resolve = r)));
+    act(() => result.current.stop());
+    let pending: Promise<void> = Promise.resolve();
+    act(() => {
+      pending = result.current.speak('עמוד 2');
+    });
+    expect(result.current.loading).toBe(true);
+    expect(FakeAudio.last?.src).not.toBe('blob:page-1');
+    expect(FakeAudio.last?.src.startsWith('data:audio/wav')).toBe(true);
+
+    await act(async () => {
+      resolve('blob:page-2');
+      await pending;
+    });
+    expect(FakeAudio.last?.src).toBe('blob:page-2');
+  });
 });

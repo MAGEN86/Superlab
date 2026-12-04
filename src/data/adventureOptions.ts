@@ -54,6 +54,46 @@ export const ARENAS: readonly ArenaOption[] = [
     villainEn: 'grumpy cartoon octopus tangled in seaweed knots',
     villainEmoji: '🐙',
   },
+  {
+    id: 'candy-land',
+    labelHe: 'ארץ הממתקים',
+    placeHe: 'בארץ הממתקים',
+    emoji: '🍭',
+    settingEn: 'a sweet candy land with lollipop trees, chocolate rivers and gumdrop hills',
+    villainHe: 'דוב גומי ענק שליקק את כל הסוכריות',
+    villainEn: 'giant goofy gummy bear with a sticky candy-covered face',
+    villainEmoji: '🧸',
+  },
+  {
+    id: 'dino-island',
+    labelHe: 'אי הדינוזאורים',
+    placeHe: 'באי הדינוזאורים',
+    emoji: '🦕',
+    settingEn: 'a sunny tropical island with friendly dinosaurs, palm trees and a smoking (harmless) volcano',
+    villainHe: 'טירנוזאורוס קטן ועצבני שלא מצליח להגיע לעוגיות',
+    villainEn: 'small grumpy cartoon T-rex reaching for a cookie jar with tiny arms',
+    villainEmoji: '🦖',
+  },
+  {
+    id: 'snow-kingdom',
+    labelHe: 'ממלכת השלג',
+    placeHe: 'בממלכת השלג',
+    emoji: '❄️',
+    settingEn: 'a sparkling snow kingdom with ice castles, snowy pine trees and northern lights',
+    villainHe: 'איש שלג שובב שזורק כדורי שלג על כולם',
+    villainEn: 'mischievous cartoon snowman juggling snowballs',
+    villainEmoji: '⛄',
+  },
+  {
+    id: 'magic-castle',
+    labelHe: 'טירת הקסמים',
+    placeHe: 'בטירת הקסמים',
+    emoji: '🏰',
+    settingEn: 'a fairy-tale magic castle with colorful towers, floating books and glowing potions',
+    villainHe: 'קוסם מבולבל שהפך את כל הכובעים לצפרדעים',
+    villainEn: 'confused clumsy cartoon wizard surrounded by jumping frogs',
+    villainEmoji: '🧙',
+  },
 ];
 
 export const CUSTOM_ARENA = {
@@ -67,6 +107,9 @@ export const STORY_TONES: readonly { id: StoryTone; labelHe: string; emoji: stri
   { id: 'funny', labelHe: 'מצחיק', emoji: '🤣', moodEn: 'silly and joyful' },
   { id: 'adventurous', labelHe: 'הרפתקני', emoji: '🗺️', moodEn: 'exciting and heroic' },
   { id: 'bedtime', labelHe: 'רגוע לפני השינה', emoji: '🌙', moodEn: 'calm and cozy, soft pastel night light' },
+  { id: 'magical', labelHe: 'קסום', emoji: '✨', moodEn: 'magical and sparkly, full of wonder' },
+  { id: 'mystery', labelHe: 'תעלומה', emoji: '🔍', moodEn: 'curious detective adventure, playful and bright' },
+  { id: 'friendship', labelHe: 'סיפור על חברות', emoji: '💞', moodEn: 'warm, kind and heart-warming' },
 ];
 
 /** Goofy villains only (they end up friends) – see the safety rules in CLAUDE.md. */

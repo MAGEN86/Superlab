@@ -94,23 +94,36 @@ export function blendNames(a: string, b: string): string {
   return fixFinalLetters(head + tail);
 }
 
-/** Readable name ideas built from whole animal names (blended syllables looked like gibberish). */
-const NAME_PATTERNS = [
-  (a: string) => `קפטן ${a}`,
-  (a: string) => `סופר-${a}`,
-  (a: string, b: string) => `${a}-${b}`,
-  (a: string) => `ה${a} המופלא`,
-  (_a: string, b: string) => `דוקטור ${b}`,
-  (_a: string, b: string) => `ה${b} הבלתי-נעצר`,
-  (a: string, b: string) => `סופר ${a}-${b}`,
+/**
+ * "הצע לי שם": readable, varied hero names – always with a WHOLE animal name (blended syllables looked like
+ * gibberish), plus a title, a cool element word or a grand nickname. Seeded, so each tap gives a new idea.
+ */
+const TITLES = ['קפטן', 'סופר', 'דוקטור', 'פרופסור', 'סוכן', 'מאסטר', 'אלוף', 'גנרל', 'נינג׳ה', 'לורד', 'מגה', 'טורבו'];
+const NICKNAMES = ['המופלא', 'הבלתי-נעצר', 'הזוהר', 'האגדי', 'הקסום', 'המבריק', 'האמיץ', 'הסודי', 'הנוצץ', 'הענק', 'המהיר', 'הבלתי-נראה'];
+const ELEMENTS = ['ברק', 'רעם', 'סערה', 'להבה', 'כוכב', 'קרח', 'צל', 'לייזר', 'טורנדו', 'גלקסיה', 'שביט', 'ניאון', 'קשת', 'הוריקן', 'רוח', 'אש'];
+
+const NAME_PATTERNS: ((a: string, b: string, w: { title: string; nick: string; el: string }) => string)[] = [
+  (a, _b, w) => `${w.title} ${a}`,
+  (_a, b, w) => `${w.title} ${b}`,
+  (a, _b, w) => `ה${a} ${w.nick}`,
+  (_a, b, w) => `ה${b} ${w.nick}`,
+  (a, _b, w) => `${a} ה${w.el}`,
+  (_a, b, w) => `${b} ה${w.el}`,
+  (a, b, w) => `${a}-${b} ${w.nick}`,
+  (a, _b, w) => `${w.title} ${a} ה${w.el}`,
+  (_a, b, w) => `${w.title} ${b} ה${w.el}`,
+  (a, _b, w) => `${a}-${w.el}`,
 ];
 
 const animalNames = (animals: [AnimalChoice, AnimalChoice]) => animals.map((x) => x.nameHe.trim() || 'גיבור') as [string, string];
 
 export function suggestName(animals: [AnimalChoice, AnimalChoice], seed: number): string {
+  // Tap after tap the seeds are close together: warm the generator up so every word is a fresh, even pick.
   const rng = createRng(seed);
+  for (let i = 0; i < 4; i++) rng();
   const [a, b] = animalNames(animals);
-  return pick(rng, NAME_PATTERNS)(a, b);
+  const words = { title: pick(rng, TITLES), nick: pick(rng, NICKNAMES), el: pick(rng, ELEMENTS) };
+  return pick(rng, NAME_PATTERNS)(a, b, words);
 }
 
 /** Used when the child left the name empty: plain and clear, e.g. "תוכי-צבי". */

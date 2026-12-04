@@ -48,6 +48,24 @@
       var(--color-lab-mist);
     background-attachment: fixed;
     -webkit-tap-highlight-color: transparent;
+    /* It's an app, not a web page: a long press must not select text and open the browser's
+       "Copy / Web search" bar (a child could land in a Google search). Typing fields and the admin page opt back in. */
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+
+  input,
+  textarea,
+  [contenteditable='true'],
+  .allow-select {
+    -webkit-user-select: text;
+    user-select: text;
+    -webkit-touch-callout: default;
+  }
+
+  img {
+    -webkit-user-drag: none;
   }
 
   button {

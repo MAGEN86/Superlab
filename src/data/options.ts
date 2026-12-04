@@ -165,8 +165,8 @@ export const MAX_COLORS = 3;
 export const ART_STYLES: readonly { id: ArtStyle; labelHe: string; emoji: string; hintHe: string }[] = [
   { id: 'comic', labelHe: 'קומיקס', emoji: '🎨', hintHe: 'צבעוני ומצויר' },
   { id: 'pixar', labelHe: 'סרט מצויר', emoji: '🧸', hintHe: 'תלת-ממד רך וחמוד' },
-  { id: 'epic', labelHe: 'אפי', emoji: '⚡', hintHe: 'כמו בסרט גיבורים' },
-  { id: 'anime', labelHe: 'אנימה', emoji: '🌸', hintHe: 'עיניים גדולות ונוצצות' },
+  { id: 'epic', labelHe: 'גיבור על', emoji: '⚡', hintHe: 'כמו בסרט גיבורים' },
+  { id: 'anime', labelHe: 'יפני', emoji: '🌸', hintHe: 'עיניים גדולות ונוצצות' },
   { id: 'watercolor', labelHe: 'צבעי מים', emoji: '🖌️', hintHe: 'כמו בספר ילדים' },
   { id: 'clay', labelHe: 'פלסטלינה', emoji: '🧱', hintHe: 'עגול ורך' },
   { id: 'pixel', labelHe: 'משחק מחשב', emoji: '👾', hintHe: 'פיקסלים ישנים' },

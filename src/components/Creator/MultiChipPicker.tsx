@@ -13,31 +13,48 @@ interface MultiChipPickerProps {
   knownLabels?: readonly string[];
   /** Show the "משהו אחר" free-text chip (default true). */
   allowCustom?: boolean;
+  /** At most this many of THIS picker's items (presets + own free text); the rest wait until one is removed. */
+  max?: number;
 }
 
 /** Multi-select chips (values are Hebrew labels). Free text is tucked behind a "משהו אחר" chip. */
-export function MultiChipPicker({ options, selected, onChange, addPlaceholder, customEmoji, knownLabels = [], allowCustom = true }: MultiChipPickerProps) {
+export function MultiChipPicker({ options, selected, onChange, addPlaceholder, customEmoji, knownLabels = [], allowCustom = true, max = Infinity }: MultiChipPickerProps) {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState('');
   const presetLabels = options.map((o) => o.labelHe);
   const customItems = allowCustom ? selected.filter((s) => !presetLabels.includes(s) && !knownLabels.includes(s)) : [];
+  const full = selected.filter((s) => presetLabels.includes(s)).length + customItems.length >= max;
 
-  const toggle = (label: string) =>
-    onChange(selected.includes(label) ? selected.filter((s) => s !== label) : [...selected, label]);
+  const toggle = (label: string) => {
+    if (selected.includes(label)) onChange(selected.filter((s) => s !== label));
+    else if (!full) onChange([...selected, label]);
+  };
 
   const add = () => {
     const text = draft.trim();
-    if (text && !selected.includes(text)) onChange([...selected, text]);
+    if (text && !selected.includes(text) && !full) onChange([...selected, text]);
     setDraft('');
     setOpen(false);
   };
 
   return (
     <div className="flex flex-col gap-4">
+      {max !== Infinity && (
+        <p className="text-center text-lg text-lab-ink/70" aria-live="polite">
+          {full ? `✋ בחרתם ${max} – כדי להחליף, מורידים אחד` : `אפשר לבחור עד ${max} 😄`}
+        </p>
+      )}
       {/* A fixed grid: every chip keeps its cell, so picking never moves or wraps anything. */}
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4">
         {options.map((o) => (
-          <Chip key={o.id} emoji={o.emoji} label={o.labelHe} selected={selected.includes(o.labelHe)} onToggle={() => toggle(o.labelHe)} />
+          <Chip
+            key={o.id}
+            emoji={o.emoji}
+            label={o.labelHe}
+            selected={selected.includes(o.labelHe)}
+            disabled={full && !selected.includes(o.labelHe)}
+            onToggle={() => toggle(o.labelHe)}
+          />
         ))}
         {customItems.map((item) => (
           <Chip key={item} emoji={customEmoji} label={item} selected onToggle={() => toggle(item)} onRemove={() => toggle(item)} />
@@ -46,7 +63,8 @@ export function MultiChipPicker({ options, selected, onChange, addPlaceholder, c
           <button
             type="button"
             onClick={() => setOpen(true)}
-            className="flex min-h-12 w-full items-center gap-2 rounded-2xl border-[3px] border-dashed border-lab-ink/40 bg-white px-3 text-sm font-bold hover:bg-lab-cream sm:min-h-[52px] sm:text-base"
+            disabled={full}
+            className="flex min-h-12 disabled:opacity-40 w-full items-center gap-2 rounded-2xl border-[3px] border-dashed border-lab-ink/40 bg-white px-3 text-sm font-bold hover:bg-lab-cream sm:min-h-[52px] sm:text-base"
           >
             <Plus className="size-5" strokeWidth={3} aria-hidden />
             משהו אחר

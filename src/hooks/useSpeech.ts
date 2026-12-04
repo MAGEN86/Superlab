@@ -11,6 +11,17 @@ const hebrewVoice = () =>
 const SILENT_WAV =
   'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=';
 
+/**
+ * Plays the silence inside the tap. The element is reused between pages, so it must load the silence first –
+ * otherwise play() resumes the PREVIOUS page's voice while this page's voice is still loading.
+ */
+function unlockWithSilence(audio: HTMLAudioElement): void {
+  audio.onended = null;
+  audio.onerror = null;
+  audio.src = SILENT_WAV;
+  audio.play()?.catch(() => {});
+}
+
 /** Plays `url` on an (already unlocked) audio element. */
 function playUrl(audio: HTMLAudioElement, url: string, onDone: () => void): Promise<void> {
   audio.src = url;
@@ -99,9 +110,9 @@ export function useSpeech(options: UseSpeechOptions = {}) {
 
       if (liveSpeechAvailable()) {
         // Unlock audio synchronously inside the tap (iPad/Safari block play() after an await).
-        const audio = audioRef.current ?? new Audio(SILENT_WAV);
+        const audio = audioRef.current ?? new Audio();
         audioRef.current = audio;
-        audio.play()?.catch(() => {});
+        unlockWithSilence(audio);
         setLoading(true);
         try {
           const url = await synthesizeSpeech(text, { tone, voice });

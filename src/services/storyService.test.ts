@@ -66,6 +66,26 @@ describe('generateStory – Mock Mode', () => {
   });
 });
 
+describe('every place and every kind of story', () => {
+  it('writes a full demo book for each one (Hebrew text, valid picture)', async () => {
+    const hero = await makeHero();
+    const { ARENAS, STORY_TONES } = await import('../data/adventureOptions');
+    expect(ARENAS.length).toBe(8);
+    expect(STORY_TONES.length).toBe(6);
+    for (const arena of ARENAS) {
+      for (const tone of STORY_TONES) {
+        const story = await generateStory(hero, settings({ arena: arena.id, tone: tone.id, pageCount: 3 }), { provider: null, mockDelayMs: 0 });
+        expect(story.pages).toHaveLength(3);
+        expect(story.title).toContain('קיקי');
+        story.pages.forEach((p) => {
+          expect(containsHebrew(p.text)).toBe(true);
+          expect(decodeURIComponent(p.imageUrl)).toContain('</svg>');
+        });
+      }
+    }
+  });
+});
+
 describe('generateStory – Live Mode', () => {
   it('uses model pages, square (page-filling) images and the hero image as reference', async () => {
     const hero = { ...(await makeHero()), imageUrl: 'data:image/jpeg;base64,SEVSTw==' };

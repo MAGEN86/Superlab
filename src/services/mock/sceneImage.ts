@@ -1,5 +1,5 @@
 import type { StoryArenaId, StoryTone } from '../../types/hero';
-import { createRng, randomInt, type Rng } from '../random';
+import { createRng, pick, randomInt, type Rng } from '../random';
 import { creatureMarkup, esc, svgToDataUrl, type HeroImageInput } from './heroImage';
 
 /** Mock Mode story scene: 16:9 SVG with the arena, the SAME hero drawing as the card, and the beat's action. */
@@ -58,9 +58,29 @@ function arenaBackground(arena: StoryArenaId, rng: Rng): string {
       const weeds = Array.from({ length: 10 }, (_, i) => `<path d="M${i * 85 + 20} ${H} q 20 -60 0 -120 q -20 -40 0 -80" stroke="#16a34a" stroke-width="10" fill="none" stroke-linecap="round"/>`).join('');
       return `<defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7dd3fc"/><stop offset="1" stop-color="#1d4ed8"/></linearGradient></defs><rect width="${W}" height="${H}" fill="url(#sky)"/>${weeds}${bubbles}<text x="640" y="120" font-size="40">🐠</text><text x="90" y="80" font-size="32">🐟</text>`;
     }
+    case 'candy-land': {
+      const sweets = Array.from({ length: 12 }, () => `<text x="${randomInt(rng, 10, 770)}" y="${randomInt(rng, 330, 445)}" font-size="${randomInt(rng, 30, 48)}">${pick(rng, ['🍭', '🍬', '🧁', '🍩', '🍫'])}</text>`).join('');
+      return `${gradient('#fbcfe8', '#f9a8d4')}<path d="M0 360 Q200 300 400 350 T800 330 V450 H0Z" fill="#a78bfa" opacity="0.6"/>${sweets}<text x="660" y="100" font-size="56">🌈</text>`;
+    }
+    case 'dino-island': {
+      const palms = Array.from({ length: 6 }, (_, i) => `<text x="${i * 140 + 10}" y="${randomInt(rng, 400, 440)}" font-size="54">🌴</text>`).join('');
+      return `${gradient('#bae6fd', '#fde68a')}<polygon points="560,330 650,150 740,330" fill="#a16207"/><circle cx="650" cy="125" r="26" fill="#e5e7eb" opacity="0.9"/><rect y="${H - 90}" width="${W}" height="90" fill="#65a30d" opacity="0.75"/>${palms}<text x="90" y="300" font-size="60">🦕</text>`;
+    }
+    case 'snow-kingdom': {
+      const flakes = Array.from({ length: 40 }, () => `<circle cx="${randomInt(rng, 0, W)}" cy="${randomInt(rng, 0, H)}" r="${randomInt(rng, 2, 5)}" fill="#fff" opacity="0.9"/>`).join('');
+      return `${gradient('#1e3a8a', '#7dd3fc')}<path d="M0 120 Q200 60 400 110 T800 90" stroke="#86efac" stroke-width="18" fill="none" opacity="0.5"/><rect y="${H - 80}" width="${W}" height="80" fill="#f8fafc"/><text x="620" y="380" font-size="80">🏰</text>${flakes}`;
+    }
+    case 'magic-castle': {
+      const sparkles = Array.from({ length: 14 }, () => `<text x="${randomInt(rng, 0, W)}" y="${randomInt(rng, 20, 300)}" font-size="${randomInt(rng, 16, 30)}">✨</text>`).join('');
+      return `${gradient('#c4b5fd', '#f0abfc')}<rect x="560" y="170" width="180" height="200" fill="#a78bfa"/><polygon points="550,170 600,90 650,170" fill="#7c3aed"/><polygon points="650,170 700,90 750,170" fill="#7c3aed"/><rect y="${H - 70}" width="${W}" height="70" fill="#86efac" opacity="0.7"/><text x="70" y="140" font-size="44">📚</text>${sparkles}`;
+    }
     default:
       return `<defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fde68a"/><stop offset="1" stop-color="#f472b6"/></linearGradient></defs><rect width="${W}" height="${H}" fill="url(#sky)"/><path d="M0 380 Q200 320 400 370 T800 350 V450 H0Z" fill="#a3e635" opacity="0.7"/><text x="680" y="90" font-size="56">🌈</text>`;
   }
+}
+
+function gradient(top: string, bottom: string): string {
+  return `<defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${top}"/><stop offset="1" stop-color="${bottom}"/></linearGradient></defs><rect width="${W}" height="${H}" fill="url(#sky)"/>`;
 }
 
 function nightOverlay(): string {

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { kikiDraft } from '../test/fixtures';
-import { activeProvider, generateHero, isMockMode, softenDraft } from './aiService';
+import { activeProvider, generateHero, isMockMode, softenDraft, suggestHeroName } from './aiService';
 import { blendNames, fixFinalLetters } from './mock/heroTexts';
 import type { LiveProvider } from './providers/types';
 import { containsHebrew } from './safety';
@@ -118,6 +118,15 @@ describe('generateHero – Live Mode', () => {
     expect(hero.imageUrl.startsWith('data:image/svg+xml')).toBe(true);
     expect(hero.description.length).toBeGreaterThan(10);
     expect(hero.characterBible.visualSummary).toContain('parrot');
+  });
+});
+
+describe('"הצע לי שם"', () => {
+  it('gives many different readable names, each with a whole animal name', () => {
+    const draft = kikiDraft();
+    const names = Array.from({ length: 30 }, (_, i) => suggestHeroName(draft, i));
+    expect(new Set(names).size).toBeGreaterThanOrEqual(20);
+    names.forEach((n) => expect(n.includes('תוכי') || n.includes('אייל')).toBe(true));
   });
 });
 

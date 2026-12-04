@@ -71,6 +71,8 @@ src/
     notices.ts           notifyHeroCreated: after a real (non-demo) hero is drawn, fire-and-forget POST of the picture to
                          /api/lab?action=hero-created → Telegram photo to the owner (published site only).
                          reportContent: "🚩 דיווח" (ui/ReportButton on the hero card, book and coloring page) → action=report
+    longPress.ts         blockLongPressMenus (main.tsx): no browser long-press menu (Copy / Web search / Google Lens) in the
+                         TWA – a way out to the web. Text selection is off in index.css; inputs and `.allow-select` (admin) opt in
     pwa.ts               registerServiceWorker (production build only) → public/sw.js: pages network-first with a Hebrew
                          offline screen, /assets + /icons cache-first, /api and other sites never touched
     share.ts             "📤 שיתוף": hero picture / coloring page / book (cover + one card per page, text under the picture,
@@ -88,7 +90,7 @@ src/
   hooks/                 useHeroes (storage-backed state), useSpeech (he-IL TTS)
   components/
     ui/                  Shared kid-UI primitives (Button3D, Chip, StarRating, Loader…)
-    Creator/             "Secret lab" look (ui/SecretLab: dark neon backdrop + door sign). 6-step wizard (animals → powers → wear + colors → weapons & gadgets → personality (always
+    Creator/             Powers, wear and gear: at most 3 each (MultiChipPicker `max`). "Secret lab" look (ui/SecretLab: dark neon backdrop + door sign). 6-step wizard (animals → powers → wear + colors → weapons & gadgets → personality (always
                          shown, own step) → name & style) with "פרופסור ינשופי" tips (ui/LabGuide); AnimalGrid two slots.
                          No live preview (emoji sketches looked bad) – keep it that way.
     HeroCard/            Hero reveal: Hebrew name ABOVE a holographic tilting collectible card (HoloCard: foil, glare,
@@ -97,7 +99,9 @@ src/
                          Redraw / edit always ask first (ui/ConfirmDialog): keep the old hero as a copy, or replace.
     Activities/          ActivityStudio → ColoringBoard (tap-to-color on screen, print, download)
     Gallery/             Saved heroes grid
-    StoryStudio/         Story form (3 picture questions; length 3 / 5 / 10 pages; folded "🤝 להביא חבר" = a second gallery
+    StoryStudio/         Story form (8 places + "מקום אחר" in 3×3, 6 story kinds in 3×2; length 3 / 5 / 10 pages). Optional extras
+                         (StoryExtras: FoldPick / IdeaNote) start as buttons → a tile grid → only the choice stays on screen
+                         (tap it to change; tap again in the grid to remove). "🤝 להביא חבר" = a second gallery
                          hero joins: both bibles in every page prompt (buildDuoScenePrompt, main hero's style), both pictures
                          as references, `story.friend` → the book is on both heroes' shelves) + StoryBook: a big real book – 2:1 spread of square pages with
                          3D page turns around the spine (md+), single page on phones, side arrows, fullscreen button;

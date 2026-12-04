@@ -22,7 +22,7 @@ interface CreatorProps {
 
 const STEPS = [
   { emoji: '🧬', title: 'בחרו שתי חיות', tips: ['בחרו שתי חיות, ואני אערבב אותן במבחנה! 🧪', 'לא מחליטים? לחצו על "תפתיע אותי" 🎲', 'לחצו על ⇄ בין המבחנות כדי להחליף מי הראש ומי הגוף!'] },
-  { emoji: '⚡', title: 'איזה כוחות-על?', tips: ['איזה כוחות יהיו לגיבור? אפשר כמה שרוצים!', 'יש לכם רעיון משלכם? לחצו על "משהו אחר" ✨'] },
+  { emoji: '⚡', title: 'איזה כוחות-על?', tips: ['איזה כוחות יהיו לגיבור? אפשר לבחור עד 3!', 'יש לכם רעיון משלכם? לחצו על "משהו אחר" ✨'] },
   { emoji: '🦸', title: 'מה הגיבור לובש?', tips: ['גלימה? כתר? חליפת חלל? אתם המעצבים! 👗', 'בחרו עד 3 צבעים לתלבושת 🎨'] },
   { emoji: '⚔️', title: "נשקים וגאדג'טים", tips: ['כל נשק אצלנו הוא צעצוע קסום וזוהר ✨', "לא חייבים נשק – גם גאדג'ט מגניב מספיק! ⌚"] },
   { emoji: '😄', title: 'איזה אופי יש לגיבור?', tips: ['איך הגיבור מתנהג? בחרו אופי אחד או כתבו בעצמכם!', 'האופי ישפיע על הסיפורים שלו 📖'] },
@@ -32,6 +32,8 @@ const STEPS = [
 /** Step-by-step hero builder: one simple question per screen, big next / back buttons. */
 /** Personality traits a hero can have at once (kept short so the AI uses all of them). */
 const MAX_TRAITS = 3;
+/** Powers, things to wear, weapons & gadgets: up to 3 each (a clear, readable hero). */
+const MAX_PICKS = 3;
 
 export function Creator({ initial, onLaunch }: CreatorProps) {
   const [step, setStep] = useState(0);
@@ -182,13 +184,13 @@ export function Creator({ initial, onLaunch }: CreatorProps) {
 
             {step === 1 && (
               <>
-                <p className="text-center text-lg text-lab-ink/70">אפשר לבחור כמה שרוצים 💪</p>
                 <MultiChipPicker
                   options={visiblePowers()}
                   selected={powers}
                   onChange={setPowers}
                   addPlaceholder="איזה כוח המצאתם?"
                   customEmoji="🌟"
+                  max={MAX_PICKS}
                 />
               </>
             )}
@@ -202,6 +204,7 @@ export function Creator({ initial, onLaunch }: CreatorProps) {
                   addPlaceholder="מה עוד הוא לובש?"
                   customEmoji="🎁"
                   knownLabels={[...gearLabels, ...customGear]}
+                  max={MAX_PICKS}
                 />
                 <div className="flex flex-col items-center gap-3 border-t-2 border-dashed border-lab-ink/15 pt-5">
                   <p className="text-lg font-bold">🎨 צבעי התלבושת (עד 3)</p>
@@ -222,6 +225,7 @@ export function Creator({ initial, onLaunch }: CreatorProps) {
                 addPlaceholder="איזה נשק או גאדג'ט המצאתם?"
                 customEmoji="✨"
                 knownLabels={[...wearLabels, ...customWear]}
+                max={MAX_PICKS}
               />
             )}
 

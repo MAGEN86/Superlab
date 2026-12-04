@@ -90,8 +90,17 @@ export interface Hero extends HeroDraft {
 
 /* ===================== Stories ===================== */
 
-export type StoryArenaId = 'future-city' | 'magic-jungle' | 'space' | 'underwater' | 'custom';
-export type StoryTone = 'funny' | 'adventurous' | 'bedtime';
+export type StoryArenaId =
+  | 'future-city'
+  | 'magic-jungle'
+  | 'space'
+  | 'underwater'
+  | 'candy-land'
+  | 'dino-island'
+  | 'snow-kingdom'
+  | 'magic-castle'
+  | 'custom';
+export type StoryTone = 'funny' | 'adventurous' | 'bedtime' | 'magical' | 'mystery' | 'friendship';
 
 export interface StorySettings {
   arena: StoryArenaId;

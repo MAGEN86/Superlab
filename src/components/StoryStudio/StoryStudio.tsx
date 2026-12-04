@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion';
-import { ArrowRight, BookOpen } from 'lucide-react';
+import { ArrowRight, BookOpen, Check } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { ARENAS, CUSTOM_ARENA, PAGE_COUNTS, STORY_LOADING_MESSAGES, STORY_TONES, VILLAIN_IDEAS } from '../../data/adventureOptions';
 import { creditsMissing, refreshCredits } from '../../services/appConfig';
@@ -10,6 +10,7 @@ import { Button3D } from '../ui/Button3D';
 import { CreditCost, NoCreditsNotice } from '../ui/CreditCost';
 import { LabLoader } from '../ui/LabLoader';
 import { StoryBook } from './StoryBook';
+import { FoldPick, IdeaNote, PickTile, type PickItem } from './StoryExtras';
 
 interface StoryStudioProps {
   hero: Hero;
@@ -49,19 +50,27 @@ function Question({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
+/** Villain ideas as picture tiles: "רובוט שובב 🤖" → label + emoji. */
+const VILLAIN_ITEMS: PickItem[] = VILLAIN_IDEAS.map((idea) => {
+  const cut = idea.lastIndexOf(' ');
+  return { id: idea, label: idea.slice(0, cut), emoji: idea.slice(cut + 1) };
+});
+
 /** Story builder: three quick picture questions → a picture book with page turns. */
 export function StoryStudio({ hero, initialStory, onBack, onSaved }: StoryStudioProps) {
   const [arena, setArena] = useState<StoryArenaId>('future-city');
   const [customArena, setCustomArena] = useState('');
   const [villain, setVillain] = useState('');
-  const [showVillain, setShowVillain] = useState(false);
+  const [villainOpen, setVillainOpen] = useState(false);
+  const [editingVillain, setEditingVillain] = useState(false);
+  const [villainDraft, setVillainDraft] = useState('');
+  /** A villain the child typed (not one of the ideas). */
+  const customVillain = villain !== '' && !VILLAIN_IDEAS.includes(villain);
   const [plot, setPlot] = useState('');
-  const [showPlot, setShowPlot] = useState(false);
   const [tone, setTone] = useState<StoryTone>('funny');
   /** Other heroes from the gallery who can join the story. */
   const [friends] = useState<Hero[]>(() => loadHeroes().filter((h) => h.id !== hero.id));
   const [friendId, setFriendId] = useState<string | null>(null);
-  const [showFriends, setShowFriends] = useState(false);
   const friend = friends.find((h) => h.id === friendId) ?? null;
   const [pageCount, setPageCount] = useState<StorySettings['pageCount']>(5);
   const [story, setStory] = useState<Story | null>(initialStory ?? null);
@@ -126,7 +135,7 @@ export function StoryStudio({ hero, initialStory, onBack, onSaved }: StoryStudio
         {notice && <p className="rounded-2xl bg-lab-orange/30 p-3 text-center font-bold">{notice}</p>}
 
         <Question title="🌍 איפה זה קורה?">
-          <div className="grid grid-cols-3 gap-2 sm:grid-cols-5 sm:gap-3">
+          <div className="grid grid-cols-3 gap-2 sm:gap-3">
             {ARENAS.map((a) => (
               <BigChoice key={a.id} selected={arena === a.id} onClick={() => setArena(a.id)} emoji={a.emoji} label={a.labelHe} />
             ))}
@@ -135,7 +144,7 @@ export function StoryStudio({ hero, initialStory, onBack, onSaved }: StoryStudio
           {arena === 'custom' && (
             <input
               className="input-kid"
-              placeholder="למשל: ארץ הממתקים, בית ספר של קוסמים..."
+              placeholder="למשל: בית ספר של קוסמים, יער השוקולד..."
               value={customArena}
               maxLength={40}
               onChange={(e) => setCustomArena(e.target.value)}
@@ -172,84 +181,77 @@ export function StoryStudio({ hero, initialStory, onBack, onSaved }: StoryStudio
           </div>
         </Question>
 
-        {friends.length > 0 &&
-          (showFriends ? (
-            <Question title="🤝 מי מצטרף להרפתקה?">
-              <div className="grid grid-cols-3 gap-2 sm:grid-cols-5 sm:gap-3">
-                {friends.map((f) => (
-                  <motion.button
-                    key={f.id}
-                    type="button"
-                    aria-pressed={friendId === f.id}
-                    onClick={() => setFriendId(friendId === f.id ? null : f.id)}
-                    whileTap={{ scale: 0.95 }}
-                    className={`flex flex-col items-center gap-1 rounded-2xl border-[3px] p-2 text-center text-sm font-bold sm:text-base ${
-                      friendId === f.id ? 'border-lab-ink bg-lab-purple text-white ring-4 ring-lab-yellow' : 'border-lab-ink/20 bg-white hover:border-lab-ink/50'
-                    }`}
-                  >
-                    <img src={f.imageUrl} alt="" className="aspect-square w-full rounded-xl object-cover" />
-                    <span className="line-clamp-1">{f.name}</span>
-                  </motion.button>
-                ))}
-              </div>
-              <p className="text-center text-sm text-lab-ink/60">
-                {friend ? `✨ ${hero.name} ו${friend.name} יהיו יחד בכל עמוד! (נגיעה נוספת מבטלת)` : 'בוחרים גיבור מהגלריה, והוא יופיע בכל עמוד בספר'}
-              </p>
-            </Question>
-          ) : (
-            <button type="button" onClick={() => setShowFriends(true)} className="mx-auto min-h-[48px] text-lg font-bold text-lab-purple underline">
-              🤝 להביא חבר לסיפור? (לא חובה)
-            </button>
-          ))}
+        {friends.length > 0 && (
+          <FoldPick
+            addLabel="🤝 להביא חבר לסיפור"
+            title="🤝 מי מצטרף להרפתקה?"
+            items={friends.map((f) => ({ id: f.id, label: f.name, imageUrl: f.imageUrl }))}
+            selectedId={friendId}
+            onSelect={setFriendId}
+            columns="grid-cols-3 sm:grid-cols-4"
+          />
+        )}
 
-        {showVillain ? (
-          <Question title="😜 מי עושה בלגן?">
-            <input
-              className="input-kid"
-              placeholder="נבל או אתגר (לא חובה)"
-              value={villain}
-              maxLength={40}
-              onChange={(e) => setVillain(e.target.value)}
-              aria-label="נבל או אתגר"
-              autoFocus
+        <FoldPick
+          addLabel="😜 להוסיף נבל"
+          title="😜 מי עושה בלגן?"
+          items={VILLAIN_ITEMS}
+          selectedId={villain && !customVillain ? villain : null}
+          chosen={customVillain ? { id: 'custom', label: villain, emoji: '✏️' } : undefined}
+          onSelect={(id) => {
+            setVillain(id ?? '');
+            setEditingVillain(false);
+          }}
+          columns="grid-cols-3"
+          open={villainOpen}
+          onOpenChange={(next) => {
+            setVillainOpen(next);
+            if (!next) setEditingVillain(false);
+          }}
+          extraTile={
+            <PickTile
+              item={{ id: 'custom', label: customVillain ? villain : 'נבל אחר', emoji: '✏️' }}
+              selected={customVillain}
+              onClick={() => {
+                setVillainDraft(customVillain ? villain : '');
+                setEditingVillain(true);
+              }}
             />
-            <div className="flex flex-wrap justify-center gap-2">
-              {VILLAIN_IDEAS.map((idea) => (
+          }
+          below={
+            editingVillain && (
+              <form
+                className="flex gap-2"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  setVillain(villainDraft.trim());
+                  setEditingVillain(false);
+                  setVillainOpen(false);
+                }}
+              >
+                <input
+                  className="input-kid"
+                  placeholder="איזה נבל? למשל: ענן שמזמזם כל הזמן"
+                  value={villainDraft}
+                  maxLength={40}
+                  onChange={(e) => setVillainDraft(e.target.value)}
+                  aria-label="נבל אחר"
+                  autoFocus
+                />
                 <button
-                  key={idea}
-                  type="button"
-                  onClick={() => setVillain(idea)}
-                  className="min-h-[48px] rounded-full border-2 border-lab-ink/30 bg-lab-cream px-4 text-base font-bold hover:bg-lab-yellow"
+                  type="submit"
+                  disabled={!villainDraft.trim()}
+                  aria-label="שמירת הנבל"
+                  className="btn-3d flex size-12 shrink-0 items-center justify-center bg-lab-green p-0 text-white"
                 >
-                  {idea}
+                  <Check className="size-7" strokeWidth={3} aria-hidden />
                 </button>
-              ))}
-            </div>
-          </Question>
-        ) : (
-          <button type="button" onClick={() => setShowVillain(true)} className="mx-auto min-h-[48px] text-lg font-bold text-lab-purple underline">
-            😜 להוסיף נבל? (לא חובה)
-          </button>
-        )}
+              </form>
+            )
+          }
+        />
 
-        {showPlot ? (
-          <Question title="✍️ מה קורה בסיפור?">
-            <textarea
-              className="input-kid min-h-28 py-3 leading-relaxed"
-              placeholder="למשל: הגיבור מוצא ביצה זוהרת ביער ועוזר לה לבקוע… (לא חובה)"
-              value={plot}
-              maxLength={300}
-              onChange={(e) => setPlot(e.target.value)}
-              aria-label="מה קורה בסיפור"
-              autoFocus
-            />
-            <p className="text-center text-sm text-lab-ink/60">הסיפור ייכתב לפי הרעיון שלכם ✨ ({plot.length}/300)</p>
-          </Question>
-        ) : (
-          <button type="button" onClick={() => setShowPlot(true)} className="mx-auto min-h-[48px] text-lg font-bold text-lab-purple underline">
-            ✍️ לספר מה קורה בסיפור? (לא חובה)
-          </button>
-        )}
+        <IdeaNote value={plot} onChange={setPlot} />
       </div>
 
       {missing !== null && <NoCreditsNotice missing={missing} onClose={() => setMissing(null)} />}
