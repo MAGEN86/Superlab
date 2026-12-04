@@ -183,9 +183,9 @@ export function IdeaNote({ value, onChange }: { value: string; onChange: (text: 
           </div>
         </form>
       ) : (
-        <div className="relative rounded-2xl border-[3px] border-lab-ink bg-lab-cream p-3 pe-28">
-          <p className="text-base leading-relaxed font-bold break-words whitespace-pre-line sm:text-lg">📝 {value}</p>
-          <div className="absolute end-2 top-2 flex gap-1">
+        <div className="flex flex-col gap-2 rounded-2xl border-[3px] border-lab-ink bg-lab-cream p-3 sm:flex-row sm:items-center sm:gap-3">
+          <p className="min-w-0 flex-1 text-base leading-relaxed font-bold break-words whitespace-pre-line sm:text-lg">📝 {value}</p>
+          <div className="flex shrink-0 gap-2 self-end sm:self-auto">
             <button
               type="button"
               onClick={() => {
@@ -193,7 +193,7 @@ export function IdeaNote({ value, onChange }: { value: string; onChange: (text: 
                 setEditing(true);
               }}
               aria-label="עריכת הרעיון"
-              className="flex size-12 items-center justify-center rounded-full bg-white shadow hover:bg-lab-yellow"
+              className="flex size-12 items-center justify-center rounded-xl border-2 border-lab-ink/20 bg-white shadow-pop-sm hover:bg-lab-yellow"
             >
               <Pencil className="size-5" aria-hidden />
             </button>
@@ -201,7 +201,7 @@ export function IdeaNote({ value, onChange }: { value: string; onChange: (text: 
               type="button"
               onClick={() => onChange('')}
               aria-label="מחיקת הרעיון"
-              className="flex size-12 items-center justify-center rounded-full bg-white shadow hover:bg-lab-pink hover:text-white"
+              className="flex size-12 items-center justify-center rounded-xl border-2 border-lab-ink/20 bg-white shadow-pop-sm hover:bg-lab-pink hover:text-white"
             >
               <X className="size-5" strokeWidth={3} aria-hidden />
             </button>
