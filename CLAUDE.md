@@ -171,8 +171,9 @@ Tests live next to the code they test as `*.test.ts(x)`.
   Users → Add user, auto-confirm) – sign in via the folded "🧪 כניסה לבודקים" on the sign-in screen and wait for the
   owner's approval on the admin page (one Telegram notice).
 - GOOGLE PLAY rules (the app ships as a TWA of the site): every AI picture / book has "🚩 דיווח" (ReportButton →
-  Telegram photo + reason to the owner, 10 an hour); signed-in users can delete their account in the app (footer
-  "🗑️ מחיקת החשבון", two confirmations → `delete-account` → `delete_account()` in the database: the auth user and, by
+  Telegram photo + reason to the owner, 10 an hour); signed-in users can delete their account in the app (account
+  menu – tap the picture in the header, on every screen size – "🗑️ מחיקת החשבון", next to "🔒 מדיניות פרטיות"; the
+  footer link to the policy is shown only when signed out), two confirmations → `delete-account` → `delete_account()` in the database: the auth user and, by
   cascade, all their data; only a sha256 email fingerprint stays in `private.deleted_accounts` so re-joining gives no
   second welcome gift and keeps a block). The web deletion link is `/privacy.html#delete`. The owner account can't be deleted.
 - Owner notices on Telegram: a visit (config call of an approved user, at most once per 30 min per user – checked in the

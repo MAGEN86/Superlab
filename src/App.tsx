@@ -6,7 +6,6 @@ import { Gallery } from './components/Gallery/Gallery';
 import { HeroCard } from './components/HeroCard/HeroCard';
 import { FloatingDecor } from './components/ui/FloatingDecor';
 import { AccountChip } from './components/ui/AccountChip';
-import { DeleteAccountLink } from './components/ui/DeleteAccount';
 import { Button3D } from './components/ui/Button3D';
 import { CreditBalance, NoCreditsNotice } from './components/ui/CreditCost';
 import { LabLoader } from './components/ui/LabLoader';
@@ -228,6 +227,7 @@ export default function App({ account }: AppProps = {}) {
                 sounds={settings.sounds}
                 onToggleSounds={() => updateSettings({ ...settings, sounds: !settings.sounds })}
                 onAdmin={showAdmin ? () => go({ name: 'admin' }) : undefined}
+                canDelete={!showAdmin}
               />
             )}
           </div>
@@ -314,12 +314,14 @@ export default function App({ account }: AppProps = {}) {
         </Suspense>
       </main>
 
-      <footer className="flex flex-wrap items-center justify-center gap-x-6 py-6 text-center">
-        <a href="/privacy.html" className="inline-flex min-h-12 items-center gap-1 text-sm font-semibold text-lab-ink/60 underline-offset-4 hover:underline">
-          <span aria-hidden>🔒</span> מדיניות פרטיות
-        </a>
-        {account && !showAdmin && <DeleteAccountLink />}
-      </footer>
+      {/* Signed in: privacy policy + account deletion live in the account menu (tap the picture). */}
+      {!account && (
+        <footer className="flex flex-wrap items-center justify-center gap-x-6 py-6 text-center">
+          <a href="/privacy.html" className="inline-flex min-h-12 items-center gap-1 text-sm font-semibold text-lab-ink/60 underline-offset-4 hover:underline">
+            <span aria-hidden>🔒</span> מדיניות פרטיות
+          </a>
+        </footer>
+      )}
 
       <AnimatePresence>{loadingEmojis && <LabLoader emojis={loadingEmojis} />}</AnimatePresence>
     </div>
