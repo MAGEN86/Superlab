@@ -129,7 +129,8 @@ android/                Google Play app = TWA of the live site (Bubblewrap proje
                          AndroidManifest: no status / navigation bars; a swipe shows them briefly). Build output, *.aab / *.apk and keys are gitignored.
 public/.well-known/assetlinks.json  Links the app to the site (full screen, no address bar): Google Play's app-signing keys
                          SHA-256 (Play Console → מוגן על ידי Play → חתימת אפליקציה: the "מפתח קלאסי" 5F:35… and the key in
-                         Play's suggested Digital Asset Links JSON 39:52…) + the upload key's (07:B7…). Keep all of them.
+                         Play's suggested Digital Asset Links JSON 39:52…, and F1:09… from "העתקת כל טביעות האצבע") + the upload key's
+                         (07:B7…). Keep all of them.
 vercel.json              Vercel build + function settings
 ```
 Tests live next to the code they test as `*.test.ts(x)`.
