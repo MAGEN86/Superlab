@@ -318,7 +318,7 @@ export function StoryBook({ story, hero, friend, onNewStory, onBack }: StoryBook
       </div>
 
       <div className="flex flex-wrap items-center justify-center gap-2">
-        <ShareButton label="שיתוף הספר" getPack={() => storySharePack(story, hero)} variant="pink" />
+        <ShareButton label="שיתוף הספר" getPack={() => storySharePack(story, hero, friend)} variant="pink" />
         <DownloadButton label="הורדת הספר (PDF)" variant="green" onDownload={() => downloadStoryPdf(story, hero, friend)} />
         {current.imageUrl && (
           <DownloadButton label="הורדת הציור" onDownload={() => downloadImage(current.imageUrl!, `${story.title} - עמוד ${current.pageNumber}`)} />

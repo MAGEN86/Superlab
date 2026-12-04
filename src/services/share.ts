@@ -4,7 +4,7 @@ import { downloadBlob, extensionFor, imageToBlob, safeFileName } from './downloa
 
 /**
  * Sharing to WhatsApp & friends.
- * Phones: the system share sheet with the image(s) + a short Hebrew message (WhatsApp sends both together).
+ * Phones: the system share sheet with the file (picture, or the book as ONE PDF) + a short Hebrew message.
  * No file sharing (most computers): the files are downloaded and WhatsApp Web opens with the message ready.
  */
 
@@ -36,7 +36,8 @@ export function coloringShareText(hero: Hero, link = siteLink()): string {
 }
 
 export function storyShareText(story: Story, hero: Hero, link = siteLink()): string {
-  return `📖 "${story.title}" – ספר שכתבנו עם ${hero.name} במעבדת גיבורי-העל (${story.pages.length} עמודים).${link ? `\n🧪 ${link}` : ''}`;
+  const names = story.friend ? `${hero.name} ו${story.friend.name}` : hero.name;
+  return `📖 "${story.title}" – ספר שכתבנו עם ${names} במעבדת גיבורי-העל (${story.pages.length} עמודים).${link ? `\n🧪 ${link}` : ''}`;
 }
 
 /* ---------- the files ---------- */
@@ -52,13 +53,14 @@ export async function coloringSharePack(hero: Hero): Promise<SharePack> {
   return { files: [named(page, `דף צביעה - ${hero.name}`)], title: `דף צביעה – ${hero.name}`, text: coloringShareText(hero) };
 }
 
-/** The book as pictures: a cover card + one card per page (picture with its text under it). */
-export async function storySharePack(story: Story, hero: Hero): Promise<SharePack> {
-  const files: ShareFile[] = [named(await coverCard(story, hero), `00 - ${story.title}`)];
-  for (const page of story.pages) {
-    files.push(named(await pageCard(page.imageUrl, page.text, page.pageNumber, story.pages.length), `${String(page.pageNumber).padStart(2, '0')} - עמוד ${page.pageNumber}`));
-  }
-  return { files, title: story.title, text: storyShareText(story, hero) };
+/**
+ * The book as ONE file: the same printable A4 PDF as "הורדת הספר (PDF)" – easy to send on WhatsApp in one go
+ * (not a pile of pictures). The PDF builder is a lazy chunk. `friend` = the friend's saved hero (cover picture).
+ */
+export async function storySharePack(story: Story, hero: Hero, friend?: Hero | null): Promise<SharePack> {
+  const { buildStoryPdf } = await import('./storyPdf');
+  const pdf = await buildStoryPdf({ story, hero, friend });
+  return { files: [{ blob: pdf, name: `${safeFileName(story.title, 'סיפור')}.pdf` }], title: story.title, text: storyShareText(story, hero) };
 }
 
 /* ---------- share ---------- */
@@ -79,10 +81,7 @@ export async function shareFiles(pack: SharePack): Promise<ShareResult> {
   return 'downloaded';
 }
 
-/* ---------- book cards (canvas) ---------- */
-
-const CARD_W = 1080;
-const INK = '#1e1b4b';
+/* ---------- canvas helpers (used by the PDF book) ---------- */
 
 export async function loadImage(url: string): Promise<HTMLImageElement> {
   const blob = await imageToBlob(url); // SVG → PNG first, so the canvas stays exportable
@@ -112,70 +111,4 @@ export function wrap(ctx: CanvasRenderingContext2D, text: string, width: number)
     if (line) lines.push(line);
   }
   return lines;
-}
-
-function toPng(canvas: HTMLCanvasElement): Promise<Blob> {
-  return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('toBlob failed'))), 'image/png'));
-}
-
-export async function fonts(): Promise<void> {
-  try {
-    await document.fonts?.ready;
-  } catch {
-    // system fonts are fine too
-  }
-}
-
-async function pageCard(imageUrl: string, text: string, pageNumber: number, pages: number): Promise<Blob> {
-  await fonts();
-  const img = await loadImage(imageUrl);
-  const probe = document.createElement('canvas').getContext('2d')!;
-  probe.font = '600 46px Rubik, Arial, sans-serif';
-  const lines = wrap(probe, text, CARD_W - 120);
-  const textH = 70 + lines.length * 66 + 70;
-  const canvas = document.createElement('canvas');
-  canvas.width = CARD_W;
-  canvas.height = CARD_W + textH;
-  const ctx = canvas.getContext('2d')!;
-  ctx.fillStyle = '#fff7ed';
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-  ctx.drawImage(img, 0, 0, CARD_W, CARD_W);
-  ctx.fillStyle = INK;
-  ctx.font = probe.font;
-  ctx.direction = 'rtl';
-  ctx.textAlign = 'right';
-  lines.forEach((line, i) => ctx.fillText(line, CARD_W - 60, CARD_W + 90 + i * 66));
-  ctx.font = '700 30px Rubik, Arial, sans-serif';
-  ctx.textAlign = 'center';
-  ctx.fillStyle = 'rgb(30 27 75 / 0.5)';
-  ctx.fillText(`${pageNumber} / ${pages}`, CARD_W / 2, canvas.height - 30);
-  return toPng(canvas);
-}
-
-async function coverCard(story: Story, hero: Hero): Promise<Blob> {
-  await fonts();
-  const img = await loadImage(hero.imageUrl);
-  const canvas = document.createElement('canvas');
-  canvas.width = CARD_W;
-  canvas.height = 1350;
-  const ctx = canvas.getContext('2d')!;
-  const bg = ctx.createLinearGradient(0, 0, 0, canvas.height);
-  bg.addColorStop(0, '#7c3aed');
-  bg.addColorStop(1, '#ec4899');
-  ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-  ctx.direction = 'rtl';
-  ctx.textAlign = 'center';
-  ctx.fillStyle = '#ffffff';
-  ctx.font = '800 64px "Varela Round", Rubik, Arial, sans-serif';
-  const titleLines = wrap(ctx, story.title, CARD_W - 140).slice(0, 3);
-  titleLines.forEach((line, i) => ctx.fillText(line, CARD_W / 2, 120 + i * 80));
-  const top = 120 + titleLines.length * 80;
-  const size = 820;
-  ctx.fillStyle = '#ffffff';
-  ctx.fillRect((CARD_W - size) / 2 - 12, top - 12, size + 24, size + 24);
-  ctx.drawImage(img, (CARD_W - size) / 2, top, size, size);
-  ctx.font = '700 44px Rubik, Arial, sans-serif';
-  ctx.fillText(`🦸 ${hero.name}`, CARD_W / 2, top + size + 90);
-  return toPng(canvas);
 }

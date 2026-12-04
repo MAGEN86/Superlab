@@ -2,7 +2,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { kikiDraft } from '../test/fixtures';
 import type { Hero, Story } from '../types/hero';
 import { a4Orientation } from './print';
-import { coloringShareText, heroShareText, shareFiles, storyShareText } from './share';
+import { coloringShareText, heroShareText, shareFiles, storySharePack, storyShareText } from './share';
+
+const buildStoryPdf = vi.hoisted(() => vi.fn(async () => new Blob(['%PDF-1.4'], { type: 'application/pdf' })));
+vi.mock('./storyPdf', () => ({ buildStoryPdf }));
 
 const hero = { ...kikiDraft(), id: 'h1', name: 'קיקי', description: 'גיבורה מצחיקה שעפה מעל העיר.' } as unknown as Hero;
 const story = { title: 'קיקי והגלידה', pages: [{}, {}, {}] } as unknown as Story;
@@ -22,6 +25,23 @@ describe('share messages', () => {
     expect(coloringShareText(hero, '')).toContain('דף צביעה של קיקי');
     expect(storyShareText(story, hero, '')).toContain('"קיקי והגלידה"');
     expect(storyShareText(story, hero, '')).toContain('3 עמודים');
+  });
+});
+
+describe('sharing a book', () => {
+  it('shares ONE PDF file (the same book as the download), not a pile of pictures', async () => {
+    const friend = { ...hero, id: 'h2', name: 'בובו' } as Hero;
+    const pack = await storySharePack(story, hero, friend);
+    expect(buildStoryPdf).toHaveBeenCalledWith({ story, hero, friend });
+    expect(pack.files).toHaveLength(1);
+    expect(pack.files[0].name).toBe('קיקי והגלידה.pdf');
+    expect(pack.files[0].blob.type).toBe('application/pdf');
+    expect(pack.text).toContain('"קיקי והגלידה"');
+  });
+
+  it('a book with a friend names both heroes in the message', () => {
+    const duo = { ...story, friend: { heroId: 'h2', name: 'בובו' } } as Story;
+    expect(storyShareText(duo, hero, '')).toContain('עם קיקי ובובו');
   });
 });
 

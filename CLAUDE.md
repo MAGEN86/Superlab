@@ -77,8 +77,8 @@ src/
                          (Android / TWA) + `touch-action: pan-x pan-y` on html/body + iPhone gesture events stopped here
     pwa.ts               registerServiceWorker (production build only) → public/sw.js: pages network-first with a Hebrew
                          offline screen, /assets + /icons cache-first, /api and other sites never touched
-    share.ts             "📤 שיתוף": hero picture / coloring page / book (cover + one card per page, text under the picture,
-                         drawn on canvas) → the phone's share sheet (WhatsApp) with a short Hebrew message; no file
+    share.ts             "📤 שיתוף": hero picture / coloring page / book (ONE file: the same A4 PDF book as the
+                         download, storyPdf.ts – not a pile of pictures) → the phone's share sheet (WhatsApp) with a short Hebrew message; no file
                          sharing → download + WhatsApp Web with the message
     print.ts             Print one image on an A4 page via a hidden iframe (landscape / portrait follows the picture)
     sound.ts             Lab sound effects synthesized with Web Audio (pop, whoosh, page, splash, hoot, fanfare);
