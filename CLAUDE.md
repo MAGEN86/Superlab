@@ -127,8 +127,9 @@ android/                Google Play app = TWA of the live site (Bubblewrap proje
                          the upload-key password; the keystore lives OUTSIDE the repo in C:/Users/APTDM/superlab-android-key).
                          Bump appVersionCode for every upload. Display = fullscreen-sticky (DISPLAY_MODE sticky-immersive in
                          AndroidManifest: no status / navigation bars; a swipe shows them briefly). Build output, *.aab / *.apk and keys are gitignored.
-public/.well-known/assetlinks.json  Links the app to the site (full screen, no address bar): Google Play's app-signing key
-                         SHA-256 (Play Console → מוגן על ידי Play → חתימת אפליקציה, "מפתח קלאסי") + the upload key's
+public/.well-known/assetlinks.json  Links the app to the site (full screen, no address bar): Google Play's app-signing keys
+                         SHA-256 (Play Console → מוגן על ידי Play → חתימת אפליקציה: the "מפתח קלאסי" 5F:35… and the key in
+                         Play's suggested Digital Asset Links JSON 39:52…) + the upload key's (07:B7…). Keep all of them.
 vercel.json              Vercel build + function settings
 ```
 Tests live next to the code they test as `*.test.ts(x)`.
