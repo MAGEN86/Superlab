@@ -59,6 +59,8 @@ src/
     speechService.ts     Gemini TTS for "הקרא לי" (PLAIN Hebrew text only – no "Say …:" style, it gets read aloud; cache, 1 retry, prefetch).
                          Each page first gets full niqqud (addNiqqud: stronger text model, temperature 0.1, letters verified,
                          12 s timeout → plain text).
+                         Voice: Erinome for everyone (DEFAULT_TTS_VOICE, chosen by ear) + languageCode he-IL on every call
+                         (without it the accent drifts to American from page to page).
                          Uses getSpeechProvider(): any Gemini key, even in demo mode. Device voice ONLY if it is Hebrew.
     activityPages.ts     Coloring page = the hero picture itself converted to line art by the AI (image-to-image,
                          same composition & details) – see .claude/skills/coloring-page. Without AI: traced hero +

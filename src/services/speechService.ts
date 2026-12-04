@@ -1,7 +1,7 @@
 import type { StoryTone } from '../types/hero';
 import { getSpeechProvider } from './aiService';
 import type { LiveProvider } from './providers/types';
-import { DEFAULT_TTS_VOICE, loadSettings, loadSpeech, saveSpeech, speechKey } from './storage';
+import { DEFAULT_TTS_VOICE, loadSpeech, saveSpeech, speechKey } from './storage';
 
 /**
  * AI read-aloud ("הקרא לי") via Gemini TTS, with an in-memory cache so re-reading a page is free.
@@ -16,15 +16,9 @@ import { DEFAULT_TTS_VOICE, loadSettings, loadSpeech, saveSpeech, speechKey } fr
  * No delivery-style instruction is sent: tests showed Gemini TTS sometimes reads an English
  * "Say …:" instruction aloud (in English) before the Hebrew text. Plain text is always read correctly.
  */
-/** Voices offered to parents (Gemini prebuilt voices). */
-export const VOICES: readonly { id: string; labelHe: string; emoji: string }[] = [
-  { id: 'Kore', labelHe: 'קורה – ברור ויציב', emoji: '🎙️' },
-  { id: 'Puck', labelHe: 'פאק – שמח ונמרץ', emoji: '🤩' },
-  { id: 'Aoede', labelHe: 'איאודה – קליל ואוורירי', emoji: '🌬️' },
-  { id: 'Leda', labelHe: 'לדה – צעיר', emoji: '🧒' },
-  { id: 'Sulafat', labelHe: 'סולפת – חם', emoji: '☀️' },
-  { id: 'Achird', labelHe: 'אכירד – חברותי', emoji: '🤗' },
-];
+
+/** Every book is Hebrew: tell the voice so, so it keeps an Israeli accent on every page (it guesses otherwise). */
+export const SPEECH_LANGUAGE = 'he-IL';
 
 const cache = new Map<string, Promise<string>>();
 const RETRY_MS = 1200;
@@ -94,7 +88,7 @@ export async function synthesizeSpeech(text: string, options: SpeechOptions = {}
   const provider = options.provider === undefined ? getSpeechProvider() : options.provider;
   if (!provider?.generateSpeech) return null;
 
-  const voice = options.voice ?? loadSettings().ttsVoice ?? DEFAULT_TTS_VOICE;
+  const voice = options.voice ?? DEFAULT_TTS_VOICE;
   const key = `${voice}|${text}`;
 
   let pending = cache.get(key);
@@ -106,7 +100,7 @@ export async function synthesizeSpeech(text: string, options: SpeechOptions = {}
       const kept = await loadSpeech(saved);
       if (kept) return URL.createObjectURL(kept);
       const spoken = await addNiqqud(text, provider);
-      const request = { text: spoken, voice };
+      const request = { text: spoken, voice, languageCode: SPEECH_LANGUAGE };
       // One quiet retry: a single busy/slow moment should not cost the child the Hebrew voice.
       const url = await generate(request).catch(() => new Promise<string>((resolve) => setTimeout(resolve, RETRY_MS)).then(() => generate(request)));
       void keepRecording(saved, url);

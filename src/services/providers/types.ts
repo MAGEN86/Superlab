@@ -25,6 +25,8 @@ export interface SpeechRequest {
   voice: string;
   /** English delivery style, e.g. "Say cheerfully, like a playful storyteller for kids". Not read aloud. */
   style?: string;
+  /** BCP-47 language of the text, e.g. "he-IL" – keeps the voice on a native accent instead of guessing. */
+  languageCode?: string;
 }
 
 export interface TextOptions {

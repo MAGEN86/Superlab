@@ -23,12 +23,12 @@ describe('speechService', () => {
     await expect(synthesizeSpeech('שלום', { provider: noSpeech })).resolves.toBeNull();
   });
 
-  it('sends only the Hebrew text + chosen voice (no instruction that could be read aloud), and caches', async () => {
+  it('sends only the Hebrew text + chosen voice + the he-IL language (no instruction that could be read aloud), and caches', async () => {
     const { provider, impl } = providerWithSpeech();
     await synthesizeSpeech('לילה טוב', { provider, tone: 'bedtime', voice: 'Aoede' });
     await synthesizeSpeech('לילה טוב', { provider, tone: 'bedtime', voice: 'Aoede' });
     expect(impl).toHaveBeenCalledTimes(1);
-    expect(impl.mock.calls[0][0]).toEqual({ text: 'לילה טוב', voice: 'Aoede' });
+    expect(impl.mock.calls[0][0]).toEqual({ text: 'לילה טוב', voice: 'Aoede', languageCode: 'he-IL' });
     // a different voice is a different recording
     await synthesizeSpeech('לילה טוב', { provider, tone: 'bedtime', voice: 'Puck' });
     expect(impl).toHaveBeenCalledTimes(2);
@@ -66,7 +66,7 @@ describe('speechService', () => {
     expect(json.mock.calls[0][1]).toBe('הספר של דני.');
     expect(json.mock.calls[0][2]).toEqual({ quality: 'best', temperature: 0.1 });
     expect(impl).toHaveBeenCalledTimes(1);
-    expect(impl.mock.calls[0][0]).toEqual({ text: 'הַסֵּפֶר שֶׁל דָּנִי.', voice: 'Kore' });
+    expect(impl.mock.calls[0][0]).toEqual({ text: 'הַסֵּפֶר שֶׁל דָּנִי.', voice: 'Kore', languageCode: 'he-IL' });
   });
 
   it('falls back to the plain text when the AI changed words, broke the JSON, failed or was too slow', async () => {

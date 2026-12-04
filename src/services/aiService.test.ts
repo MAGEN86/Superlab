@@ -36,7 +36,7 @@ describe('provider selection', () => {
   it('parent demo-mode switch forces Mock Mode even with keys', () => {
     noKeys();
     vi.stubEnv('VITE_GEMINI_API_KEY', 'test-key');
-    saveSettings({ demoMode: true, ttsVoice: 'Kore', sounds: true });
+    saveSettings({ demoMode: true, sounds: true });
     expect(isMockMode()).toBe(true);
   });
 });

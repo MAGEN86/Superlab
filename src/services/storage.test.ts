@@ -77,8 +77,8 @@ describe('storage', () => {
   });
 
   it('stores parent settings with defaults', () => {
-    expect(loadSettings()).toEqual({ demoMode: false, ttsVoice: 'Kore', sounds: true });
-    saveSettings({ demoMode: true, ttsVoice: 'Kore', sounds: true });
+    expect(loadSettings()).toEqual({ demoMode: false, sounds: true });
+    saveSettings({ demoMode: true, sounds: true });
     expect(loadSettings().demoMode).toBe(true);
   });
 
@@ -238,7 +238,7 @@ describe('read-aloud recordings are kept on the device', () => {
     for (let n = 1; n <= 4; n++) await s.saveSpeech(key(n), new Blob([`audio ${n}`]), 3);
     expect(await s.loadSpeech(key(1))).toBeNull(); // dropped
     expect(await s.loadSpeech(key(4))).toBeInstanceOf(Blob);
-    expect([...db.data.keys()].filter((k) => k.includes(':speech:v1:'))).toHaveLength(3);
+    expect([...db.data.keys()].filter((k) => k.includes(':speech:v2:'))).toHaveLength(3);
     s.resetStorageForTests();
   });
 

@@ -171,7 +171,10 @@ async function generateGeminiSpeech(config: GeminiConfig, headers: Record<string
         contents: [{ role: 'user', parts: [{ text: prompt }] }],
         generationConfig: {
           responseModalities: ['AUDIO'],
-          speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: request.voice } } },
+          speechConfig: {
+            voiceConfig: { prebuiltVoiceConfig: { voiceName: request.voice } },
+            ...(request.languageCode ? { languageCode: request.languageCode } : {}),
+          },
         },
       }),
     },

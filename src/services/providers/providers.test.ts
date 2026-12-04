@@ -140,7 +140,7 @@ describe('Gemini TTS', () => {
   it('requests AUDIO with the voice and puts the style before the text', async () => {
     const createObjectURL = vi.fn().mockReturnValue('blob:speech');
     URL.createObjectURL = createObjectURL;
-    const fetchMock = vi.fn().mockResolvedValue(
+    const fetchMock = vi.fn().mockImplementation(async () =>
       jsonResponse({ candidates: [{ content: { parts: [{ inlineData: { mimeType: 'audio/wav', data: btoa('RIFF....WAVE') } }] } }] }),
     );
     vi.stubGlobal('fetch', fetchMock);
@@ -152,6 +152,9 @@ describe('Gemini TTS', () => {
     expect(body.contents[0].parts[0].text).toBe('Say cheerfully: שלום');
     expect(body.generationConfig.responseModalities).toEqual(['AUDIO']);
     expect(body.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName).toBe('Puck');
+    expect(body.generationConfig.speechConfig.languageCode).toBeUndefined();
+    await tts().generateSpeech!({ text: 'שלום', voice: 'Kore', languageCode: 'he-IL' });
+    expect(JSON.parse(fetchMock.mock.calls[1][1].body).generationConfig.speechConfig.languageCode).toBe('he-IL');
     expect((createObjectURL.mock.calls[0][0] as Blob).type).toBe('audio/wav');
   });
 

@@ -25,14 +25,16 @@ export const STORAGE_KEYS = {
 export interface AppSettings {
   /** Parent toggle: force Mock Mode even when API keys exist. */
   demoMode: boolean;
-  /** Gemini prebuilt voice for "הקרא לי". */
-  ttsVoice: string;
   /** Lab sound effects (pops, whooshes, fanfare). */
   sounds: boolean;
 }
 
-export const DEFAULT_TTS_VOICE = 'Kore';
-const DEFAULT_SETTINGS: AppSettings = { demoMode: false, ttsVoice: DEFAULT_TTS_VOICE, sounds: true };
+/**
+ * The "הקרא לי" voice for everyone (Gemini prebuilt voice). Erinome was picked by ear (Dec 2026) as the most natural
+ * Israeli Hebrew together with the he-IL language code. There is no voice picker, so an old saved choice is ignored.
+ */
+export const DEFAULT_TTS_VOICE = 'Erinome';
+const DEFAULT_SETTINGS: AppSettings = { demoMode: false, sounds: true };
 
 /* ---------- per-user scope + cloud sync hooks ---------- */
 
@@ -119,11 +121,11 @@ const SPEECH_INDEX = 'superhero-lab:speech-index:v1';
 export const MAX_SPEECH_RECORDINGS = 300;
 let speechIndex: string[] | null = null;
 
-/** Short stable key for a page's text + voice. */
+/** Short stable key for a page's text + voice. v2 = recorded with the he-IL language code (older ones are not reused). */
 export function speechKey(voice: string, text: string): string {
   let h = 0x811c9dc5;
   for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193);
-  return `superhero-lab:speech:v1:${voice}:${text.length}:${(h >>> 0).toString(36)}`;
+  return `superhero-lab:speech:v2:${voice}:${text.length}:${(h >>> 0).toString(36)}`;
 }
 
 /** A saved recording, or null (none / no IndexedDB). Never throws. */
