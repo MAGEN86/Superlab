@@ -82,10 +82,10 @@ describe('StoryStudio – bring a friend', () => {
     expect(screen.getByText(/מוצאים ביצה זוהרת/)).toBeInTheDocument();
     expect(screen.queryByLabelText('מה קורה בסיפור')).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'עריכת הרעיון' }));
+    fireEvent.click(screen.getByRole('button', { name: 'לשנות' }));
     expect(screen.getByLabelText('מה קורה בסיפור')).toHaveValue('מוצאים ביצה זוהרת');
     fireEvent.click(screen.getByRole('button', { name: 'שמירת הרעיון' }));
-    fireEvent.click(screen.getByRole('button', { name: 'מחיקת הרעיון' }));
+    fireEvent.click(screen.getByRole('button', { name: 'למחוק' }));
     expect(screen.getByRole('button', { name: /לספר מה קורה בסיפור/ })).toBeInTheDocument();
   });
 });

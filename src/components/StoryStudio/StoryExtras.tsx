@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion';
-import { Check, Pencil, X } from 'lucide-react';
+import { Check, Pencil, Trash2 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { playSound } from '../../services/sound';
 import { Button3D } from '../ui/Button3D';
@@ -183,27 +183,28 @@ export function IdeaNote({ value, onChange }: { value: string; onChange: (text: 
           </div>
         </form>
       ) : (
-        <div className="flex flex-col gap-2 rounded-2xl border-[3px] border-lab-ink bg-lab-cream p-3 sm:flex-row sm:items-center sm:gap-3">
-          <p className="min-w-0 flex-1 text-base leading-relaxed font-bold break-words whitespace-pre-line sm:text-lg">📝 {value}</p>
-          <div className="flex shrink-0 gap-2 self-end sm:self-auto">
+        <div className="overflow-hidden rounded-2xl border-[3px] border-lab-ink bg-lab-cream">
+          <p className="px-4 py-3 text-base leading-relaxed font-bold break-words whitespace-pre-line sm:text-lg">📝 {value}</p>
+          {/* Footer: two equal, labelled buttons across the whole card – same on every screen. */}
+          <div className="grid grid-cols-2 gap-2 border-t-2 border-dashed border-lab-ink/20 bg-white/60 p-2">
             <button
               type="button"
               onClick={() => {
                 setDraft(value);
                 setEditing(true);
               }}
-              aria-label="עריכת הרעיון"
-              className="flex size-12 items-center justify-center rounded-xl border-2 border-lab-ink/20 bg-white shadow-pop-sm hover:bg-lab-yellow"
+              className="flex min-h-12 items-center justify-center gap-2 rounded-xl border-2 border-lab-ink/20 bg-white font-bold shadow-pop-sm hover:bg-lab-yellow"
             >
               <Pencil className="size-5" aria-hidden />
+              לשנות
             </button>
             <button
               type="button"
               onClick={() => onChange('')}
-              aria-label="מחיקת הרעיון"
-              className="flex size-12 items-center justify-center rounded-xl border-2 border-lab-ink/20 bg-white shadow-pop-sm hover:bg-lab-pink hover:text-white"
+              className="flex min-h-12 items-center justify-center gap-2 rounded-xl border-2 border-lab-ink/20 bg-white font-bold shadow-pop-sm hover:bg-lab-pink hover:text-white"
             >
-              <X className="size-5" strokeWidth={3} aria-hidden />
+              <Trash2 className="size-5" aria-hidden />
+              למחוק
             </button>
           </div>
         </div>
