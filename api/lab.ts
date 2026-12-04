@@ -165,6 +165,21 @@ async function updateProfile(userId: string, patch: Record<string, unknown>, env
   return res.ok;
 }
 
+/** Atomically take a credit request: clears credit_request_at only while it still equals `requestedAt`. True = we got it. */
+async function claimCreditRequest(userId: string, requestedAt: string, env: LabEnv, deps: LabDeps): Promise<boolean> {
+  const res = await deps.fetch(
+    `${supabaseUrl(env)}/rest/v1/profiles?id=eq.${encodeURIComponent(userId)}&credit_request_at=eq.${encodeURIComponent(requestedAt)}&select=id`,
+    {
+      method: 'PATCH',
+      headers: { ...serviceHeaders(env), Prefer: 'return=representation' },
+      body: JSON.stringify({ credit_request_at: null }),
+    },
+  );
+  if (!res.ok) return false;
+  const rows = (await res.json()) as unknown[];
+  return Array.isArray(rows) && rows.length === 1;
+}
+
 async function createProfile(user: SessionUser, env: LabEnv, deps: LabDeps): Promise<void> {
   await deps.fetch(`${supabaseUrl(env)}/rest/v1/profiles`, {
     method: 'POST',
@@ -814,13 +829,19 @@ async function grantCredits(request: Request, env: LabEnv, deps: LabDeps): Promi
   const profile = await loadProfile(userId, env, deps);
   if (!profile) return html(404, '🤔 משתמש לא נמצא', 'ייתכן שהחשבון נמחק.');
   const who = profile.name || profile.email || 'המשתמש';
-  // Once per request: the button belongs to this exact request time.
-  if (!profile.credit_request_at || Date.parse(profile.credit_request_at) !== t) {
-    return html(200, '✔️ כבר טופל', `הבקשה הזו של ${who} כבר טופלה. יתרה: ${profile.credits ?? 0}.`);
+  // Once per request: the button belongs to this exact request time. The claim is ONE atomic database step
+  // (clear credit_request_at only if it still holds this time), so two taps / a double-loading Telegram browser
+  // arriving together can't both add credits – only the request that claimed it goes on.
+  const requestedAt = new Date(t).toISOString();
+  if (!(await claimCreditRequest(userId, requestedAt, env, deps))) {
+    const latest = await loadProfile(userId, env, deps);
+    return html(200, '✔️ כבר טופל', `הבקשה הזו של ${who} כבר טופלה. יתרה: ${latest?.credits ?? profile.credits ?? 0}.`);
   }
   const balance = await rpcNumber(env, deps, 'add_credits', { uid: userId, amount });
-  if (balance === null || balance < 0) return html(500, '😕 משהו השתבש', 'נסו ללחוץ שוב בעוד רגע.');
-  await updateProfile(userId, { credit_request_at: null }, env, deps);
+  if (balance === null || balance < 0) {
+    await updateProfile(userId, { credit_request_at: requestedAt }, env, deps); // un-claim so the button works again
+    return html(500, '😕 משהו השתבש', 'נסו ללחוץ שוב בעוד רגע.');
+  }
   await logActivity(env, deps, userId, 'credits', `+${amount} · טלגרם · יתרה ${balance}`);
   return html(200, '✅ נוספו קרדיטים!', `${who} קיבל/ה ${amount} קרדיטים. יתרה עכשיו: ${balance}.`);
 }

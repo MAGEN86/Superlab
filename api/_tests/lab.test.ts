@@ -43,8 +43,12 @@ function fakeServices(db: FakeDb) {
       expect(headers.apikey).toBe('service-secret');
       const id = decodeURIComponent(/id=eq\.([^&]+)/.exec(url)?.[1] ?? '');
       if (init?.method === 'PATCH') {
-        Object.assign(db.profiles[id], JSON.parse(init.body as string));
-        return new Response(null, { status: 204 });
+        // like PostgREST: an extra filter (…&credit_request_at=eq.X) updates the row only while it matches
+        const want = /credit_request_at=eq\.([^&]+)/.exec(url)?.[1];
+        const row = db.profiles[id];
+        const matches = row && (want === undefined || (row.credit_request_at != null && Date.parse(row.credit_request_at) === Date.parse(decodeURIComponent(want))));
+        if (matches) Object.assign(row, JSON.parse(init.body as string));
+        return headers.Prefer?.includes('return=representation') ? Response.json(matches ? [{ id }] : []) : new Response(null, { status: 204 });
       }
       if (init?.method === 'POST') {
         const row = JSON.parse(init.body as string);
@@ -446,6 +450,17 @@ describe('lab server – asking the owner for more credits', () => {
     const oddAmount = await open(`https://lab.test/api/lab?action=grant-credits&user=kid-1&amount=999&t=${t}&sig=${creditSignature('kid-1', 999, t, 'approve-secret')}`);
     expect(oddAmount.status).toBe(403);
     expect(db.profiles['kid-1'].credits).toBe(14);
+  });
+
+  it('two taps arriving at the same moment (Telegram opening the link twice) still add the credits only once', async () => {
+    await ask();
+    const plus14 = db.telegram[0].urls[1];
+    const pages = await Promise.all([open(plus14), open(plus14), open(plus14)]);
+    expect(db.profiles['kid-1'].credits).toBe(14);
+    expect(db.activity.filter((a) => a.kind === 'credits' && a.detail?.startsWith('+14'))).toHaveLength(1);
+    const texts = await Promise.all(pages.map((p) => p.text()));
+    expect(texts.filter((t) => t.includes('נוספו קרדיטים'))).toHaveLength(1);
+    expect(texts.filter((t) => t.includes('כבר טופל'))).toHaveLength(2);
   });
 
   it('only signed-in, approved users can ask', async () => {

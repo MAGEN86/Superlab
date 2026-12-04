@@ -163,8 +163,9 @@ Tests live next to the code they test as `*.test.ts(x)`.
   shows prices (`CreditCost`) and the balance (`CreditBalance`), never turns a 402 into a mock hero. New users get
   `signupGift` (default 14) once (`grant_welcome`). The owner changes anyone's credits (own too) on the admin page.
   "🙋 לבקש עוד קרדיטים" (`RequestCreditsButton`: in `NoCreditsNotice` and the header balance) → `request-credits` →
-  Telegram to the owner with +5 / +14 / +30 buttons (`grant-credits`, HMAC-signed, valid once per request via
-  `profiles.credit_request_at`; at most one request an hour).
+  Telegram to the owner with +5 / +14 / +30 buttons (`grant-credits`, HMAC-signed, valid once per request: an atomic
+  claim (PATCH only while `credit_request_at` still holds the request time) – a double-loaded link never adds twice) via
+  `profiles.credit_request_at`; at most one request an hour.
 - ONLY GOOGLE users are let in automatically (and only a Google account can be the owner – `SessionUser.google`).
   Email + password accounts – the Google Play reviewers' test account, created by the owner in Supabase (Authentication →
   Users → Add user, auto-confirm) – sign in via the folded "🧪 כניסה לבודקים" on the sign-in screen and wait for the
