@@ -84,7 +84,7 @@ export async function shareFiles(pack: SharePack): Promise<ShareResult> {
 const CARD_W = 1080;
 const INK = '#1e1b4b';
 
-async function loadImage(url: string): Promise<HTMLImageElement> {
+export async function loadImage(url: string): Promise<HTMLImageElement> {
   const blob = await imageToBlob(url); // SVG → PNG first, so the canvas stays exportable
   const src = URL.createObjectURL(blob);
   try {
@@ -98,7 +98,7 @@ async function loadImage(url: string): Promise<HTMLImageElement> {
 }
 
 /** Splits Hebrew text into lines that fit `width` (word wrap). */
-function wrap(ctx: CanvasRenderingContext2D, text: string, width: number): string[] {
+export function wrap(ctx: CanvasRenderingContext2D, text: string, width: number): string[] {
   const lines: string[] = [];
   for (const paragraph of text.split('\n')) {
     let line = '';
@@ -118,7 +118,7 @@ function toPng(canvas: HTMLCanvasElement): Promise<Blob> {
   return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('toBlob failed'))), 'image/png'));
 }
 
-async function fonts(): Promise<void> {
+export async function fonts(): Promise<void> {
   try {
     await document.fonts?.ready;
   } catch {

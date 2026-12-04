@@ -2,7 +2,7 @@ import { motion } from 'framer-motion';
 import { ArrowRight, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { FEATURES } from '../config/features';
-import { downloadStoryZip } from '../services/download';
+import { downloadStoryPdf } from '../services/download';
 import { deleteStory, loadHeroes, loadStories } from '../services/storage';
 import type { Hero, Story } from '../types/hero';
 import { StoryStudio } from './StoryStudio/StoryStudio';
@@ -33,6 +33,8 @@ export function AdventureHub({ hero, onBack }: AdventureHubProps) {
 
   /** A shared book on the friend's shelf still belongs to its own hero (the main hero of the book). */
   const ownerOf = (story: Story): Hero => (story.heroId === hero.id ? hero : (loadHeroes().find((h) => h.id === story.heroId) ?? hero));
+  /** The friend's saved hero in a shared book (its picture goes on the PDF cover), if still in the gallery. */
+  const friendOf = (story: Story): Hero | null => (story.friend ? (loadHeroes().find((h) => h.id === story.friend?.heroId) ?? null) : null);
 
   if (mode.name === 'story') {
     return <StoryStudio key={mode.story?.id ?? 'new'} hero={mode.story ? ownerOf(mode.story) : hero} initialStory={mode.story} onBack={backToMenu} onSaved={refresh} />;
@@ -105,7 +107,7 @@ export function AdventureHub({ hero, onBack }: AdventureHubProps) {
                 <Button3D variant="yellow" onClick={() => setMode({ name: 'story', story: s })} className="flex-1">
                   לקרוא
                 </Button3D>
-                <DownloadButton label="הורדה" compact onDownload={() => downloadStoryZip(s, ownerOf(s))} />
+                <DownloadButton label="הורדת הספר (PDF)" compact onDownload={() => downloadStoryPdf(s, ownerOf(s), friendOf(s))} />
                 {confirmId === s.id ? (
                   <Button3D
                     variant="orange"

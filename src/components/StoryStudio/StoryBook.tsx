@@ -5,7 +5,7 @@ import { useAppConfig } from '../../hooks/useAppConfig';
 import { useFullscreen } from '../../hooks/useFullscreen';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { speakableText, useSpeech } from '../../hooks/useSpeech';
-import { downloadImage, downloadStoryZip } from '../../services/download';
+import { downloadImage, downloadStoryPdf } from '../../services/download';
 import { prefetchAllSpeech, prefetchSpeech } from '../../services/speechService';
 import type { Hero, Story } from '../../types/hero';
 import { Button3D } from '../ui/Button3D';
@@ -319,7 +319,7 @@ export function StoryBook({ story, hero, friend, onNewStory, onBack }: StoryBook
 
       <div className="flex flex-wrap items-center justify-center gap-2">
         <ShareButton label="שיתוף הספר" getPack={() => storySharePack(story, hero)} variant="pink" />
-        <DownloadButton label="הורדת הספר" variant="green" onDownload={() => downloadStoryZip(story, hero)} />
+        <DownloadButton label="הורדת הספר (PDF)" variant="green" onDownload={() => downloadStoryPdf(story, hero, friend)} />
         {current.imageUrl && (
           <DownloadButton label="הורדת הציור" onDownload={() => downloadImage(current.imageUrl!, `${story.title} - עמוד ${current.pageNumber}`)} />
         )}

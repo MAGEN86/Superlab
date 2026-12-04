@@ -1,7 +1,7 @@
 import type { Hero, Story } from '../types/hero';
 
 /**
- * Download helpers: hero image → PNG/JPEG file, whole story → one .zip (images + text).
+ * Download helpers: hero image → PNG/JPEG file, whole story → a printable PDF book (storyPdf.ts).
  * Mock SVG art is rasterized to PNG so it opens everywhere (Photos, Word, printing).
  */
 
@@ -68,114 +68,39 @@ export async function downloadHeroImage(hero: Hero): Promise<void> {
   await downloadImage(hero.imageUrl, hero.name);
 }
 
-/* ---------------- Minimal ZIP writer (store, no compression – images are already compressed) ---------------- */
+/* ---------------- Story → printable PDF picture book ---------------- */
 
-const CRC_TABLE = (() => {
-  const table = new Uint32Array(256);
-  for (let n = 0; n < 256; n++) {
-    let c = n;
-    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
-    table[n] = c >>> 0;
+/** iPhone / iPad: a downloaded blob only opens a preview, so the share sheet ("Save to Files", print) is better. */
+function isIos(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  return /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+}
+
+/** Saves a finished file: a normal download (computers, Android / the Play app), the share sheet on iOS. */
+export async function saveFile(blob: Blob, fileName: string, title = fileName): Promise<void> {
+  if (isIos()) {
+    const file = new File([blob], fileName, { type: blob.type });
+    if (navigator.canShare?.({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file], title });
+        return;
+      } catch (err) {
+        if (err instanceof DOMException && err.name === 'AbortError') return;
+        // fall through to the download
+      }
+    }
   }
-  return table;
-})();
-
-export function crc32(data: Uint8Array): number {
-  let crc = 0xffffffff;
-  for (let i = 0; i < data.length; i++) crc = CRC_TABLE[(crc ^ data[i]) & 0xff] ^ (crc >>> 8);
-  return (crc ^ 0xffffffff) >>> 0;
+  downloadBlob(blob, fileName);
 }
 
-export interface ZipEntry {
-  name: string;
-  data: Uint8Array;
-}
-
-/** Builds a .zip; file names are UTF-8 (flag bit 11) so Hebrew names show correctly. */
-export function createZip(entries: ZipEntry[], date = new Date()): Blob {
-  const encoder = new TextEncoder();
-  const dosTime = (date.getHours() << 11) | (date.getMinutes() << 5) | Math.floor(date.getSeconds() / 2);
-  const dosDate = ((date.getFullYear() - 1980) << 9) | ((date.getMonth() + 1) << 5) | date.getDate();
-
-  const chunks: Uint8Array<ArrayBuffer>[] = [];
-  const central: Uint8Array<ArrayBuffer>[] = [];
-  let offset = 0;
-
-  for (const entry of entries) {
-    const name = encoder.encode(entry.name);
-    const crc = crc32(entry.data);
-    const size = entry.data.length;
-
-    const local = new Uint8Array(30 + name.length);
-    const lv = new DataView(local.buffer);
-    lv.setUint32(0, 0x04034b50, true);
-    lv.setUint16(4, 20, true);
-    lv.setUint16(6, 0x0800, true); // UTF-8 names
-    lv.setUint16(8, 0, true); // store
-    lv.setUint16(10, dosTime, true);
-    lv.setUint16(12, dosDate, true);
-    lv.setUint32(14, crc, true);
-    lv.setUint32(18, size, true);
-    lv.setUint32(22, size, true);
-    lv.setUint16(26, name.length, true);
-    local.set(name, 30);
-    chunks.push(local, new Uint8Array(entry.data));
-
-    const cd = new Uint8Array(46 + name.length);
-    const cv = new DataView(cd.buffer);
-    cv.setUint32(0, 0x02014b50, true);
-    cv.setUint16(4, 20, true);
-    cv.setUint16(6, 20, true);
-    cv.setUint16(8, 0x0800, true);
-    cv.setUint16(10, 0, true);
-    cv.setUint16(12, dosTime, true);
-    cv.setUint16(14, dosDate, true);
-    cv.setUint32(16, crc, true);
-    cv.setUint32(20, size, true);
-    cv.setUint32(24, size, true);
-    cv.setUint16(28, name.length, true);
-    cv.setUint32(42, offset, true);
-    cd.set(name, 46);
-    central.push(cd);
-
-    offset += local.length + size;
-  }
-
-  const centralSize = central.reduce((sum, c) => sum + c.length, 0);
-  const end = new Uint8Array(22);
-  const ev = new DataView(end.buffer);
-  ev.setUint32(0, 0x06054b50, true);
-  ev.setUint16(8, entries.length, true);
-  ev.setUint16(10, entries.length, true);
-  ev.setUint32(12, centralSize, true);
-  ev.setUint32(16, offset, true);
-
-  return new Blob([...chunks, ...central, end], { type: 'application/zip' });
-}
-
-const BOM = String.fromCharCode(0xfeff);
-
-/** Text version of the story, included in the zip (handy for printing). */
-export function storyText(story: Story, heroName: string): string {
-  const pages = story.pages.map((p) => `עמוד ${p.pageNumber}\n${p.text}`).join('\n\n');
-  return `${story.title}\nגיבור: ${heroName}\n\n${pages}\n\nהסוף\n`;
-}
-
-export async function downloadStoryZip(story: Story, hero: Hero): Promise<void> {
-  const entries: ZipEntry[] = [];
-  const pad = (n: number) => String(n).padStart(2, '0');
-
-  const cover = await imageToBlob(hero.imageUrl);
-  entries.push({ name: `00 - ${safeFileName(hero.name)}.${extensionFor(cover.type)}`, data: new Uint8Array(await cover.arrayBuffer()) });
-
-  for (const page of story.pages) {
-    const blob = await imageToBlob(page.imageUrl);
-    entries.push({ name: `${pad(page.pageNumber)} - עמוד ${page.pageNumber}.${extensionFor(blob.type)}`, data: new Uint8Array(await blob.arrayBuffer()) });
-  }
-  // BOM so Windows Notepad shows Hebrew correctly
-  entries.push({ name: 'הסיפור.txt', data: new TextEncoder().encode(BOM + storyText(story, hero.name)) });
-
-  downloadBlob(createZip(entries), `${safeFileName(story.title, 'סיפור')}.zip`);
+/**
+ * The whole story as an A4 PDF book (cover, one page per story page, "הסוף") – ready to print.
+ * The builder is a lazy chunk, so the main bundle stays small. `friend` = the friend's saved hero (cover picture).
+ */
+export async function downloadStoryPdf(story: Story, hero: Hero, friend?: Hero | null): Promise<void> {
+  const { buildStoryPdf } = await import('./storyPdf');
+  const pdf = await buildStoryPdf({ story, hero, friend });
+  await saveFile(pdf, `${safeFileName(story.title, 'סיפור')}.pdf`, story.title);
 }
 
 /** Saves everything the child made to one file (restore it in the parents' panel). */
