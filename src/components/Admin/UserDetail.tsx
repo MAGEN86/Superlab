@@ -93,7 +93,7 @@ export function UserDetail({ user, users, isOwner, onBack, onAccessChanged }: Us
       <section className="card-comic flex flex-wrap items-center gap-4 p-5">
         <UserAvatar user={user} size="lg" />
         <div className="min-w-0 flex-1">
-          <h2 className="font-display truncate text-2xl font-black">{user.name || 'ללא שם'}</h2>
+          <h2 className="font-display truncate text-2xl font-black" dir="auto">{user.name || 'ללא שם'}</h2>
           <p className="truncate text-lab-ink/70" dir="ltr">
             {user.email}
           </p>

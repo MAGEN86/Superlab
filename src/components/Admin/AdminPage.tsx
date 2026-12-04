@@ -270,13 +270,14 @@ function UserList({ users, adminId, onOpen, onChanged }: { users: AdminUser[]; a
         <Search className="pointer-events-none absolute top-1/2 start-4 size-5 -translate-y-1/2 text-lab-ink/50" aria-hidden />
         <input className="input-kid ps-12" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="חיפוש לפי שם או מייל" />
       </label>
-      <ul className="grid gap-3 md:grid-cols-2">
+      {/* grid-cols-1 / min-w-0: a long email must shrink (truncate) instead of making the card wider than a phone. */}
+      <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">
         {shown.map((u) => (
-          <li key={u.id} className="card-comic flex flex-col gap-3 p-4">
+          <li key={u.id} className="card-comic flex min-w-0 flex-col gap-3 p-4">
             <div className="flex items-center gap-3">
               <UserAvatar user={u} />
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-lg font-bold">
+                <span className="block truncate text-lg font-bold" dir="auto">
                   {u.name || 'ללא שם'} {u.id === adminId && <span className="text-sm text-lab-purple">(את/ה)</span>}
                 </span>
                 <span className="block truncate text-sm text-lab-ink/60" dir="ltr">

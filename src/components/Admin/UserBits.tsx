@@ -17,9 +17,9 @@ export function UserAvatar({ user, size = 'md' }: { user: AdminUser; size?: 'md'
 
 export function StatusBadge({ user }: { user: AdminUser }) {
   return user.approved ? (
-    <span className="rounded-full bg-lab-green/20 px-3 py-1 text-sm font-bold text-green-800">✅ מאושר</span>
+    <span className="shrink-0 rounded-full bg-lab-green/20 px-3 py-1 text-sm font-bold whitespace-nowrap text-green-800">✅ מאושר</span>
   ) : (
-    <span className="rounded-full bg-lab-orange/25 px-3 py-1 text-sm font-bold text-orange-800">⏳ ממתין / חסום</span>
+    <span className="shrink-0 rounded-full bg-lab-orange/25 px-3 py-1 text-sm font-bold whitespace-nowrap text-orange-800">⏳ ממתין / חסום</span>
   );
 }
 
