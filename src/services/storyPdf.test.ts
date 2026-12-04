@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Hero, Story } from '../types/hero';
-import { bookSheets, buildStoryPdf } from './storyPdf';
+import { bookSheets, buildStoryPdf, paperMarks } from './storyPdf';
 
 const story = (pages: number, friend = false): Story => ({
   id: 's',
@@ -31,5 +31,18 @@ describe('buildStoryPdf', () => {
     expect(text).toContain(`/Count ${n + 2}`);
     expect(text.match(/\/Type \/Page\b(?!s)/g)).toHaveLength(n + 2);
     expect(render).toHaveBeenCalledTimes(n + 2);
+  });
+});
+
+describe('paperMarks', () => {
+  it('is seeded (the same paper every time) and stays inside the page', () => {
+    const a = paperMarks(1240, 1754);
+    expect(paperMarks(1240, 1754)).toEqual(a);
+    expect(paperMarks(1240, 1754, 7)).not.toEqual(a);
+    expect(a.every((m) => m.x >= 0 && m.x <= 1240 && m.y >= 0 && m.y <= 1754)).toBe(true);
+  });
+
+  it('is very faint (print-friendly)', () => {
+    expect(Math.max(...paperMarks(1240, 1754).map((m) => m.alpha))).toBeLessThanOrEqual(0.13);
   });
 });

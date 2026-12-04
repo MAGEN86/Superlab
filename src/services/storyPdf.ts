@@ -1,6 +1,7 @@
 import type { Hero, Story, StoryPage } from '../types/hero';
 import { createPdf, type PdfImagePage } from './pdf';
 import { loadImage, wrap } from './share';
+import { createRng } from './random';
 import { heroNames } from './storyService';
 
 /**
@@ -69,9 +70,87 @@ function newCanvas(): [HTMLCanvasElement, CanvasRenderingContext2D] {
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('canvas not available');
   ctx.direction = 'rtl';
-  ctx.fillStyle = '#ffffff';
-  ctx.fillRect(0, 0, W, H);
+  ctx.drawImage(paper(), 0, 0);
   return [canvas, ctx];
+}
+
+/* ---------------- cream "paper" background ---------------- */
+
+const PAPER = '#fbf5e6';
+const PAPER_SEED = 0x5eed;
+
+export interface PaperMark {
+  kind: 'blot' | 'fiber';
+  x: number;
+  y: number;
+  /** blot: radius; fiber: length. */
+  size: number;
+  angle: number;
+  bend: number;
+  alpha: number;
+  dark: boolean;
+}
+
+/**
+ * The paper's texture as a list of marks (pure, seeded – the same every time, tested): a few very soft
+ * large blots (gentle mottling) and short faint fibers. No per-pixel noise: smooth shapes keep the JPEGs
+ * small, and the low alpha keeps the page light for home printers.
+ */
+export function paperMarks(width: number, height: number, seed = PAPER_SEED): PaperMark[] {
+  const rng = createRng(seed);
+  const marks: PaperMark[] = [];
+  for (let i = 0; i < 26; i++) {
+    marks.push({ kind: 'blot', x: rng() * width, y: rng() * height, size: width * (0.12 + rng() * 0.22), angle: 0, bend: 0, alpha: 0.025 + rng() * 0.035, dark: rng() < 0.6 });
+  }
+  for (let i = 0; i < 520; i++) {
+    marks.push({
+      kind: 'fiber',
+      x: rng() * width,
+      y: rng() * height,
+      size: width * (0.008 + rng() * 0.03),
+      angle: rng() * Math.PI,
+      bend: (rng() - 0.5) * 0.8,
+      alpha: 0.05 + rng() * 0.08,
+      dark: rng() < 0.75,
+    });
+  }
+  return marks;
+}
+
+let paperCache: HTMLCanvasElement | null = null;
+
+/** The paper, drawn once and reused for every page. */
+function paper(): HTMLCanvasElement {
+  if (paperCache) return paperCache;
+  const canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('canvas not available');
+  ctx.fillStyle = PAPER;
+  ctx.fillRect(0, 0, W, H);
+  ctx.lineCap = 'round';
+  for (const m of paperMarks(W, H)) {
+    const tone = m.dark ? '150 120 70' : '255 255 250';
+    if (m.kind === 'blot') {
+      const g = ctx.createRadialGradient(m.x, m.y, 0, m.x, m.y, m.size);
+      g.addColorStop(0, `rgb(${tone} / ${m.alpha})`);
+      g.addColorStop(1, `rgb(${tone} / 0)`);
+      ctx.fillStyle = g;
+      ctx.fillRect(m.x - m.size, m.y - m.size, 2 * m.size, 2 * m.size);
+    } else {
+      const dx = (Math.cos(m.angle) * m.size) / 2;
+      const dy = (Math.sin(m.angle) * m.size) / 2;
+      ctx.beginPath();
+      ctx.moveTo(m.x - dx, m.y - dy);
+      ctx.quadraticCurveTo(m.x - dy * m.bend, m.y + dx * m.bend, m.x + dx, m.y + dy);
+      ctx.lineWidth = 1.2;
+      ctx.strokeStyle = `rgb(${tone} / ${m.alpha})`;
+      ctx.stroke();
+    }
+  }
+  paperCache = canvas;
+  return canvas;
 }
 
 async function toPage(canvas: HTMLCanvasElement): Promise<PdfImagePage> {
