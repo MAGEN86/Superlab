@@ -125,7 +125,8 @@ android/                Google Play app = TWA of the live site (Bubblewrap proje
                          twa-manifest.json is the source of truth (`npx @bubblewrap/cli update` regenerates the project).
                          Build: `gradlew.bat bundleRelease assembleRelease` (JAVA_HOME = Temurin 17), then `sign.ps1` (asks
                          the upload-key password; the keystore lives OUTSIDE the repo in C:/Users/APTDM/superlab-android-key).
-                         Bump appVersionCode for every upload. Build output, *.aab / *.apk and keys are gitignored.
+                         Bump appVersionCode for every upload. Display = fullscreen-sticky (DISPLAY_MODE sticky-immersive in
+                         AndroidManifest: no status / navigation bars; a swipe shows them briefly). Build output, *.aab / *.apk and keys are gitignored.
 public/.well-known/assetlinks.json  Links the app to the site (full screen, no address bar): Google Play's app-signing key
                          SHA-256 (Play Console → מוגן על ידי Play → חתימת אפליקציה, "מפתח קלאסי") + the upload key's
 vercel.json              Vercel build + function settings
