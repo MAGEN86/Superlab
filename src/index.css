@@ -72,6 +72,13 @@
     cursor: pointer;
   }
 
+  /* It's an app: no pinch / double-tap zoom anywhere (scrolling still works). With the viewport tag in index.html
+     (Android / the Play app) and blockPinchZoom in services/longPress.ts (iPhone Safari ignores the tag). */
+  html,
+  body {
+    touch-action: pan-x pan-y;
+  }
+
   /* Phones: a quick double tap on a button must not zoom the page (kids tap fast). */
   button,
   a,

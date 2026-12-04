@@ -72,7 +72,9 @@ src/
                          /api/lab?action=hero-created → Telegram photo to the owner (published site only).
                          reportContent: "🚩 דיווח" (ui/ReportButton on the hero card, book and coloring page) → action=report
     longPress.ts         blockLongPressMenus (main.tsx): no browser long-press menu (Copy / Web search / Google Lens) in the
-                         TWA – a way out to the web. Text selection is off in index.css; inputs and `.allow-select` (admin) opt in
+                         TWA – a way out to the web. Text selection is off in index.css; inputs and `.allow-select` (admin) opt in.
+                         blockPinchZoom: no pinch / double-tap zoom (feels like an app) – viewport tag `user-scalable=no`
+                         (Android / TWA) + `touch-action: pan-x pan-y` on html/body + iPhone gesture events stopped here
     pwa.ts               registerServiceWorker (production build only) → public/sw.js: pages network-first with a Hebrew
                          offline screen, /assets + /icons cache-first, /api and other sites never touched
     share.ts             "📤 שיתוף": hero picture / coloring page / book (cover + one card per page, text under the picture,
