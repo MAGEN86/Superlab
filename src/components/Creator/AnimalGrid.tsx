@@ -1,6 +1,6 @@
-import { motion } from 'framer-motion';
+import { motion, useReducedMotion } from 'framer-motion';
 import { ArrowLeftRight, Check } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { useId, useState } from 'react';
 import { visibleAnimals } from '../../data/catalog';
 import { CUSTOM_ANIMAL_EMOJI } from '../../data/options';
 import type { AnimalChoice, FusionLayout } from '../../types/hero';
@@ -15,15 +15,15 @@ interface AnimalGridProps {
   /** Who gives the head and who the body (chosen right on the flasks). */
   layout: FusionLayout;
   onLayoutChange: (next: FusionLayout) => void;
-  /** Shown right under the two flasks (surprise button) – not at the end of the long list. */
-  children?: ReactNode;
+  /** The dice between the flasks: pick two random animals. */
+  onSurprise: () => void;
 }
 
 /**
- * Two big slots + one grid of animals. Tapping an animal fills the active slot
- * (the first empty one by default); tapping a filled slot empties it.
+ * A grid of animals + a floating tray with two flasks. Tapping an animal fills the active flask
+ * (the first empty one by default); tapping a filled flask empties it.
  */
-export function AnimalGrid({ value, onChange, layout, onLayoutChange, children }: AnimalGridProps) {
+export function AnimalGrid({ value, onChange, layout, onLayoutChange, onSurprise }: AnimalGridProps) {
   const [first, second] = value;
   const [customOpen, setCustomOpen] = useState(false);
   const [customText, setCustomText] = useState('');
@@ -47,43 +47,54 @@ export function AnimalGrid({ value, onChange, layout, onLayoutChange, children }
   };
 
   const ready = Boolean(first && second);
-  /** "ראש" / "גוף" of each flask (or "?" when the AI decides). */
-  const roleOf = (index: 0 | 1) => {
-    if (layout === 'free') return { emoji: '🎲', text: 'ה-AI יחליט' };
-    const head = (layout === 'top-bottom') === (index === 0);
-    return head ? { emoji: '⬆️', text: 'ראש' } : { emoji: '⬇️', text: 'גוף' };
+  /** Which part this flask's animal gives: the head, the body, or null when the AI decides. */
+  const partOf = (index: 0 | 1): BodyPart | null => {
+    if (layout === 'free') return null;
+    return (layout === 'top-bottom') === (index === 0) ? 'head' : 'body';
   };
 
-  /** A lab flask: the chosen animal floats in the colored liquid; empty = a faint paw print waiting. Above it: its role. */
+  /**
+   * A lab flask: the chosen animal floats in the colored liquid; empty = a faint paw print waiting.
+   * Once both are chosen, a picture badge on its corner shows its part (a creature with the head or the body lit) –
+   * readable without reading.
+   */
   const slot = (animal: AnimalChoice | null, index: 0 | 1) => {
-    const role = roleOf(index);
+    const part = partOf(index);
+    const tone = index === 0 ? 'cyan' : 'pink';
     return (
-      <div className="flex flex-col items-center gap-1">
-        {ready ? (
+      <button
+        type="button"
+        onClick={() => animal && onChange(index === 0 ? [null, second] : [first, null])}
+        aria-label={animal ? `הסר את ${animal.nameHe}${ready && part ? ` (${PART_LABEL[part]})` : ''}` : `חיה ${index + 1} – עוד לא נבחרה`}
+        className="relative flex w-28 shrink-0 flex-col items-center gap-0.5 sm:w-32"
+      >
+        <Flask emoji={animal?.emoji ?? null} tone={tone} active={activeSlot === index} small />
+        {/*
+          The head / body badge sits in the empty corner beside the flask's narrow neck, on the tray's OUTER side
+          (right flask → right corner, left flask → left corner): it never covers the liquid or the animal.
+        */}
+        {ready && part && (
           <motion.span
             key={`${layout}-${index}`}
-            initial={{ y: -6, opacity: 0, scale: 0.8 }}
-            animate={{ y: 0, opacity: 1, scale: 1 }}
-            transition={{ type: 'spring', stiffness: 400, damping: 22 }}
-            className={`rounded-full px-3 py-0.5 text-sm font-black ${
-              layout === 'free' ? 'bg-lab-ink/10 text-lab-ink/70' : role.text === 'ראש' ? 'bg-lab-purple text-white' : 'bg-lab-yellow text-lab-ink'
+            initial={{ scale: 0.4, rotate: -20, opacity: 0 }}
+            animate={{ scale: 1, rotate: 0, opacity: 1 }}
+            transition={{ type: 'spring', stiffness: 420, damping: 18 }}
+            className={`absolute top-0 block size-11 overflow-hidden rounded-full border-2 bg-white shadow-sm sm:size-12 ${index === 0 ? 'start-0' : 'end-0'} ${
+              tone === 'cyan' ? 'border-cyan-300' : 'border-pink-300'
             }`}
+            aria-hidden
           >
-            <span aria-hidden>{role.emoji}</span> {role.text}
+            <PartIcon part={part} tone={tone} />
           </motion.span>
-        ) : (
-          <span className="h-6" aria-hidden />
         )}
-        <button
-          type="button"
-          onClick={() => animal && onChange(index === 0 ? [null, second] : [first, null])}
-          aria-label={animal ? `הסר את ${animal.nameHe}${ready && layout !== 'free' ? ` (${role.text})` : ''}` : `חיה ${index + 1} – עוד לא נבחרה`}
-          className="flex flex-col items-center gap-1"
+        {/* Fixed width and two-line height: a long name wraps (at most 2 lines) instead of resizing the tray. */}
+        <span
+          className={`line-clamp-2 flex h-8 w-full items-center justify-center text-center text-xs leading-4 font-black break-words sm:h-10 sm:text-sm sm:leading-5 ${animal ? '' : 'text-lab-ink/50'}`}
+          dir="auto"
         >
-          <Flask emoji={animal?.emoji ?? null} tone={index === 0 ? 'cyan' : 'pink'} active={activeSlot === index} />
-          <span className={`max-w-[7rem] truncate text-sm font-black ${animal ? '' : 'text-lab-ink/50'}`}>{animal?.nameHe ?? `חיה ${index + 1}`}</span>
-        </button>
-      </div>
+          {animal?.nameHe ?? `חיה ${index + 1}`}
+        </span>
+      </button>
     );
   };
 
@@ -94,47 +105,6 @@ export function AnimalGrid({ value, onChange, layout, onLayoutChange, children }
 
   return (
     <div className="flex flex-col gap-5">
-      <div className="flex flex-col items-center gap-3">
-        <div className="flex items-center justify-center gap-3 sm:gap-6">
-          {slot(first, 0)}
-          {/* Between the flasks: "+" until both are chosen, then a swap button (who is the head / the body). */}
-          {ready && layout !== 'free' ? (
-            <motion.button
-              type="button"
-              onClick={swap}
-              whileTap={{ rotate: 180, scale: 0.9 }}
-              aria-label="להחליף בין הראש לגוף"
-              title="להחליף בין הראש לגוף"
-              className="flex size-12 items-center justify-center rounded-full border-[3px] border-lab-ink bg-lab-purple text-white shadow-pop-sm"
-            >
-              <ArrowLeftRight className="size-6" strokeWidth={3} aria-hidden />
-            </motion.button>
-          ) : (
-            <span className="flex size-9 items-center justify-center rounded-full bg-lab-purple text-2xl font-black text-white shadow-pop-sm" aria-hidden>
-              +
-            </span>
-          )}
-          {slot(second, 1)}
-        </div>
-        {ready && (
-          <button
-            type="button"
-            aria-pressed={layout === 'free'}
-            onClick={() => {
-              playSound('pop');
-              onLayoutChange(layout === 'free' ? 'top-bottom' : 'free');
-            }}
-            className={`flex min-h-11 items-center gap-2 rounded-full border-2 px-4 text-sm font-bold ${
-              layout === 'free' ? 'border-lab-purple bg-lab-purple text-white' : 'border-lab-ink/20 bg-white text-lab-ink/70 hover:bg-lab-mist'
-            }`}
-          >
-            <span aria-hidden>🎲</span> ה-AI יחליט מי ראש ומי גוף
-          </button>
-        )}
-      </div>
-
-      {children}
-
       <div className="grid grid-cols-4 gap-2 sm:grid-cols-6 sm:gap-3 lg:grid-cols-8">
         {visibleAnimals().map((animal) => {
           const picked = first?.id === animal.id || second?.id === animal.id;
@@ -200,6 +170,136 @@ export function AnimalGrid({ value, onChange, layout, onLayoutChange, children }
           </button>
         </form>
       )}
+
+      {/*
+        The flask tray: LAST in the page but sticky, so it floats at the bottom of the screen (just above the
+        "הבא" bar) while the child scrolls the animals – the chosen pair and head / body stay in view.
+      */}
+      <div className="sticky bottom-[calc(max(0.5rem,env(safe-area-inset-bottom))+4.75rem)] z-20 flex justify-center sm:bottom-[calc(max(0.5rem,env(safe-area-inset-bottom))+5.25rem)]">
+        {/* A FIXED size: slots and the middle column have fixed widths, so no animal or name ever resizes or moves it. */}
+        <div className="flex items-center gap-3 rounded-3xl border-[3px] border-lab-ink/15 bg-white/90 px-3 pt-3 pb-1 shadow-soft backdrop-blur sm:gap-5 sm:px-5">
+          {slot(first, 0)}
+          {/*
+            Between the flasks: swap (head ⇄ body) and the dice (two random animals). The swap button's place is kept
+            (invisible) until both animals are chosen, and the dice never changes size – nothing moves.
+          */}
+          <div className="flex w-12 shrink-0 flex-col items-center gap-1">
+            <motion.button
+              type="button"
+              onClick={swap}
+              disabled={!ready}
+              tabIndex={ready ? undefined : -1}
+              aria-hidden={!ready || undefined}
+              whileTap={{ rotate: 180, scale: 0.9 }}
+              aria-label="להחליף בין הראש לגוף"
+              title="להחליף בין הראש לגוף"
+              className={`flex size-12 items-center justify-center rounded-full border-[3px] border-lab-ink bg-lab-purple text-white shadow-pop-sm transition-opacity ${
+                ready ? 'opacity-100' : 'pointer-events-none opacity-0'
+              }`}
+            >
+              <ArrowLeftRight className="size-6" strokeWidth={3} aria-hidden />
+            </motion.button>
+            {/* A small plain dice (no colored disc); it spins on tap (transform only – the layout never changes). */}
+            <motion.button
+              type="button"
+              onClick={onSurprise}
+              whileTap={{ rotate: 360, scale: 0.85 }}
+              transition={{ type: 'spring', stiffness: 260, damping: 14 }}
+              aria-label="תפתיע אותי – שתי חיות בהגרלה"
+              title="תפתיע אותי!"
+              className="flex size-11 items-center justify-center rounded-full text-2xl opacity-80 hover:opacity-100"
+            >
+              <span aria-hidden>🎲</span>
+            </motion.button>
+          </div>
+          {slot(second, 1)}
+        </div>
+      </div>
     </div>
+  );
+}
+
+type BodyPart = 'head' | 'body';
+const PART_LABEL: Record<BodyPart, string> = { head: 'ראש', body: 'גוף' };
+/** Per flask color: lit-part gradient (light → deep), its outline, and the badge's pale background wash. */
+const PART_TONES = {
+  cyan: { light: '#a5f3fc', deep: '#06b6d4', edge: '#0e7490', wash: '#cffafe' },
+  pink: { light: '#fbcfe8', deep: '#ec4899', edge: '#9d174d', wash: '#fce7f3' },
+} as const;
+
+const STAR = 'M0 -4 L1 -1 L4 0 L1 1 L0 4 L-1 1 L-4 0 L-1 -1 Z';
+
+/**
+ * A soft, light badge: a cute four-legged creature on a pale wash of the flask's color. The part this animal gives
+ * (head or body) is filled in the flask's color with a shine and twinkling stars; the other part is a faint dashed
+ * outline – a child sees "this animal is the head" without reading.
+ */
+function PartIcon({ part, tone }: { part: BodyPart; tone: keyof typeof PART_TONES }) {
+  const id = useId().replace(/:/g, '');
+  const reduceMotion = useReducedMotion();
+  const t = PART_TONES[tone];
+  const lit = { fill: `url(#lit-${id})`, stroke: t.edge, strokeWidth: 2 };
+  const dim = { fill: '#ffffff', stroke: '#a5b4fc', strokeWidth: 1.6, strokeDasharray: '2.5 2' };
+  const head = part === 'head' ? lit : dim;
+  const body = part === 'body' ? lit : dim;
+  const stars: [number, number, number][] = part === 'head' ? [[50, 11, 1], [14, 24, 0.75]] : [[52, 48, 1], [11, 38, 0.75]];
+
+  return (
+    // Cropped viewBox: the creature fills the small badge.
+    <svg viewBox="4 1 56 58" className="block size-full" aria-hidden>
+      <defs>
+        <radialGradient id={`bg-${id}`} cx="0.5" cy="0.45" r="0.65">
+          <stop offset="0" stopColor="#ffffff" />
+          <stop offset="1" stopColor={t.wash} />
+        </radialGradient>
+        <linearGradient id={`lit-${id}`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor={t.light} />
+          <stop offset="1" stopColor={t.deep} />
+        </linearGradient>
+      </defs>
+      <rect x="0" y="0" width="64" height="64" fill={`url(#bg-${id})`} />
+
+      {/* body: tail, legs, round belly (drawn first – the head sits on top) */}
+      <g {...body} strokeLinejoin="round" strokeLinecap="round">
+        <path d="M45 39 C52 38 55 32 51 28" fill="none" strokeWidth={part === 'body' ? 3 : 1.6} stroke={part === 'body' ? t.deep : '#a5b4fc'} />
+        <rect x="19" y="44" width="5.5" height="10" rx="2.75" />
+        <rect x="25.5" y="44" width="5.5" height="10" rx="2.75" />
+        <rect x="33" y="44" width="5.5" height="10" rx="2.75" />
+        <rect x="39.5" y="44" width="5.5" height="10" rx="2.75" />
+        <ellipse cx="32" cy="40.5" rx="15.5" ry="8.5" />
+      </g>
+      {part === 'body' && <ellipse cx="25" cy="37" rx="5" ry="1.8" transform="rotate(-12 25 37)" fill="white" fillOpacity="0.6" />}
+
+      {/* head with round ears */}
+      <g {...head}>
+        <circle cx="23.5" cy="13.5" r="4.3" />
+        <circle cx="40.5" cy="13.5" r="4.3" />
+        <circle cx="32" cy="21.5" r="10" />
+      </g>
+      {part === 'head' && (
+        <g>
+          <ellipse cx="27" cy="16.5" rx="3.2" ry="1.7" transform="rotate(-30 27 16.5)" fill="white" fillOpacity="0.6" />
+          <circle cx="28" cy="21" r="2.6" fill="white" />
+          <circle cx="36" cy="21" r="2.6" fill="white" />
+          <circle cx="28.6" cy="21.5" r="1.3" fill="#0b1026" />
+          <circle cx="36.6" cy="21.5" r="1.3" fill="#0b1026" />
+          <circle cx="25.5" cy="25.5" r="1.6" fill="#f472b6" fillOpacity="0.7" />
+          <circle cx="38.5" cy="25.5" r="1.6" fill="#f472b6" fillOpacity="0.7" />
+          <path d="M29.5 26 Q32 28.5 34.5 26" fill="none" stroke="#0b1026" strokeWidth="1.3" strokeLinecap="round" />
+        </g>
+      )}
+
+      {/* sparkles next to the lit part */}
+      {stars.map(([x, y, s], i) => (
+        <g key={i} transform={`translate(${x} ${y}) scale(${s})`}>
+          <motion.path
+            d={STAR}
+            fill="#facc15"
+            animate={reduceMotion ? undefined : { opacity: [0.3, 1, 0.3], scale: [0.7, 1.1, 0.7] }}
+            transition={{ duration: 1.8, repeat: Infinity, delay: i * 0.6, ease: 'easeInOut' }}
+          />
+        </g>
+      ))}
+    </svg>
   );
 }

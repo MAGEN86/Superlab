@@ -8,6 +8,8 @@ interface FlaskProps {
   tone: 'cyan' | 'pink';
   /** The flask that the next tapped animal goes into. */
   active: boolean;
+  /** The compact size used in the floating tray. */
+  small?: boolean;
 }
 
 const TONES = {
@@ -19,14 +21,14 @@ const TONES = {
 const BODY = 'M40 18 V44 L13 95 Q8 106 20 110 H80 Q92 106 87 95 L60 44 V18 Z';
 
 /** A glass lab flask (SVG) with colored liquid; the animal floats in it. */
-export function Flask({ emoji, tone, active }: FlaskProps) {
+export function Flask({ emoji, tone, active, small = false }: FlaskProps) {
   const id = useId().replace(/:/g, '');
   const reduceMotion = useReducedMotion();
   const c = TONES[tone];
   const level = emoji ? 52 : 92; // liquid surface y (lower = fuller)
 
   return (
-    <span className="relative block h-28 w-24 sm:h-32 sm:w-28" style={active ? { filter: `drop-shadow(0 0 10px ${c.glow})` } : undefined}>
+    <span className={`relative block ${small ? 'h-20 w-16 sm:h-24 sm:w-20' : 'h-28 w-24 sm:h-32 sm:w-28'}`} style={active ? { filter: `drop-shadow(0 0 10px ${c.glow})` } : undefined}>
       <svg viewBox="0 0 100 120" className="absolute inset-0 size-full overflow-visible" aria-hidden>
         <defs>
           <clipPath id={`clip-${id}`}>
@@ -86,7 +88,11 @@ export function Flask({ emoji, tone, active }: FlaskProps) {
             initial={{ y: 16, opacity: 0, scale: 0.6 }}
             animate={emoji && !reduceMotion ? { y: [0, -4, 0], opacity: 1, scale: 1 } : { y: 0, opacity: 1, scale: 1 }}
             transition={emoji && !reduceMotion ? { y: { duration: 2.4, repeat: Infinity, ease: 'easeInOut' }, default: { type: 'spring', stiffness: 300, damping: 20 } } : { type: 'spring', stiffness: 300, damping: 20 }}
-            className={emoji ? 'text-4xl leading-none drop-shadow sm:text-5xl' : 'text-2xl leading-none opacity-30 grayscale sm:text-3xl'}
+            className={
+              emoji
+                ? `${small ? 'text-3xl sm:text-4xl' : 'text-4xl sm:text-5xl'} leading-none drop-shadow`
+                : `${small ? 'text-xl sm:text-2xl' : 'text-2xl sm:text-3xl'} leading-none opacity-30 grayscale`
+            }
             aria-hidden
           >
             {emoji ?? '🐾'}

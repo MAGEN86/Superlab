@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion';
-import { ArrowLeft, ArrowRight, Dices, Rocket, Wand2 } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Rocket, Wand2 } from 'lucide-react';
 import { useState } from 'react';
 import { visibleAnimals, visibleGear, visiblePersonality, visiblePowers, visibleWear } from '../../data/catalog';
 import { ART_STYLES, GEAR, PERSONALITY_IDEAS, WEAR } from '../../data/options';
@@ -21,7 +21,7 @@ interface CreatorProps {
 }
 
 const STEPS = [
-  { emoji: '🧬', title: 'בחרו שתי חיות', tips: ['בחרו שתי חיות, ואני אערבב אותן במבחנה! 🧪', 'לא מחליטים? לחצו על "תפתיע אותי" 🎲', 'לחצו על ⇄ בין המבחנות כדי להחליף מי הראש ומי הגוף!'] },
+  { emoji: '🧬', title: 'בחרו שתי חיות', tips: ['בחרו שתי חיות, ואני אערבב אותן במבחנה! 🧪', 'לא מחליטים? לחצו על הקובייה 🎲 ואני אבחר בשבילכם!', 'לחצו על ⇄ בין המבחנות כדי להחליף מי הראש ומי הגוף!'] },
   { emoji: '⚡', title: 'איזה כוחות-על?', tips: ['איזה כוחות יהיו לגיבור? אפשר לבחור עד 3!', 'יש לכם רעיון משלכם? לחצו על "משהו אחר" ✨'] },
   { emoji: '🦸', title: 'מה הגיבור לובש?', tips: ['גלימה? כתר? חליפת חלל? אתם המעצבים! 👗', 'בחרו עד 3 צבעים לתלבושת 🎨'] },
   { emoji: '⚔️', title: "נשקים וגאדג'טים", tips: ['כל נשק אצלנו הוא צעצוע קסום וזוהר ✨', "לא חייבים נשק – גם גאדג'ט מגניב מספיק! ⌚"] },
@@ -170,15 +170,7 @@ export function Creator({ initial, onLaunch }: CreatorProps) {
           >
             {step === 0 && (
               <>
-                <AnimalGrid value={animals} onChange={setAnimals} layout={fusionLayout} onLayoutChange={setFusionLayout}>
-                  {/* Right under the two slots – not after the long list of animals. */}
-                  <div className="flex justify-center">
-                    <Button3D variant="sky" onClick={surpriseMe}>
-                      <Dices className="size-6" aria-hidden />
-                      תפתיע אותי! 🎲
-                    </Button3D>
-                  </div>
-                </AnimalGrid>
+                <AnimalGrid value={animals} onChange={setAnimals} layout={fusionLayout} onLayoutChange={setFusionLayout} onSurprise={surpriseMe} />
               </>
             )}
 
