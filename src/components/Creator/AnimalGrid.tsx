@@ -20,22 +20,28 @@ interface AnimalGridProps {
 }
 
 /**
- * A grid of animals + a floating tray with two flasks. Tapping an animal fills the active flask
- * (the first empty one by default); tapping a filled flask empties it.
+ * A grid of animals + a floating tray with two flasks. Tapping an animal fills the active flask (the first empty
+ * one; when both are full, the older pick is replaced – the flasks take turns); tapping a filled flask empties it.
+ * The active flask glows, so the child sees where the next animal goes.
  */
 export function AnimalGrid({ value, onChange, layout, onLayoutChange, onSurprise }: AnimalGridProps) {
   const [first, second] = value;
   const [customOpen, setCustomOpen] = useState(false);
   const [customText, setCustomText] = useState('');
-  const activeSlot: 0 | 1 | null = first === null ? 0 : second === null ? 1 : null;
+  /** The flask filled most recently (the dice fills both: flask 2 counts as the last). */
+  const [lastFilled, setLastFilled] = useState<0 | 1>(1);
+  /**
+   * The flask the next tapped animal goes into: the first empty one; when both are full, the OTHER one than the
+   * last filled – so from the 3rd tap on, the flasks are replaced in turn (1, 2, 1, 2 …), always the older pick.
+   */
+  const activeSlot: 0 | 1 = first === null ? 0 : second === null ? 1 : lastFilled === 0 ? 1 : 0;
 
   const place = (animal: AnimalChoice) => {
     // Tapping an already-chosen animal removes it.
     if (first?.id === animal.id && first.nameHe === animal.nameHe) return onChange([null, second]);
     if (second?.id === animal.id && second.nameHe === animal.nameHe) return onChange([first, null]);
-    if (activeSlot === 0) return onChange([animal, second]);
-    if (activeSlot === 1) return onChange([first, animal]);
-    onChange([first, animal]); // both full → replace the second
+    setLastFilled(activeSlot);
+    onChange(activeSlot === 0 ? [animal, second] : [first, animal]);
   };
 
   const addCustom = () => {
@@ -202,7 +208,10 @@ export function AnimalGrid({ value, onChange, layout, onLayoutChange, onSurprise
             {/* A small plain dice (no colored disc); it spins on tap (transform only – the layout never changes). */}
             <motion.button
               type="button"
-              onClick={onSurprise}
+              onClick={() => {
+                setLastFilled(1); // both new: the next tap replaces flask 1, then 2 …
+                onSurprise();
+              }}
               whileTap={{ rotate: 360, scale: 0.85 }}
               transition={{ type: 'spring', stiffness: 260, damping: 14 }}
               aria-label="תפתיע אותי – שתי חיות בהגרלה"
