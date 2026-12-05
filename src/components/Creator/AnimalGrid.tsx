@@ -79,7 +79,7 @@ export function AnimalGrid({ value, onChange, layout, onLayoutChange, onSurprise
             initial={{ scale: 0.4, rotate: -20, opacity: 0 }}
             animate={{ scale: 1, rotate: 0, opacity: 1 }}
             transition={{ type: 'spring', stiffness: 420, damping: 18 }}
-            className={`absolute top-0 block size-11 overflow-hidden rounded-full border-2 bg-white shadow-sm sm:size-12 ${index === 0 ? 'start-0' : 'end-0'} ${
+            className={`absolute top-0 block size-10 overflow-hidden rounded-full border-2 bg-white shadow-sm sm:size-11 ${index === 0 ? 'start-0' : 'end-0'} ${
               tone === 'cyan' ? 'border-cyan-300' : 'border-pink-300'
             }`}
             aria-hidden
@@ -89,7 +89,7 @@ export function AnimalGrid({ value, onChange, layout, onLayoutChange, onSurprise
         )}
         {/* Fixed width and two-line height: a long name wraps (at most 2 lines) instead of resizing the tray. */}
         <span
-          className={`line-clamp-2 flex h-8 w-full items-center justify-center text-center text-xs leading-4 font-black break-words sm:h-10 sm:text-sm sm:leading-5 ${animal ? '' : 'text-lab-ink/50'}`}
+          className={`line-clamp-2 flex h-6 w-full items-center justify-center text-center text-[11px] leading-3 font-black break-words sm:h-8 sm:text-[13px] sm:leading-4 ${animal ? '' : 'text-lab-ink/50'}`}
           dir="auto"
         >
           {animal?.nameHe ?? `חיה ${index + 1}`}
@@ -177,7 +177,7 @@ export function AnimalGrid({ value, onChange, layout, onLayoutChange, onSurprise
       */}
       <div className="sticky bottom-[calc(max(0.5rem,env(safe-area-inset-bottom))+4.75rem)] z-20 flex justify-center sm:bottom-[calc(max(0.5rem,env(safe-area-inset-bottom))+5.25rem)]">
         {/* A FIXED size: slots and the middle column have fixed widths, so no animal or name ever resizes or moves it. */}
-        <div className="flex items-center gap-3 rounded-3xl border-[3px] border-lab-ink/15 bg-white/90 px-3 pt-3 pb-1 shadow-soft backdrop-blur sm:gap-5 sm:px-5">
+        <div className="flex items-center gap-3 rounded-3xl border-[3px] border-lab-ink/15 bg-white/90 px-3 pt-1.5 pb-0.5 shadow-soft backdrop-blur sm:gap-5 sm:px-5">
           {slot(first, 0)}
           {/*
             Between the flasks: swap (head ⇄ body) and the dice (two random animals). The swap button's place is kept
@@ -193,7 +193,7 @@ export function AnimalGrid({ value, onChange, layout, onLayoutChange, onSurprise
               whileTap={{ rotate: 180, scale: 0.9 }}
               aria-label="להחליף בין הראש לגוף"
               title="להחליף בין הראש לגוף"
-              className={`flex size-12 items-center justify-center rounded-full border-[3px] border-lab-ink bg-lab-purple text-white shadow-pop-sm transition-opacity ${
+              className={`flex size-11 items-center justify-center rounded-full border-[3px] border-lab-ink bg-lab-purple text-white shadow-pop-sm transition-opacity ${
                 ready ? 'opacity-100' : 'pointer-events-none opacity-0'
               }`}
             >
@@ -207,7 +207,7 @@ export function AnimalGrid({ value, onChange, layout, onLayoutChange, onSurprise
               transition={{ type: 'spring', stiffness: 260, damping: 14 }}
               aria-label="תפתיע אותי – שתי חיות בהגרלה"
               title="תפתיע אותי!"
-              className="flex size-11 items-center justify-center rounded-full text-2xl opacity-80 hover:opacity-100"
+              className="flex size-10 items-center justify-center rounded-full text-2xl opacity-80 hover:opacity-100"
             >
               <span aria-hidden>🎲</span>
             </motion.button>

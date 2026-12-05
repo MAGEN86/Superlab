@@ -28,7 +28,7 @@ export function Flask({ emoji, tone, active, small = false }: FlaskProps) {
   const level = emoji ? 52 : 92; // liquid surface y (lower = fuller)
 
   return (
-    <span className={`relative block ${small ? 'h-20 w-16 sm:h-24 sm:w-20' : 'h-28 w-24 sm:h-32 sm:w-28'}`} style={active ? { filter: `drop-shadow(0 0 10px ${c.glow})` } : undefined}>
+    <span className={`relative block ${small ? 'h-16 w-[3.35rem] sm:h-20 sm:w-[4.2rem]' : 'h-28 w-24 sm:h-32 sm:w-28'}`} style={active ? { filter: `drop-shadow(0 0 10px ${c.glow})` } : undefined}>
       <svg viewBox="0 0 100 120" className="absolute inset-0 size-full overflow-visible" aria-hidden>
         <defs>
           <clipPath id={`clip-${id}`}>
@@ -90,8 +90,8 @@ export function Flask({ emoji, tone, active, small = false }: FlaskProps) {
             transition={emoji && !reduceMotion ? { y: { duration: 2.4, repeat: Infinity, ease: 'easeInOut' }, default: { type: 'spring', stiffness: 300, damping: 20 } } : { type: 'spring', stiffness: 300, damping: 20 }}
             className={
               emoji
-                ? `${small ? 'text-3xl sm:text-4xl' : 'text-4xl sm:text-5xl'} leading-none drop-shadow`
-                : `${small ? 'text-xl sm:text-2xl' : 'text-2xl sm:text-3xl'} leading-none opacity-30 grayscale`
+                ? `${small ? 'text-2xl sm:text-3xl' : 'text-4xl sm:text-5xl'} leading-none drop-shadow`
+                : `${small ? 'text-lg sm:text-xl' : 'text-2xl sm:text-3xl'} leading-none opacity-30 grayscale`
             }
             aria-hidden
           >
