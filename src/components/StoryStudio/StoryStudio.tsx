@@ -3,6 +3,7 @@ import { ArrowRight, BookOpen, Check } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { ARENAS, CUSTOM_ARENA, PAGE_COUNTS, STORY_LOADING_MESSAGES, STORY_TONES, VILLAIN_IDEAS } from '../../data/adventureOptions';
 import { creditsMissing, refreshCredits } from '../../services/appConfig';
+import { notifyStoryCreated } from '../../services/notices';
 import { loadHeroes, saveStory } from '../../services/storage';
 import { generateStory } from '../../services/storyService';
 import type { Hero, Story, StoryArenaId, StorySettings, StoryTone } from '../../types/hero';
@@ -97,6 +98,7 @@ export function StoryStudio({ hero, initialStory, onBack, onSaved }: StoryStudio
         { friend, onProgress: (done, total) => setProgress(`🖍️ איור ${done} מתוך ${total}`) },
       );
       if (!saveStory(result)) setNotice('😬 אין מקום לשמור את הסיפור, אבל אפשר לקרוא אותו עכשיו.');
+      notifyStoryCreated(result, hero.name); // the owner's Telegram (real books only)
       onSaved?.(result);
       setStory(result);
       window.scrollTo({ top: 0, behavior: 'smooth' });

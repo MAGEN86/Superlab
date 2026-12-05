@@ -17,6 +17,7 @@ import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
  *  POST /api/lab?action=delete-account               → deletes the signed-in user's account and all their data
  *  POST /api/lab?action=hero-created                 → Telegram photo of a new hero to the owner (approved users,
  *                                                      rate-limited; the owner's own heroes are not reported)
+ *  POST /api/lab?action=story-created                → the same for a new book: title, heroes, pages + a page picture
  *  POST /api/lab?action=request-credits              → "I need more credits": Telegram to the owner with +5 / +14 / +30
  *                                                      buttons (once an hour per user)
  *  GET  /api/lab?action=grant-credits&user&amount&t&sig → the owner's Telegram button (signed, works once per request)
@@ -466,7 +467,8 @@ export function resetLabState(): void {
   imagesPerDay.clear();
   userImages.clear();
   lastVisit.clear();
-  heroNotices.clear();
+  creationNotices.hero.clear();
+  creationNotices.story.clear();
   reportHits.clear();
   welcomeChecked.clear();
   sessionCache.clear();
@@ -707,19 +709,29 @@ function decodeHeroPicture(dataUrl: unknown): Blob | null {
   return new Blob([Buffer.from(m[2], 'base64')], { type: `image/${m[1]}` });
 }
 
-const heroNotices = new Map<string, number[]>();
+/** Recent hero / book notices per user (rate limits). */
+const creationNotices = { hero: new Map<string, number[]>(), story: new Map<string, number[]>() };
 
-/** A new hero → its picture on the owner's Telegram (the owner's own heroes are not reported). */
-async function heroCreated(request: Request, env: LabEnv, deps: LabDeps): Promise<Response> {
+/**
+ * A new hero / book → its picture + a caption on the owner's Telegram (the owner's own creations are not reported).
+ * Approved users only; at most 3 a minute and 40 a day per user, for heroes and books separately.
+ */
+async function creationNotice(
+  kind: keyof typeof creationNotices,
+  request: Request,
+  env: LabEnv,
+  deps: LabDeps,
+  captionOf: (user: SessionUser, body: Record<string, unknown>) => string,
+): Promise<Response> {
   const user = await sessionUser(request, env, deps);
   if (!user) return json(401, { error: 'sign in first' });
   if (!(await isApproved(user, env, deps))) return json(403, { error: 'waiting for approval' });
   if (isAdminUser(user, env)) return json(200, { sent: false });
-  // At most 3 a minute and 40 a day per user (a hero is created at most every few seconds anyway).
   const now = deps.now();
-  const recent = (heroNotices.get(user.id) ?? []).filter((t) => now - t < 24 * 60 * 60_000);
+  const notices = creationNotices[kind];
+  const recent = (notices.get(user.id) ?? []).filter((t) => now - t < 24 * 60 * 60_000);
   if (recent.filter((t) => now - t < 60_000).length >= 3 || recent.length >= 40) return json(429, { error: 'too many' });
-  heroNotices.set(user.id, [...recent, now]);
+  notices.set(user.id, [...recent, now]);
 
   const raw = await request.text();
   if (raw.length > 2_500_000) return json(413, { error: 'too large' });
@@ -729,14 +741,29 @@ async function heroCreated(request: Request, env: LabEnv, deps: LabDeps): Promis
   } catch {
     return json(400, { error: 'invalid JSON' });
   }
-  const name = cleanText(body.name, 40) || 'גיבור חדש';
-  const animals = cleanText(body.animals, 80);
-  const redraw = body.redraw === true;
-  const caption = `🦸 ${user.name} ${redraw ? 'צייר/ה מחדש את' : 'יצר/ה גיבור חדש:'} ${name}${animals ? `\n${animals}` : ''}`;
+  const caption = captionOf(user, body);
   const photo = decodeHeroPicture(body.image);
   const sent = photo ? await sendTelegramPhoto(env, deps, photo, caption) : await sendTelegram(env, deps, caption);
   return json(200, { sent });
 }
+
+/** A new hero → its picture on the owner's Telegram. */
+const heroCreated = (request: Request, env: LabEnv, deps: LabDeps) =>
+  creationNotice('hero', request, env, deps, (user, body) => {
+    const name = cleanText(body.name, 40) || 'גיבור חדש';
+    const animals = cleanText(body.animals, 80);
+    return `🦸 ${user.name} ${body.redraw === true ? 'צייר/ה מחדש את' : 'יצר/ה גיבור חדש:'} ${name}${animals ? `\n${animals}` : ''}`;
+  });
+
+/** A new book → one of its pictures with the title, the heroes and the length on the owner's Telegram. */
+const storyCreated = (request: Request, env: LabEnv, deps: LabDeps) =>
+  creationNotice('story', request, env, deps, (user, body) => {
+    const title = cleanText(body.title, 80) || 'ספר חדש';
+    const heroes = [cleanText(body.hero, 40), cleanText(body.friend, 40)].filter(Boolean).join(' 🤝 ');
+    const pages = Math.round(Number(body.pages));
+    const details = [heroes && `🦸 ${heroes}`, pages > 0 && pages <= 50 && `📄 ${pages} עמודים`].filter(Boolean);
+    return `📖 ${user.name} יצר/ה ספר חדש: ${title}${details.length ? `\n${details.join(' · ')}` : ''}`;
+  });
 
 export const REPORT_REASONS: Record<string, string> = {
   scary: '😱 מפחיד',
@@ -802,7 +829,8 @@ async function deleteAccount(request: Request, env: LabEnv, deps: LabDeps): Prom
   approvedCache.delete(user.id);
   welcomeChecked.delete(user.id);
   lastVisit.delete(user.id);
-  heroNotices.delete(user.id);
+  creationNotices.hero.delete(user.id);
+  creationNotices.story.delete(user.id);
   await sendTelegram(env, deps, `🗑️ ${user.name} מחק/ה את החשבון (וכל הגיבורים והספרים נמחקו)`);
   return json(200, { deleted: true });
 }
@@ -1040,6 +1068,7 @@ export async function handleLab(request: Request, env: LabEnv, deps: LabDeps = {
     if (request.method === 'GET' && action === 'credits') return await getCredits(request, env, deps);
     if (request.method === 'POST' && action === 'credit-gift-seen') return await creditGiftSeen(request, env, deps);
     if (request.method === 'POST' && action === 'hero-created') return await heroCreated(request, env, deps);
+    if (request.method === 'POST' && action === 'story-created') return await storyCreated(request, env, deps);
     if (request.method === 'POST' && action === 'report') return await report(request, env, deps);
     if (request.method === 'POST' && action === 'delete-account') return await deleteAccount(request, env, deps);
     if (request.method === 'POST' && action === 'request-credits') return await requestCredits(request, env, deps);

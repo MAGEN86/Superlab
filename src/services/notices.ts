@@ -1,4 +1,4 @@
-import type { Hero } from '../types/hero';
+import type { Hero, Story } from '../types/hero';
 import { accountsEnabled, currentAccessToken, LAB_API } from './auth';
 
 /**
@@ -21,6 +21,25 @@ export function notifyHeroCreated(hero: Hero, redraw: boolean): void {
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
     body,
     keepalive: body.length < 60_000, // small notices survive a closing tab
+  }).catch(() => {});
+}
+
+/**
+ * Tells the lab server about a new book (title, heroes, pages + its first real picture) → Telegram to the owner.
+ * Demo books (no real picture) are not reported. Fire-and-forget, like notifyHeroCreated.
+ */
+export function notifyStoryCreated(story: Story, heroName: string): void {
+  const token = currentAccessToken();
+  if (!accountsEnabled() || !token) return;
+  // Only books with at least one real AI picture (a demo book has none; a page that fell back to demo is fine).
+  const image = story.pages.map((p) => p.imageUrl).find((url) => /^data:image\/(jpeg|png|webp);base64,/.test(url));
+  if (!image) return;
+  const body = JSON.stringify({ title: story.title, hero: heroName, friend: story.friend?.name, pages: story.pages.length, image });
+  void fetch(`${LAB_API}?action=story-created`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body,
+    keepalive: body.length < 60_000,
   }).catch(() => {});
 }
 

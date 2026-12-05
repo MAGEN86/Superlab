@@ -68,8 +68,8 @@ src/
                          The paid AI line art is saved per hero (storage `coloring`) so each hero pays only once.
     lineArt.ts           Pure image algorithms (edges, dark-line extraction, thicken, cleanup) – unit tested
     fill.ts              Tap-to-color bucket fill (walls from the original line art)
-    notices.ts           notifyHeroCreated: after a real (non-demo) hero is drawn, fire-and-forget POST of the picture to
-                         /api/lab?action=hero-created → Telegram photo to the owner (published site only).
+    notices.ts           notifyHeroCreated / notifyStoryCreated: after a real (non-demo) hero / book, fire-and-forget POST
+                         to /api/lab?action=hero-created / story-created → Telegram photo to the owner (published site only).
                          reportContent: "🚩 דיווח" (ui/ReportButton on the hero card, book and coloring page) → action=report
     longPress.ts         blockLongPressMenus (main.tsx): no browser long-press menu (Copy / Web search / Google Lens) in the
                          TWA – a way out to the web. Text selection is off in index.css; inputs and `.allow-select` (admin) opt in.
@@ -190,8 +190,9 @@ Tests live next to the code they test as `*.test.ts(x)`.
   cascade, all their data; only a sha256 email fingerprint stays in `private.deleted_accounts` so re-joining gives no
   second welcome gift and keeps a block). The web deletion link is `/privacy.html#delete`. The owner account can't be deleted.
 - Owner notices on Telegram: a visit (config call of an approved user, at most once per 30 min per user – checked in the
-  activity log) and every new / redrawn hero with its picture (`hero-created`, 3 a minute / 40 a day per user). The
-  owner's own visits and heroes are not reported.
+  activity log), every new / redrawn hero with its picture (`hero-created`) and every new book (`story-created`:
+  title, heroes, pages + its first real AI picture; demo books are not reported) – 3 a minute / 40 a day per user,
+  heroes and books counted apart. The owner's own visits, heroes and books are not reported.
 - Read-aloud recordings are kept in IndexedDB (`saveSpeech`, newest 300 pages) – each page is paid for once per device.
   When a book opens, StoryBook prepares the voice of every page in the background (`prefetchAllSpeech`, one page at a
   time, in reading order), so "הקרא לי" starts instantly.

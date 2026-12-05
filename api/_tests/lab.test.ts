@@ -580,6 +580,24 @@ describe('lab server – Telegram notices to the owner', () => {
     resetLabState();
     expect((await created('kid-token', hero)).status).toBe(403);
   });
+
+  it('a new book: a page picture with the title, both heroes and the length; own limits; the owner is skipped', async () => {
+    const book = (token: string | undefined, body: unknown) =>
+      handleLab(req('/api/lab?action=story-created', { method: 'POST', token, body: JSON.stringify(body) }), ENV, deps);
+    const story = { title: 'קיקי והענן המזמזם', hero: 'קיקי', friend: 'בובו', pages: 5, image: PNG };
+    expect(await (await book('kid-token', story)).json()).toEqual({ sent: true });
+    expect(db.photos).toHaveLength(1);
+    expect(db.photos[0].caption).toBe('📖 Noa יצר/ה ספר חדש: קיקי והענן המזמזם\n🦸 קיקי 🤝 בובו · 📄 5 עמודים');
+    // heroes and books are limited separately: 3 heroes don't block a book
+    for (let i = 0; i < 3; i++) await created('kid-token', hero);
+    expect((await book('kid-token', { title: 'שני', hero: 'קיקי', pages: 3 })).status).toBe(200);
+    expect(db.telegram.at(-1)?.text).toBe('📖 Noa יצר/ה ספר חדש: שני\n🦸 קיקי · 📄 3 עמודים');
+    await book('kid-token', story);
+    expect((await book('kid-token', story)).status).toBe(429); // 4th book in a minute
+    expect((await book(undefined, story)).status).toBe(401);
+    db.profiles['owner-1'].approved = true;
+    expect(await (await book('owner-token', story)).json()).toEqual({ sent: false });
+  });
 });
 
 describe('lab server – 🚩 reports and account deletion (Google Play rules)', () => {
