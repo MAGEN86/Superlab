@@ -2,16 +2,27 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowRight, BookOpen, Check } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { ARENAS, CUSTOM_ARENA, PAGE_COUNTS, STORY_LOADING_MESSAGES, STORY_TONES, VILLAIN_IDEAS } from '../../data/adventureOptions';
+import { useAppConfig } from '../../hooks/useAppConfig';
+import { speakableText } from '../../hooks/useSpeech';
 import { creditsMissing, refreshCredits } from '../../services/appConfig';
 import { notifyStoryCreated } from '../../services/notices';
+import { liveSpeechAvailable, prefetchAllSpeech } from '../../services/speechService';
 import { loadHeroes, saveStory } from '../../services/storage';
-import { generateStory } from '../../services/storyService';
+import { bookSpeechTexts, generateStory } from '../../services/storyService';
 import type { Hero, Story, StoryArenaId, StorySettings, StoryTone } from '../../types/hero';
 import { Button3D } from '../ui/Button3D';
 import { CreditCost, NoCreditsNotice } from '../ui/CreditCost';
 import { LabLoader } from '../ui/LabLoader';
 import { StoryBook } from './StoryBook';
 import { FoldPick, IdeaNote, PickTile, type PickItem } from './StoryExtras';
+
+/**
+ * The read-aloud is recorded WHILE the pictures are drawn, slowly (one page every 10 s, so the voice never takes the
+ * per-minute AI quota from the pictures), then at full speed; the book opens when it is ready (at most 60 s more, and
+ * at once if a page could not be recorded even after its retries – the book's own queue tries again later).
+ */
+const VOICE_GAP_WHILE_DRAWING_MS = 10_000;
+const VOICE_MAX_WAIT_MS = 60_000;
 
 interface StoryStudioProps {
   hero: Hero;
@@ -81,6 +92,7 @@ export function StoryStudio({ hero, initialStory, onBack, onSaved }: StoryStudio
   const [missing, setMissing] = useState<number | null>(null);
 
   const canCreate = arena !== 'custom' || customArena.trim().length > 0;
+  const readAloud = useAppConfig().features.readAloud;
 
   const create = async () => {
     setNotice(null);
@@ -91,12 +103,39 @@ export function StoryStudio({ hero, initialStory, onBack, onSaved }: StoryStudio
       return;
     }
     setProgress('');
+    // "הקרא לי" starts at once in the new book: its voice is recorded together with the pictures.
+    let drawing = true;
+    let bookOpen = false; // then the book's own queue (StoryBook) records what is still missing
+    const voice = { run: Promise.resolve(), done: 0, total: 0, stopWaiting: () => {} };
+    const voiceGaveUp = new Promise<void>((resolve) => (voice.stopWaiting = resolve));
+    const voiceProgress = () => setProgress(`🎙️ מקליטים את ההקראה ${voice.done} מתוך ${voice.total}`);
     try {
       const result = await generateStory(
         hero,
         { arena, customArena: arena === 'custom' ? customArena.trim() : undefined, villain: villain.trim() || undefined, plot: plot.trim() || undefined, tone, pageCount },
-        { friend, onProgress: (done, total) => setProgress(`🖍️ איור ${done} מתוך ${total}`) },
+        {
+          friend,
+          onProgress: (done, total) => setProgress(`🖍️ איור ${done} מתוך ${total}`),
+          onText: ({ title, pages }) => {
+            if (!readAloud || !liveSpeechAvailable()) return; // the device voice needs no recording
+            const texts = bookSpeechTexts(title, pages, friend ? `${hero.name} ו${friend.name}` : hero.name).map(speakableText);
+            voice.total = texts.length;
+            voice.run = prefetchAllSpeech(texts, { tone }, () => bookOpen, {
+              gapMs: () => (drawing ? VOICE_GAP_WHILE_DRAWING_MS : 0),
+              onPage: (done, _total, ok) => {
+                voice.done = done;
+                if (!drawing) voiceProgress();
+                if (!ok) voice.stopWaiting(); // the voice service is out (e.g. its daily quota) – don't keep the child waiting
+              },
+            });
+          },
+        },
       );
+      drawing = false;
+      if (voice.done < voice.total) {
+        voiceProgress();
+        await Promise.race([voice.run, voiceGaveUp, new Promise((r) => setTimeout(r, VOICE_MAX_WAIT_MS))]);
+      }
       if (!saveStory(result)) setNotice('😬 אין מקום לשמור את הסיפור, אבל אפשר לקרוא אותו עכשיו.');
       notifyStoryCreated(result, hero.name); // the owner's Telegram (real books only)
       onSaved?.(result);
@@ -105,6 +144,7 @@ export function StoryStudio({ hero, initialStory, onBack, onSaved }: StoryStudio
     } catch {
       setNotice('😅 אופס! הסיפור התבלבל. נסו שוב.');
     } finally {
+      bookOpen = true;
       void refreshCredits();
       setProgress(null);
     }

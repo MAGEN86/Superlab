@@ -5,7 +5,7 @@ import { generateHero } from './aiService';
 import { mockStoryPlan } from './mock/storyTexts';
 import type { LiveProvider } from './providers/types';
 import { containsHebrew } from './safety';
-import { generateStory, parseStoryPlan } from './storyService';
+import { bookSpeechTexts, endSpeech, generateStory, parseStoryPlan } from './storyService';
 
 const settings = (overrides: Partial<StorySettings> = {}): StorySettings => ({
   arena: 'future-city',
@@ -218,5 +218,23 @@ describe('parseStoryPlan', () => {
     expect(plan.pages[1]).toEqual(fallback.pages[1]);
     expect(plan.pages).toHaveLength(3);
     expect(parseStoryPlan('nope', fallback)).toBe(fallback);
+  });
+});
+
+describe('read-aloud ready with the book', () => {
+  it('tells the words (title + pages) BEFORE the first picture is drawn', async () => {
+    const events: string[] = [];
+    const story = await generateStory(await makeHero(), settings({ pageCount: 3 }), {
+      provider: null,
+      mockDelayMs: 0,
+      onText: ({ title, pages }) => events.push(`text:${title}|${pages.length}`),
+      onProgress: (done) => events.push(`picture:${done}`),
+    });
+    expect(events).toEqual([`text:${story.title}|3`, 'picture:1', 'picture:2', 'picture:3']);
+  });
+
+  it('bookSpeechTexts = cover, every page, then the end page (what StoryBook reads)', () => {
+    expect(bookSpeechTexts('הכותרת', ['עמוד 1', 'עמוד 2'], 'קיקי ובובו')).toEqual(['הכותרת', 'עמוד 1', 'עמוד 2', endSpeech('קיקי ובובו')]);
+    expect(endSpeech('קיקי')).toBe('הסוף. כל הכבוד, קיקי!');
   });
 });

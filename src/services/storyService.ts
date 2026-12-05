@@ -35,6 +35,8 @@ export interface StoryOptions {
   friend?: Hero | null;
   /** Progress for the loading screen: pages illustrated so far. */
   onProgress?: (done: number, total: number) => void;
+  /** The book's words are ready (before the pictures are drawn) – e.g. to start recording the read-aloud. */
+  onText?: (text: { title: string; pages: string[] }) => void;
 }
 
 /** Merges untrusted model JSON into the mock plan page-by-page (invalid pages keep the mock version). */
@@ -83,6 +85,14 @@ function scrubPlan(plan: StoryPlan): StoryPlan {
 /** "קיקי" or, in a shared book, "קיקי ובובו". */
 export function heroNames(story: Story, hero: Hero): string {
   return story.friend ? `${hero.name} ו${story.friend.name}` : hero.name;
+}
+
+/** What "הקרא לי" reads on the last page. */
+export const endSpeech = (names: string): string => `הסוף. כל הכבוד, ${names}!`;
+
+/** Everything "הקרא לי" reads in a book, in reading order: the cover (title), every page, the end page. */
+export function bookSpeechTexts(title: string, pages: readonly string[], names: string): string[] {
+  return [title, ...pages, endSpeech(names)];
 }
 
 /** Mock / fallback text: the friend joins on the first page and the two end as a team. */
@@ -154,6 +164,7 @@ export async function generateStory(hero: Hero, rawSettings: StorySettings, opti
     await wait(options.mockDelayMs ?? 2600);
   }
 
+  options.onText?.({ title: plan.title, pages: plan.pages.map((p) => p.text) });
   const art = heroArtInput(hero, hero.variant);
   const pages: StoryPage[] = [];
   let outOfCredits = false;

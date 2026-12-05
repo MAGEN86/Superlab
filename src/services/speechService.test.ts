@@ -134,4 +134,51 @@ describe('speechService', () => {
     await run;
     expect(impl.mock.calls.length - calls).toBeLessThanOrEqual(1);
   });
+
+  it('slow pace while the pictures are drawn, full speed once the gap drops to 0; reports every page', async () => {
+    const started: number[] = [];
+    const impl = vi.fn<SpeechFn>().mockImplementation(async ({ text }) => {
+      started.push(Date.now());
+      return `blob:${text}`;
+    });
+    const { provider } = providerWithSpeech(impl);
+    let drawing = true;
+    const pages: number[] = [];
+    const run = prefetchAllSpeech(['א', 'ב', 'ג'], { provider, voice: 'Kore' }, () => false, {
+      gapMs: () => (drawing ? 300 : 0),
+      onPage: (done, total) => pages.push(done * 10 + total),
+    });
+    await vi.waitFor(() => expect(started).toHaveLength(2), { timeout: 2000 });
+    expect(started[1] - started[0]).toBeGreaterThanOrEqual(280); // waited for the gap
+    drawing = false; // the pictures are done → no more waiting
+    await run;
+    expect(started[2] - started[1]).toBeLessThan(280);
+    expect(pages).toEqual([13, 23, 33]);
+  });
+
+  it('a busy voice (429) is tried again a little later instead of skipping the page; niqqud is not paid twice', async () => {
+    let busy = 3; // the first call + its quick retry fail, then once more → the third try works
+    const impl = vi.fn<SpeechFn>().mockImplementation(async ({ text }) => {
+      if (busy-- > 0) throw new Error('429');
+      return `blob:${text}`;
+    });
+    const { provider } = providerWithSpeech(impl);
+    const json = vi.fn().mockResolvedValue(JSON.stringify({ text: 'עַמּוּד עָסוּק' }));
+    provider.generateJson = json;
+    const pages: number[] = [];
+    await prefetchAllSpeech(['עמוד עסוק'], { provider, voice: 'Kore' }, () => false, { retryWaitMs: 5, onPage: (d, _t, ok) => pages.push(ok ? d : -d) });
+    expect(impl.mock.calls.length).toBe(4); // try (+ quick retry) → wait → try (+ quick retry) – the last one works
+    await expect(synthesizeSpeech('עמוד עסוק', { provider, voice: 'Kore' })).resolves.toBe('blob:עַמּוּד עָסוּק');
+    expect(json).toHaveBeenCalledTimes(1); // the niqqud was added once
+    expect(pages).toEqual([1]);
+  });
+
+  it('a page that still fails after the retries is reported as not ok (the voice service is out)', async () => {
+    const impl = vi.fn<SpeechFn>().mockRejectedValue(new Error('429 quota'));
+    const { provider } = providerWithSpeech(impl);
+    const pages: boolean[] = [];
+    await prefetchAllSpeech(['אין מכסה'], { provider, voice: 'Kore' }, () => false, { retryWaitMs: 5, onPage: (_d, _t, ok) => pages.push(ok) });
+    expect(impl.mock.calls.length).toBe(6); // 3 tries × (call + quick retry)
+    expect(pages).toEqual([false]);
+  });
 });

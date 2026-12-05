@@ -13,7 +13,7 @@ import { DownloadButton } from '../ui/DownloadButton';
 import { ReportButton } from '../ui/ReportButton';
 import { ShareButton } from '../ui/ShareButton';
 import { storySharePack } from '../../services/share';
-import { heroNames } from '../../services/storyService';
+import { endSpeech, heroNames } from '../../services/storyService';
 import { BackPage, CoverPage, EndPage, ImagePage, SinglePage, TextPage, TitlePage } from './BookPages';
 import { playSound } from '../../services/sound';
 
@@ -78,7 +78,7 @@ export function StoryBook({ story, hero, friend, onNewStory, onBack }: StoryBook
           imageUrl: p.imageUrl,
           pageNumber: p.pageNumber,
         })),
-        { right: <EndPage names={names} side="right" />, left: <BackPage hero={hero} side="left" />, speak: `הסוף. כל הכבוד, ${names}!`, label: 'הסוף' },
+        { right: <EndPage names={names} side="right" />, left: <BackPage hero={hero} side="left" />, speak: endSpeech(names), label: 'הסוף' },
       ];
     }
     // Phone: each "spread" is a single page (stored in `right`).
@@ -92,7 +92,7 @@ export function StoryBook({ story, hero, friend, onNewStory, onBack }: StoryBook
         imageUrl: p.imageUrl,
         pageNumber: p.pageNumber,
       })),
-      { right: <EndPage names={names} />, left: null, speak: `הסוף. כל הכבוד, ${names}!`, label: 'הסוף' },
+      { right: <EndPage names={names} />, left: null, speak: endSpeech(names), label: 'הסוף' },
     ];
   }, [wide, story, hero, friend, total]);
 

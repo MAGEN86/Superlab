@@ -71,6 +71,7 @@ export async function addNiqqud(text: string, provider: LiveProvider, timeoutMs 
 export function clearSpeechCache(): void {
   cache.forEach((p) => p.then((url) => URL.revokeObjectURL?.(url)).catch(() => {}));
   cache.clear();
+  niqqudCache.clear();
 }
 
 export interface SpeechOptions {
@@ -99,7 +100,7 @@ export async function synthesizeSpeech(text: string, options: SpeechOptions = {}
       // Read before on this device? Free, instant, no AI call at all.
       const kept = await loadSpeech(saved);
       if (kept) return URL.createObjectURL(kept);
-      const spoken = await addNiqqud(text, provider);
+      const spoken = await niqqudOnce(text, provider);
       const request = { text: spoken, voice, languageCode: SPEECH_LANGUAGE };
       // One quiet retry: a single busy/slow moment should not cost the child the Hebrew voice.
       const url = await generate(request).catch(() => new Promise<string>((resolve) => setTimeout(resolve, RETRY_MS)).then(() => generate(request)));
@@ -111,6 +112,17 @@ export async function synthesizeSpeech(text: string, options: SpeechOptions = {}
     pending.catch(() => cache.delete(key));
   }
   return pending;
+}
+
+/** Niqqud already added this session: a page retried after a busy voice does not pay for (or wait on) it again. */
+const niqqudCache = new Map<string, string>();
+
+async function niqqudOnce(text: string, provider: LiveProvider): Promise<string> {
+  const known = niqqudCache.get(text);
+  if (known) return known;
+  const spoken = await addNiqqud(text, provider);
+  if (spoken !== text) niqqudCache.set(text, spoken); // the plain fallback is not kept – next time may work
+  return spoken;
 }
 
 /** Saves the new recording on this device (best effort). */
@@ -127,15 +139,55 @@ async function keepRecording(key: string, url: string): Promise<void> {
  * Prepares the voice of EVERY page of a book in the background, one page after another (in reading order, so
  * the first pages are ready first; one at a time keeps well under the server's per-minute limit). Pages read
  * before on this device come from the saved recordings for free. A tap meanwhile reuses the same request.
- * `isCancelled` stops the queue (e.g. the book was closed). Errors are ignored – that page loads on tap.
+ * `isCancelled` stops the queue (e.g. the book was closed). A failed page is tried again a little later (twice at
+ * most); after that it loads on tap.
  */
-export async function prefetchAllSpeech(texts: readonly string[], options: SpeechOptions = {}, isCancelled: () => boolean = () => false): Promise<void> {
+export async function prefetchAllSpeech(
+  texts: readonly string[],
+  options: SpeechOptions = {},
+  isCancelled: () => boolean = () => false,
+  pace: SpeechPace = {},
+): Promise<void> {
   if (!liveSpeechAvailable(options.provider === undefined ? undefined : options.provider)) return;
-  for (const text of texts) {
+  const waitWhile = async (until: () => boolean) => {
+    while (!isCancelled() && !until()) await new Promise((r) => setTimeout(r, PACE_POLL_MS));
+  };
+  const retryWaitMs = pace.retryWaitMs ?? BUSY_RETRY_WAIT_MS;
+  for (const [i, text] of texts.entries()) {
     if (isCancelled()) return;
-    if (!text) continue;
-    await synthesizeSpeech(text, options).catch(() => {});
+    const started = Date.now();
+    let ok = true;
+    if (text) {
+      // The voice service allows only a few recordings a minute: when it is busy, wait and try the page again
+      // (instead of skipping it) – a page skipped here would make the child wait on "הקרא לי" later.
+      for (let attempt = 0; ; attempt++) {
+        ok = await synthesizeSpeech(text, options).then(
+          () => true,
+          () => false,
+        );
+        if (ok || attempt >= BUSY_RETRIES || isCancelled()) break;
+        const failedAt = Date.now();
+        await waitWhile(() => Date.now() - failedAt >= retryWaitMs);
+      }
+    }
+    pace.onPage?.(i + 1, texts.length, ok);
+    // Slow pace (e.g. while the book's pictures are still drawn): wait, but go on at once when the gap drops to 0.
+    if (i < texts.length - 1) await waitWhile(() => Date.now() - started >= (pace.gapMs?.() ?? 0));
   }
+}
+
+const PACE_POLL_MS = 200;
+/** A busy voice service: wait this long, then try the same page again (at most BUSY_RETRIES more times). */
+const BUSY_RETRY_WAIT_MS = 20_000;
+const BUSY_RETRIES = 2;
+
+export interface SpeechPace {
+  /** Least time between the start of one page and the next (asked again while waiting; 0 = no wait). */
+  gapMs?: () => number;
+  /** A page is ready (`ok`), or failed even after the retries (it then loads on tap). */
+  onPage?: (done: number, total: number, ok: boolean) => void;
+  /** Wait before trying a failed page again (tests; default 20 s). */
+  retryWaitMs?: number;
 }
 
 /** Prepare the next page's voice in the background so it starts instantly. Errors are ignored. */

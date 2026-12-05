@@ -194,8 +194,14 @@ Tests live next to the code they test as `*.test.ts(x)`.
   title, heroes, pages + its first real AI picture; demo books are not reported) – 3 a minute / 40 a day per user,
   heroes and books counted apart. The owner's own visits, heroes and books are not reported.
 - Read-aloud recordings are kept in IndexedDB (`saveSpeech`, newest 300 pages) – each page is paid for once per device.
-  When a book opens, StoryBook prepares the voice of every page in the background (`prefetchAllSpeech`, one page at a
-  time, in reading order), so "הקרא לי" starts instantly.
+  A NEW book is recorded while it is made: `generateStory` reports its words (`onText`) before drawing, StoryStudio
+  records cover → pages → end (`bookSpeechTexts`, the same texts StoryBook reads) slowly while the pictures are drawn
+  (one page per 10 s – the voice never takes the pictures' per-minute quota), then at full speed with a
+  "🎙️ מקליטים את ההקראה" step; the book opens when the voice is ready (at most 60 s more, at once if a page fails
+  even after its retries). A busy voice (429) is retried twice, 20 s apart; niqqud is cached so retries don't redo it.
+  Note: Google's TTS quota is small (a few recordings a minute / per day on low tiers) – that, not our code, is the limit.
+  When a book opens, StoryBook prepares the voice of every page still missing in the background (`prefetchAllSpeech`,
+  one page at a time, in reading order), so "הקרא לי" starts instantly.
 - OPEN MODE (temporary, the owner's decision): while Supabase is not configured on the server, `/api/lab` serves AI to
   everyone without sign-in (per-IP rate limit, `MAX_IMAGES_PER_DAY_OPEN` = 20). Configuring Supabase closes it automatically.
   The Vercel build fails on purpose if `VITE_GEMINI_API_KEY` / `VITE_OPENAI_API_KEY` is set there.
