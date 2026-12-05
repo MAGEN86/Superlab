@@ -1,5 +1,5 @@
-import { fireEvent, render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { generateHero } from '../../services/aiService';
 import { saveHero } from '../../services/storage';
 import { animal, kikiDraft } from '../../test/fixtures';
@@ -8,6 +8,18 @@ const generateStory = vi.fn();
 vi.mock('../../services/storyService', async (original) => ({
   ...(await original<typeof import('../../services/storyService')>()),
   generateStory: (...args: unknown[]) => generateStory(...args),
+}));
+
+type Pace = { onPage?: (done: number, total: number, ok: boolean) => void };
+const voiceQueues: { texts: string[]; isCancelled: () => boolean; pace: Pace }[] = [];
+vi.mock('../../services/speechService', async (original) => ({
+  ...(await original<typeof import('../../services/speechService')>()),
+  liveSpeechAvailable: () => true,
+  prefetchAllSpeech: (texts: string[], _options: unknown, isCancelled: () => boolean, pace: Pace = {}) => {
+    voiceQueues.push({ texts, isCancelled, pace });
+    return new Promise(() => {}); // the test says when pages are ready
+  },
+  prefetchSpeech: () => {},
 }));
 
 const { StoryStudio } = await import('./StoryStudio');
@@ -87,5 +99,47 @@ describe('StoryStudio – bring a friend', () => {
     fireEvent.click(screen.getByRole('button', { name: 'שמירת הרעיון' }));
     fireEvent.click(screen.getByRole('button', { name: 'למחוק' }));
     expect(screen.getByRole('button', { name: /לספר מה קורה בסיפור/ })).toBeInTheDocument();
+  });
+});
+
+describe('StoryStudio – read-aloud ready with the book', () => {
+  beforeEach(() => {
+    vi.spyOn(window, 'scrollTo').mockImplementation(() => {}); // jsdom has no scrolling
+  });
+
+  it('opens the book once the cover + first two pages are recorded; the rest goes on in the book', async () => {
+    const hero = await generateHero(kikiDraft(), { mockDelayMs: 0, provider: null });
+    saveHero(hero);
+    const { generateStory: realGenerate } = await vi.importActual<typeof import('../../services/storyService')>('../../services/storyService');
+    generateStory.mockReset();
+    generateStory.mockImplementation((h, settings, options) => realGenerate(h, settings, { ...options, provider: null, mockDelayMs: 0 }));
+    voiceQueues.length = 0;
+    render(<StoryStudio hero={hero} onBack={() => {}} />);
+    fireEvent.click(screen.getByRole('button', { name: /צרו את הספר/ }));
+
+    await waitFor(() => expect(voiceQueues).toHaveLength(1));
+    const queue = voiceQueues[0];
+    expect(queue.texts).toHaveLength(7); // cover + 5 pages + the end
+    await screen.findByText(/מכינים את ההקראה 0 מתוך 3/);
+    act(() => queue.pace.onPage?.(2, 7, true));
+    expect(screen.getByText(/מכינים את ההקראה 2 מתוך 3/)).toBeInTheDocument();
+    expect(queue.isCancelled()).toBe(false);
+    act(() => queue.pace.onPage?.(3, 7, true));
+    await waitFor(() => expect(screen.queryByText(/מכינים את ההקראה/)).not.toBeInTheDocument());
+    expect(screen.queryByRole('button', { name: /צרו את הספר/ })).not.toBeInTheDocument(); // the book is open
+    expect(queue.isCancelled()).toBe(true); // the book's own queue records pages 4–7 in the background
+    expect(voiceQueues.length).toBeGreaterThan(1);
+  });
+
+  it('a page that cannot be recorded (voice service out) opens the book right away', async () => {
+    const hero = await generateHero(kikiDraft(), { mockDelayMs: 0, provider: null });
+    saveHero(hero);
+    voiceQueues.length = 0;
+    render(<StoryStudio hero={hero} onBack={() => {}} />);
+    fireEvent.click(screen.getByRole('button', { name: /צרו את הספר/ }));
+    await waitFor(() => expect(voiceQueues).toHaveLength(1));
+    await screen.findByText(/מכינים את ההקראה 0 מתוך 3/);
+    act(() => voiceQueues[0].pace.onPage?.(1, 7, false));
+    await waitFor(() => expect(screen.queryByRole('button', { name: /צרו את הספר/ })).not.toBeInTheDocument());
   });
 });

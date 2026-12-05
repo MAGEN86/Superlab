@@ -197,8 +197,9 @@ Tests live next to the code they test as `*.test.ts(x)`.
   A NEW book is recorded while it is made: `generateStory` reports its words (`onText`) before drawing, StoryStudio
   records cover → pages → end (`bookSpeechTexts`, the same texts StoryBook reads) slowly while the pictures are drawn
   (one page per 10 s – the voice never takes the pictures' per-minute quota), then at full speed with a
-  "🎙️ מקליטים את ההקראה" step; the book opens when the voice is ready (at most 60 s more, at once if a page fails
-  even after its retries). A busy voice (429) is retried twice, 20 s apart; niqqud is cached so retries don't redo it.
+  "🎙️ מכינים את ההקראה N מתוך 3" step; the book opens as soon as the cover + first two pages are recorded
+  (`VOICE_READY_BEFORE_OPEN`; at most 60 s more, at once if a page fails even after its retries) – the rest is recorded
+  by the open book in the background while the child reads. A busy voice (429) is retried twice, 20 s apart; niqqud is cached so retries don't redo it.
   Note: Google's TTS quota is small (a few recordings a minute / per day on low tiers) – that, not our code, is the limit.
   When a book opens, StoryBook prepares the voice of every page still missing in the background (`prefetchAllSpeech`,
   one page at a time, in reading order), so "הקרא לי" starts instantly.

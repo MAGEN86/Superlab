@@ -18,11 +18,14 @@ import { FoldPick, IdeaNote, PickTile, type PickItem } from './StoryExtras';
 
 /**
  * The read-aloud is recorded WHILE the pictures are drawn, slowly (one page every 10 s, so the voice never takes the
- * per-minute AI quota from the pictures), then at full speed; the book opens when it is ready (at most 60 s more, and
- * at once if a page could not be recorded even after its retries – the book's own queue tries again later).
+ * per-minute AI quota from the pictures), then at full speed. The book opens as soon as the cover and the first two
+ * pages can be read (at most 60 s more, and at once if a page could not be recorded even after its retries); the
+ * rest is recorded in the background by the book itself while the child already reads and listens.
  */
 const VOICE_GAP_WHILE_DRAWING_MS = 10_000;
 const VOICE_MAX_WAIT_MS = 60_000;
+/** Recordings ready before the book opens: the cover + the first two pages. */
+const VOICE_READY_BEFORE_OPEN = 3;
 
 interface StoryStudioProps {
   hero: Hero;
@@ -106,9 +109,9 @@ export function StoryStudio({ hero, initialStory, onBack, onSaved }: StoryStudio
     // "הקרא לי" starts at once in the new book: its voice is recorded together with the pictures.
     let drawing = true;
     let bookOpen = false; // then the book's own queue (StoryBook) records what is still missing
-    const voice = { run: Promise.resolve(), done: 0, total: 0, stopWaiting: () => {} };
-    const voiceGaveUp = new Promise<void>((resolve) => (voice.stopWaiting = resolve));
-    const voiceProgress = () => setProgress(`🎙️ מקליטים את ההקראה ${voice.done} מתוך ${voice.total}`);
+    const voice = { done: 0, needed: 0, openBook: () => {} };
+    const voiceReady = new Promise<void>((resolve) => (voice.openBook = resolve));
+    const voiceProgress = () => setProgress(`🎙️ מכינים את ההקראה ${Math.min(voice.done, voice.needed)} מתוך ${voice.needed}`);
     try {
       const result = await generateStory(
         hero,
@@ -119,22 +122,24 @@ export function StoryStudio({ hero, initialStory, onBack, onSaved }: StoryStudio
           onText: ({ title, pages }) => {
             if (!readAloud || !liveSpeechAvailable()) return; // the device voice needs no recording
             const texts = bookSpeechTexts(title, pages, friend ? `${hero.name} ו${friend.name}` : hero.name).map(speakableText);
-            voice.total = texts.length;
-            voice.run = prefetchAllSpeech(texts, { tone }, () => bookOpen, {
+            voice.needed = Math.min(VOICE_READY_BEFORE_OPEN, texts.length);
+            void prefetchAllSpeech(texts, { tone }, () => bookOpen, {
               gapMs: () => (drawing ? VOICE_GAP_WHILE_DRAWING_MS : 0),
               onPage: (done, _total, ok) => {
                 voice.done = done;
-                if (!drawing) voiceProgress();
-                if (!ok) voice.stopWaiting(); // the voice service is out (e.g. its daily quota) – don't keep the child waiting
+                if (!drawing && done <= voice.needed) voiceProgress();
+                // The first pages can be read → open the book. A page that failed even after its retries: the voice
+                // service is out (e.g. its daily quota) – don't keep the child waiting either.
+                if (done >= voice.needed || !ok) voice.openBook();
               },
             });
           },
         },
       );
       drawing = false;
-      if (voice.done < voice.total) {
+      if (voice.done < voice.needed) {
         voiceProgress();
-        await Promise.race([voice.run, voiceGaveUp, new Promise((r) => setTimeout(r, VOICE_MAX_WAIT_MS))]);
+        await Promise.race([voiceReady, new Promise((r) => setTimeout(r, VOICE_MAX_WAIT_MS))]);
       }
       if (!saveStory(result)) setNotice('😬 אין מקום לשמור את הסיפור, אבל אפשר לקרוא אותו עכשיו.');
       notifyStoryCreated(result, hero.name); // the owner's Telegram (real books only)
