@@ -256,8 +256,9 @@ export function StoryStudio({ hero, initialStory, onBack, onSaved }: StoryStudio
 
       {missing !== null && <NoCreditsNotice missing={missing} onClose={() => setMissing(null)} />}
 
-      {/* Sticky: always reachable on phones without scrolling to the end of the form. */}
-      <div className="sticky bottom-[max(0.5rem,env(safe-area-inset-bottom))] z-30 rounded-3xl bg-lab-night/75 p-2 shadow-soft backdrop-blur">
+      {/* NOT sticky on purpose: the button waits at the very end of the form, so a child scrolls past every choice
+          before creating the book (no tapping "create" before the story is set up). */}
+      <div className="mt-2 pb-[env(safe-area-inset-bottom)]">
         <Button3D variant="pink" size="lg" onClick={create} disabled={!canCreate} className="w-full">
           <BookOpen className="size-6" aria-hidden />
           צרו את הספר! 📖
