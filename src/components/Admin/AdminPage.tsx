@@ -188,10 +188,21 @@ function Tile({ emoji, label, value, hint }: { emoji: string; label: string; val
   );
 }
 
+/** Latest activity time (the same one the list shows: last action, else last sign-in), 0 when never. */
+function lastSeen(u: AdminUser): number {
+  const t = Date.parse(u.last_active ?? u.last_sign_in_at ?? '');
+  return Number.isNaN(t) ? 0 : t;
+}
+
+/** Most recently active users first. */
+function byRecentActivity(users: AdminUser[]): AdminUser[] {
+  return [...users].sort((a, b) => lastSeen(b) - lastSeen(a));
+}
+
 function Overview({ overview, users, onOpenUser }: { overview: AdminOverview; users: AdminUser[]; onOpenUser: (u: AdminUser) => void }) {
   const pending = users.filter((u) => !u.approved);
   const max = Math.max(1, ...overview.days.map((d) => Math.max(d.images, d.creations)));
-  const recent = [...users].sort((a, b) => (b.last_active ?? '').localeCompare(a.last_active ?? '')).slice(0, 5);
+  const recent = byRecentActivity(users).slice(0, 5);
 
   return (
     <div className="flex flex-col gap-5">
@@ -261,7 +272,7 @@ function Overview({ overview, users, onOpenUser }: { overview: AdminOverview; us
 function UserList({ users, adminId, onOpen, onChanged }: { users: AdminUser[]; adminId: string; onOpen: (u: AdminUser) => void; onChanged: () => void }) {
   const [query, setQuery] = useState('');
   const q = query.trim().toLowerCase();
-  const shown = users.filter((u) => !q || `${u.name ?? ''} ${u.email ?? ''}`.toLowerCase().includes(q));
+  const shown = byRecentActivity(users.filter((u) => !q || `${u.name ?? ''} ${u.email ?? ''}`.toLowerCase().includes(q)));
 
   return (
     <div className="flex flex-col gap-3">
