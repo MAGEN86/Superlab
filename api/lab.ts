@@ -11,7 +11,8 @@ import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
  *  POST /api/lab?action=generate&model=…             → one Gemini `generateContent` call (approved users only)
  *  GET  /api/lab?action=config                       → app settings + content (public), { admin, credits } for the user
  *                                                      (the first call of a new user gives the welcome credits)
- *  GET  /api/lab?action=credits                      → { credits } of the signed-in user
+ *  GET  /api/lab?action=credits                      → { credits, gift } of the signed-in user
+ *  POST /api/lab?action=credit-gift-seen {amount}     → the "you got credits!" notice was shown (clears that much gift)
  *  POST /api/lab?action=report                       → 🚩 a child / parent reports a picture or text (Telegram photo to the owner)
  *  POST /api/lab?action=delete-account               → deletes the signed-in user's account and all their data
  *  POST /api/lab?action=hero-created                 → Telegram photo of a new hero to the owner (approved users,
@@ -26,6 +27,9 @@ import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
  *
  * CREDITS: every AI picture costs `config.credits.perImage` credits, taken on the server BEFORE the picture is drawn
  * (atomic `spend_credits`) and given back if drawing fails. Text and read-aloud are free. Not enough → 402.
+ * OWNER GRANTS (admin page add / set up, Telegram +5 / +14 / +30) are also noted as an unseen gift on the profile
+ * (`note_credit_gift`); config / credits return it as `gift` and the app shows "🎉 קיבלתם N קרדיטים!" once, then calls
+ * credit-gift-seen. The welcome gift and refunds of failed pictures are NOT gifts.
  *
  * OPEN MODE (temporary, decided by the owner): while accounts are not configured on the server
  * (no SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY) anyone may use the AI, with tighter limits per visitor
@@ -421,8 +425,31 @@ async function giveWelcomeCredits(user: SessionUser, config: AppConfig, env: Lab
 }
 
 async function creditsOf(user: SessionUser, env: LabEnv, deps: LabDeps): Promise<number | null> {
+  return (await creditState(user, env, deps)).credits;
+}
+
+/**
+ * The balance + owner gifts the user has not seen yet. The gift column comes from a later migration: if it is not
+ * there yet, the balance is read without it (gift 0), so nothing breaks before the migration is run.
+ */
+async function creditState(user: SessionUser, env: LabEnv, deps: LabDeps): Promise<{ credits: number | null; gift: number }> {
+  try {
+    const res = await rest(env, deps, `profiles?id=eq.${encodeURIComponent(user.id)}&select=credits,credit_gift`);
+    if (res.ok) {
+      const row = ((await res.json()) as { credits?: unknown; credit_gift?: unknown }[])[0];
+      const gift = Number(row?.credit_gift);
+      return { credits: typeof row?.credits === 'number' ? row.credits : null, gift: Number.isFinite(gift) && gift > 0 ? gift : 0 };
+    }
+  } catch {
+    // fall back below
+  }
   const profile = await loadProfile(user.id, env, deps);
-  return typeof profile?.credits === 'number' ? profile.credits : null;
+  return { credits: typeof profile?.credits === 'number' ? profile.credits : null, gift: 0 };
+}
+
+/** The owner gave credits: remembered on the profile until the user's app shows the notice. Never fails a grant. */
+async function noteCreditGift(userId: string, amount: number, env: LabEnv, deps: LabDeps): Promise<void> {
+  if (amount > 0) await rpcNumber(env, deps, 'note_credit_gift', { uid: userId, amount });
 }
 
 const isAdminUser = (user: SessionUser | null, env: LabEnv) =>
@@ -643,7 +670,8 @@ async function getConfig(request: Request, env: LabEnv, deps: LabDeps): Promise<
   const config = await loadConfig(env, deps);
   if (user) await giveWelcomeCredits(user, config, env, deps);
   if (user) await noteVisit(user, env, deps);
-  return json(200, { config, admin: isAdminUser(user, env), credits: user ? await creditsOf(user, env, deps) : null });
+  const state = user ? await creditState(user, env, deps) : { credits: null, gift: 0 };
+  return json(200, { config, admin: isAdminUser(user, env), credits: state.credits, gift: state.gift });
 }
 
 const VISIT_EVERY_MS = 30 * 60_000;
@@ -842,6 +870,7 @@ async function grantCredits(request: Request, env: LabEnv, deps: LabDeps): Promi
     await updateProfile(userId, { credit_request_at: requestedAt }, env, deps); // un-claim so the button works again
     return html(500, '😕 משהו השתבש', 'נסו ללחוץ שוב בעוד רגע.');
   }
+  await noteCreditGift(userId, amount, env, deps);
   await logActivity(env, deps, userId, 'credits', `+${amount} · טלגרם · יתרה ${balance}`);
   return html(200, '✅ נוספו קרדיטים!', `${who} קיבל/ה ${amount} קרדיטים. יתרה עכשיו: ${balance}.`);
 }
@@ -849,7 +878,19 @@ async function grantCredits(request: Request, env: LabEnv, deps: LabDeps): Promi
 async function getCredits(request: Request, env: LabEnv, deps: LabDeps): Promise<Response> {
   const user = await sessionUser(request, env, deps);
   if (!user) return json(401, { error: 'sign in first' });
-  return json(200, { credits: await creditsOf(user, env, deps) });
+  return json(200, await creditState(user, env, deps));
+}
+
+/** The app showed "🎉 קיבלתם N קרדיטים!" – clear that much of the unseen gift (a newer grant stays). */
+async function creditGiftSeen(request: Request, env: LabEnv, deps: LabDeps): Promise<Response> {
+  const user = await sessionUser(request, env, deps);
+  if (!user) return json(401, { error: 'sign in first' });
+  const input = await readJsonBody(request);
+  const amount = Math.round(Number(input?.amount));
+  if (!Number.isFinite(amount) || amount <= 0 || amount > 1_000_000) return json(400, { error: 'amount required' });
+  const left = await rpcNumber(env, deps, 'seen_credit_gift', { uid: user.id, amount });
+  if (left === null) return json(502, { error: 'could not save' });
+  return json(200, { gift: Math.max(0, left) });
 }
 
 /** The owner only: returns the admin user, or a 401/403 response. */
@@ -971,9 +1012,14 @@ async function adminAction(action: string, request: Request, env: LabEnv, deps: 
     if (!input || !user || !mode || !Number.isFinite(amount) || Math.abs(amount) > 100_000 || (mode === 'set' && amount < 0)) {
       return json(400, { error: 'user, mode (add / set) and amount required' });
     }
+    // "set" is a gift only by what it adds: the balance before tells how much that is.
+    const before = mode === 'set' ? (await loadProfile(user, env, deps))?.credits : undefined;
     const balance = await rpcNumber(env, deps, mode === 'set' ? 'set_credits' : 'add_credits', { uid: user, amount });
     if (balance === null) return json(502, { error: 'could not save' });
     if (balance < 0) return json(404, { error: 'no such user' });
+    // The kid sees "🎉 קיבלתם N קרדיטים!" next time the app checks (not for the owner's own balance).
+    const added = mode === 'set' ? (typeof before === 'number' ? balance - before : 0) : amount;
+    if (user !== admin.id) await noteCreditGift(user, added, env, deps);
     const what = mode === 'set' ? `נקבע ל-${amount}` : `${amount >= 0 ? '+' : ''}${amount}`;
     await logActivity(env, deps, user, 'credits', `${what} · מנהל · יתרה ${balance}`);
     return json(200, { credits: balance });
@@ -992,6 +1038,7 @@ export async function handleLab(request: Request, env: LabEnv, deps: LabDeps = {
     if (request.method === 'POST' && action === 'generate') return await generate(request, env, deps);
     if (request.method === 'GET' && action === 'config') return await getConfig(request, env, deps);
     if (request.method === 'GET' && action === 'credits') return await getCredits(request, env, deps);
+    if (request.method === 'POST' && action === 'credit-gift-seen') return await creditGiftSeen(request, env, deps);
     if (request.method === 'POST' && action === 'hero-created') return await heroCreated(request, env, deps);
     if (request.method === 'POST' && action === 'report') return await report(request, env, deps);
     if (request.method === 'POST' && action === 'delete-account') return await deleteAccount(request, env, deps);

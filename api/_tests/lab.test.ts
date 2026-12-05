@@ -17,7 +17,7 @@ const ENV: LabEnv = {
 
 interface FakeDb {
   users: Record<string, { id: string; email: string; name: string; provider?: string }>;
-  profiles: Record<string, { approved: boolean; notified_at: string | null; email: string; name: string; credits?: number; welcome_given?: boolean; credit_request_at?: string | null; blocked?: boolean }>;
+  profiles: Record<string, { approved: boolean; notified_at: string | null; email: string; name: string; credits?: number; welcome_given?: boolean; credit_request_at?: string | null; blocked?: boolean; credit_gift?: number }>;
   telegram: { text: string; url: string; urls: string[] }[];
   google: string[];
   activity: { user_id: string; kind: string; detail: string | null; created_at?: string }[];
@@ -90,6 +90,14 @@ function fakeServices(db: FakeDb) {
         p.welcome_given = true;
       }
       return Response.json(p.credits);
+    }
+    const giftRpc = /\/rest\/v1\/rpc\/(note_credit_gift|seen_credit_gift)$/.exec(url)?.[1];
+    if (giftRpc) {
+      const { uid, amount } = JSON.parse(init?.body as string) as { uid: string; amount: number };
+      const p = db.profiles[uid];
+      if (!p) return Response.json(-1);
+      p.credit_gift = Math.max(0, (p.credit_gift ?? 0) + (giftRpc === 'note_credit_gift' ? amount : -amount));
+      return Response.json(p.credit_gift);
     }
     if (url === 'https://db.test/rest/v1/rpc/delete_account') {
       const { uid } = JSON.parse(init?.body as string) as { uid: string };
@@ -413,6 +421,45 @@ describe('lab server – credits', () => {
       '+50 · מנהל · יתרה 50',
     ]);
   });
+
+  it('owner gifts wait as an unseen gift: added or set-up credits only, never the owner’s own', async () => {
+    const user = '11111111-2222-3333-4444-555555555555';
+    const owner = 'owner-1';
+    db.profiles[user] = { approved: true, notified_at: null, email: 'b@test.com', name: 'B', credits: 5 };
+    db.profiles[owner] = { approved: true, notified_at: null, email: 'owner@test.com', name: 'Owner', credits: 0 };
+    const change = (body: unknown) => call('/api/lab?action=admin-credits', 'owner-token', body);
+    await change({ user, mode: 'add', amount: 10 });
+    expect(db.profiles[user].credit_gift).toBe(10);
+    await change({ user, mode: 'add', amount: -3 }); // taking away is not a gift
+    expect(db.profiles[user].credit_gift).toBe(10);
+    await change({ user, mode: 'set', amount: 20 }); // 12 → 20 = +8
+    expect(db.profiles[user].credit_gift).toBe(18);
+    await change({ user, mode: 'set', amount: 2 }); // lower – nothing
+    expect(db.profiles[user].credit_gift).toBe(18);
+    await change({ user: owner, mode: 'add', amount: 50 });
+    expect(db.profiles[owner].credit_gift ?? 0).toBe(0);
+  });
+
+  it('config and credits tell the user about an unseen gift; credit-gift-seen clears only what was shown', async () => {
+    db.profiles['kid-1'] = { ...db.profiles['kid-1'], credits: 20, welcome_given: true, credit_gift: 14 };
+    expect(((await (await call('/api/lab?action=config', 'kid-token')).json()) as Json).gift).toBe(14);
+    expect(await (await call('/api/lab?action=credits', 'kid-token')).json()).toEqual({ credits: 20, gift: 14 });
+    db.profiles['kid-1'].credit_gift = 19; // another +5 arrived while the notice was on screen
+    expect(await (await call('/api/lab?action=credit-gift-seen', 'kid-token', { amount: 14 })).json()).toEqual({ gift: 5 });
+    expect(((await (await call('/api/lab?action=credits', 'kid-token')).json()) as Json).gift).toBe(5);
+    expect((await call('/api/lab?action=credit-gift-seen', undefined, { amount: 5 })).status).toBe(401);
+    expect((await call('/api/lab?action=credit-gift-seen', 'kid-token', { amount: 0 })).status).toBe(400);
+  });
+
+  it('the welcome gift and a refunded picture are not gifts', async () => {
+    db.profiles['kid-1'] = { approved: true, notified_at: null, email: 'kid@test.com', name: 'Noa', credits: 0, welcome_given: false };
+    expect(((await (await call('/api/lab?action=config', 'kid-token')).json()) as Json).gift).toBe(0);
+    db.failGoogle = 'error';
+    await picture();
+    db.failGoogle = undefined;
+    expect(db.profiles['kid-1'].credits).toBe(14);
+    expect(db.profiles['kid-1'].credit_gift ?? 0).toBe(0);
+  });
 });
 
 describe('lab server – asking the owner for more credits', () => {
@@ -441,6 +488,7 @@ describe('lab server – asking the owner for more credits', () => {
     expect(first.status).toBe(200);
     expect(await first.text()).toContain('14');
     expect(db.profiles['kid-1'].credits).toBe(14);
+    expect(db.profiles['kid-1'].credit_gift).toBe(14); // the kid sees "🎉 קיבלתם 14 קרדיטים!" next time
     await open(plus14); // second tap
     await open(db.telegram[0].urls[2]); // another button of the same request
     expect(db.profiles['kid-1'].credits).toBe(14);
@@ -457,6 +505,7 @@ describe('lab server – asking the owner for more credits', () => {
     const plus14 = db.telegram[0].urls[1];
     const pages = await Promise.all([open(plus14), open(plus14), open(plus14)]);
     expect(db.profiles['kid-1'].credits).toBe(14);
+    expect(db.profiles['kid-1'].credit_gift).toBe(14);
     expect(db.activity.filter((a) => a.kind === 'credits' && a.detail?.startsWith('+14'))).toHaveLength(1);
     const texts = await Promise.all(pages.map((p) => p.text()));
     expect(texts.filter((t) => t.includes('נוספו קרדיטים'))).toHaveLength(1);

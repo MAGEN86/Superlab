@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { creditsMissing, currentCredits, loadAppConfig, noCreditsMessage, priceOf, refreshCredits } from './appConfig';
+import { closeGiftNotice, creditsMissing, currentCredits, currentGiftNotice, loadAppConfig, noCreditsMessage, priceOf, refreshCredits } from './appConfig';
 
 const serverSays = (body: unknown) => vi.fn<typeof fetch>().mockImplementation(async () => Response.json(body));
 
@@ -38,5 +38,56 @@ describe('credits on the client', () => {
     vi.stubGlobal('fetch', serverSays({ credits: 4 }));
     await refreshCredits();
     expect(currentCredits()).toBe(4);
+  });
+});
+
+describe('"🎉 קיבלתם N קרדיטים!" – owner gifts on the client', () => {
+  /** The server: config / credits answer with `body`; credit-gift-seen calls are recorded. */
+  const server = (body: unknown) => {
+    const seen: unknown[] = [];
+    const fn = vi.fn<typeof fetch>().mockImplementation(async (input, init) => {
+      if (String(input).includes('credit-gift-seen')) {
+        seen.push(JSON.parse(init?.body as string));
+        return Response.json({ gift: 0 });
+      }
+      return Response.json(body);
+    });
+    vi.stubGlobal('fetch', fn);
+    return seen;
+  };
+
+  afterEach(() => closeGiftNotice());
+
+  it('a gift waiting at start-up opens the notice once and tells the server it was shown', async () => {
+    const seen = server({ config: {}, credits: 19, gift: 14 });
+    await loadAppConfig();
+    expect(currentGiftNotice()).toBe(14);
+    expect(seen).toEqual([{ amount: 14 }]);
+    closeGiftNotice();
+    expect(currentGiftNotice()).toBe(0);
+  });
+
+  it('a gift that arrives while the lab is open shows on the next balance check; two gifts add up', async () => {
+    server({ config: {}, credits: 5, gift: 0 });
+    await loadAppConfig();
+    expect(currentGiftNotice()).toBe(0);
+    const seen = server({ credits: 10, gift: 5 });
+    await refreshCredits();
+    expect(currentCredits()).toBe(10);
+    expect(currentGiftNotice()).toBe(5);
+    server({ credits: 24, gift: 14 });
+    await refreshCredits();
+    expect(currentGiftNotice()).toBe(19);
+    expect(seen).toEqual([{ amount: 5 }]);
+  });
+
+  it('no gift / no accounts → no notice and no call', async () => {
+    const seen = server({ config: {}, credits: null, gift: 7 });
+    await loadAppConfig();
+    expect(currentGiftNotice()).toBe(0);
+    server({ config: {}, credits: 3 }); // an older server without `gift`
+    await loadAppConfig();
+    expect(currentGiftNotice()).toBe(0);
+    expect(seen).toEqual([]);
   });
 });

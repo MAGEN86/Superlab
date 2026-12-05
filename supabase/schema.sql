@@ -351,3 +351,37 @@ begin
 end;
 $$;
 revoke all on function public.handle_new_user() from public, anon, authenticated;
+
+-- ---------- "🎉 קיבלתם N קרדיטים!" – owner gifts the user has not seen yet ----------
+-- The server notes every owner grant (admin page add / set up, Telegram +5 / +14 / +30) here; the app shows the
+-- notice once and then subtracts what it showed (a grant that arrives in between stays for the next notice).
+-- The welcome gift and refunds of failed pictures are never noted. Safe to run again.
+alter table public.profiles add column if not exists credit_gift integer not null default 0;
+alter table public.profiles add column if not exists credit_gift_at timestamptz;
+
+-- Add to the unseen gift. Returns the unseen total (-1 = no such user).
+create or replace function public.note_credit_gift(uid uuid, amount integer)
+returns integer language plpgsql security definer set search_path = public as $$
+declare total integer;
+begin
+  update public.profiles set credit_gift = credit_gift + greatest(0, amount), credit_gift_at = now()
+  where id = uid returning credit_gift into total;
+  return coalesce(total, -1);
+end;
+$$;
+
+-- The notice was shown: take that much off (never below 0). Returns what is still unseen (-1 = no such user).
+create or replace function public.seen_credit_gift(uid uuid, amount integer)
+returns integer language plpgsql security definer set search_path = public as $$
+declare total integer;
+begin
+  update public.profiles set credit_gift = greatest(0, credit_gift - greatest(0, amount))
+  where id = uid returning credit_gift into total;
+  return coalesce(total, -1);
+end;
+$$;
+
+revoke all on function public.note_credit_gift(uuid, integer) from public, anon, authenticated;
+revoke all on function public.seen_credit_gift(uuid, integer) from public, anon, authenticated;
+grant execute on function public.note_credit_gift(uuid, integer) to service_role;
+grant execute on function public.seen_credit_gift(uuid, integer) to service_role;

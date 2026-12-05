@@ -173,6 +173,12 @@ Tests live next to the code they test as `*.test.ts(x)`.
   Telegram to the owner with +5 / +14 / +30 buttons (`grant-credits`, HMAC-signed, valid once per request: an atomic
   claim (PATCH only while `credit_request_at` still holds the request time) – a double-loaded link never adds twice) via
   `profiles.credit_request_at`; at most one request an hour.
+  OWNER GIFT NOTICE: every owner grant (admin page add / set UP – only the added part, never the owner's own balance –
+  and the Telegram buttons) is noted on the profile (`note_credit_gift` → `profiles.credit_gift`, deploy-safe: failures
+  ignored). `config` / `credits` return it as `gift`; the app (`receiveGift` in appConfig.ts) shows the big
+  "🎉 קיבלתם N קרדיטים!" pop-up (ui/CreditGift) once and right away calls `credit-gift-seen` (`seen_credit_gift`
+  subtracts only what was shown). The balance is re-checked when the app returns to the screen and every 2 minutes
+  (`watchCredits`). The welcome gift and refunds of failed pictures are never gifts.
 - ONLY GOOGLE users are let in automatically (and only a Google account can be the owner – `SessionUser.google`).
   Email + password accounts – the Google Play reviewers' test account, created by the owner in Supabase (Authentication →
   Users → Add user, auto-confirm) – sign in via the folded "🧪 כניסה לבודקים" on the sign-in screen and wait for the

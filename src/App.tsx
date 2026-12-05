@@ -8,12 +8,13 @@ import { FloatingDecor } from './components/ui/FloatingDecor';
 import { AccountChip } from './components/ui/AccountChip';
 import { Button3D } from './components/ui/Button3D';
 import { CreditBalance, NoCreditsNotice } from './components/ui/CreditCost';
+import { CreditGiftNotice } from './components/ui/CreditGift';
 import { LabLoader } from './components/ui/LabLoader';
 import { SecretLabBackdrop } from './components/ui/SecretLab';
 import { useAppConfig } from './hooks/useAppConfig';
 import { useHeroes } from './hooks/useHeroes';
 import { generateHero, isMockMode } from './services/aiService';
-import { creditsMissing, isAdmin, refreshCredits } from './services/appConfig';
+import { creditsMissing, isAdmin, refreshCredits, watchCredits } from './services/appConfig';
 import { isOutOfCredits } from './services/providers/types';
 import { notifyHeroCreated } from './services/notices';
 import type { LabUser } from './services/auth';
@@ -99,6 +100,9 @@ export default function App({ account }: AppProps = {}) {
     return () => observer.disconnect();
   }, []);
 
+  // Owner gifts ("🎉 קיבלתם N קרדיטים!") show up soon: the balance is re-checked when the app is back on screen.
+  useEffect(() => watchCredits(), []);
+
   // Every new screen starts at the top (e.g. the coloring page opened from the bottom of the card).
   useEffect(() => {
     window.scrollTo({ top: 0 });
@@ -165,6 +169,7 @@ export default function App({ account }: AppProps = {}) {
   return (
     <div className="relative isolate min-h-screen pb-12">
       <FloatingDecor />
+      <CreditGiftNotice />
       {view.name === 'create' && <SecretLabBackdrop />}
       <header ref={headerRef} className="sticky top-0 z-40 border-b-[3px] pt-[env(safe-area-inset-top)] border-lab-neon/60 bg-lab-night/95 text-white shadow-[0_4px_24px_rgb(34_211_238_/_0.25)] backdrop-blur">
         {/* One row: navigation on the start side, the lab's name in the middle, the user's things on the end side. */}

@@ -12,6 +12,8 @@ let config: AppConfig = DEFAULT_APP_CONFIG;
 let admin = false;
 /** The signed-in user's credits; null = credits are not used here (no accounts / local development). */
 let credits: number | null = null;
+/** Credits the owner gave that the "🎉 קיבלתם N קרדיטים!" notice is showing now (0 = no notice). */
+let giftNotice = 0;
 const listeners = new Set<() => void>();
 const notify = () => listeners.forEach((l) => l());
 
@@ -25,6 +27,22 @@ function setCredits(next: number | null): void {
   if (next === credits) return;
   credits = next;
   notify();
+}
+
+/**
+ * The server says the owner gave credits the user has not seen yet: show the notice (added to one already on screen)
+ * and tell the server right away that this much was shown – so each grant is celebrated once, on one screen.
+ */
+function receiveGift(raw: unknown): void {
+  const amount = typeof raw === 'number' && Number.isFinite(raw) ? Math.round(raw) : 0;
+  if (amount <= 0) return;
+  giftNotice += amount;
+  notify();
+  void fetch(`${LAB_API}?action=credit-gift-seen`, {
+    method: 'POST',
+    headers: { ...authHeaders(), 'Content-Type': 'application/json' },
+    body: JSON.stringify({ amount }),
+  }).catch(() => undefined); // not saved → it is shown once more next time, never lost
 }
 
 const authHeaders = (): Record<string, string> => {
@@ -58,10 +76,11 @@ export async function loadAppConfig(): Promise<void> {
   try {
     const res = await fetch(`${LAB_API}?action=config`, { headers: authHeaders() });
     if (!res.ok) return;
-    const data = (await res.json()) as { config?: unknown; admin?: boolean; credits?: number | null };
+    const data = (await res.json()) as { config?: unknown; admin?: boolean; credits?: number | null; gift?: unknown };
     admin = Boolean(data.admin);
     credits = typeof data.credits === 'number' ? data.credits : null;
     setConfig(normalizeConfig(data.config));
+    if (credits !== null) receiveGift(data.gift);
   } catch {
     // offline / local dev without the server → defaults
   }
@@ -88,6 +107,9 @@ export function noCreditsMessage(missing: number): string {
     : `🪙 חסרים עוד ${missing} קרדיטים בשביל זה. בקשו ממנהל המעבדה להוסיף קרדיטים, או בחרו ספר קצר יותר.`;
 }
 
+/** The title of the owner's-gift notice: "קיבלתם 14 קרדיטים!" / "קיבלתם קרדיט אחד!" */
+export const giftTitle = (amount: number): string => (amount === 1 ? 'קיבלתם קרדיט אחד!' : `קיבלתם ${amount} קרדיטים!`);
+
 export type CreditRequestResult = 'sent' | 'already' | 'failed';
 
 /** "I need more credits" → the lab server sends the owner a Telegram message with quick-add buttons. */
@@ -108,11 +130,40 @@ export async function refreshCredits(): Promise<void> {
   try {
     const res = await fetch(`${LAB_API}?action=credits`, { headers: authHeaders() });
     if (!res.ok) return;
-    const data = (await res.json()) as { credits?: unknown };
+    const data = (await res.json()) as { credits?: unknown; gift?: unknown };
     if (typeof data.credits === 'number') setCredits(data.credits);
+    receiveGift(data.gift);
   } catch {
     // keep the last known balance
   }
+}
+
+/** Credits in the "🎉 קיבלתם N קרדיטים!" notice now (0 = none). */
+export const currentGiftNotice = (): number => giftNotice;
+
+/** The child closed the notice. */
+export function closeGiftNotice(): void {
+  if (giftNotice === 0) return;
+  giftNotice = 0;
+  notify();
+}
+
+const CREDIT_CHECK_EVERY_MS = 2 * 60_000;
+
+/**
+ * Keeps the balance fresh while the lab is open, so an owner's gift shows up soon: when the app comes back to the
+ * screen (tab / TWA reopened) and every 2 minutes while it is visible. Returns stop.
+ */
+export function watchCredits(): () => void {
+  const check = () => {
+    if (document.visibilityState === 'visible') void refreshCredits();
+  };
+  const timer = window.setInterval(check, CREDIT_CHECK_EVERY_MS);
+  document.addEventListener('visibilitychange', check);
+  return () => {
+    window.clearInterval(timer);
+    document.removeEventListener('visibilitychange', check);
+  };
 }
 /** UI hint only – the server checks every admin call itself. */
 export const isAdmin = (): boolean => admin;
