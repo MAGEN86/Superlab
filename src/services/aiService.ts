@@ -8,7 +8,7 @@ import { pickHeroScene } from './heroScene';
 import { buildCharacterBible, buildHeroImagePrompt } from './promptBuilder';
 import { createGeminiProvider } from './providers/gemini';
 import { createOpenAiProvider } from './providers/openai';
-import { isOutOfCredits, type LiveProvider } from './providers/types';
+import { isOutOfCredits, PictureFailedError, pictureFailReason, type LiveProvider } from './providers/types';
 import { hashString, newId } from './random';
 import { softenList, softenText } from './safety';
 import { accountsEnabled, currentAccessToken, LAB_API } from './auth';
@@ -17,7 +17,8 @@ import { loadSettings } from './storage';
 /**
  * Public AI API used by components.
  * Live Mode (Gemini / OpenAI) when keys exist and demo mode is off; otherwise Mock Mode.
- * Live failures fall back step-by-step to Mock output, so the app never breaks.
+ * Live TEXT failures fall back to Mock texts; a failed live PICTURE throws PictureFailedError (the child never gets a
+ * demo emoji drawing instead of the AI picture – and the server refunds the picture's credits).
  */
 
 export type AiProvider = 'gemini' | 'openai' | 'mock';
@@ -144,13 +145,14 @@ export async function generateHero(rawDraft: HeroDraft, options: GenerateHeroOpt
 
   let enhancement: HeroEnhancement = {};
   let imageUrl: string | null = null;
-  let usedMock = !provider;
+  // Demo hero = no live provider (or live pictures switched off and the text fell back too). A real picture never is.
+  const usedMock = !provider;
 
   if (provider) {
     try {
       enhancement = await enhanceHero(provider, draft);
     } catch {
-      usedMock = true;
+      // the mock description / stats below
     }
   } else {
     await wait(options.mockDelayMs ?? 2400);
@@ -169,7 +171,7 @@ export async function generateHero(rawDraft: HeroDraft, options: GenerateHeroOpt
       imageUrl = await compressImage(raw);
     } catch (err) {
       if (isOutOfCredits(err)) throw err;
-      usedMock = true;
+      throw new PictureFailedError(pictureFailReason(err), err);
     }
   }
 
@@ -182,7 +184,7 @@ export async function generateHero(rawDraft: HeroDraft, options: GenerateHeroOpt
     imageUrl: imageUrl ?? mockImage(draft, seed),
     characterBible,
     variant,
-    isMock: usedMock || !enhancement.descriptionHe,
+    isMock: usedMock || (!imageUrl && !enhancement.descriptionHe),
     createdAt: now,
     updatedAt: now,
   };

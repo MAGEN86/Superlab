@@ -15,7 +15,7 @@ import { useAppConfig } from './hooks/useAppConfig';
 import { useHeroes } from './hooks/useHeroes';
 import { generateHero, isMockMode } from './services/aiService';
 import { creditsMissing, isAdmin, refreshCredits, watchCredits } from './services/appConfig';
-import { isOutOfCredits } from './services/providers/types';
+import { isOutOfCredits, pictureFailMessage, PictureFailedError } from './services/providers/types';
 import { notifyHeroCreated } from './services/notices';
 import type { LabUser } from './services/auth';
 import { loadSettings, saveSettings, type AppSettings } from './services/storage';
@@ -129,13 +129,13 @@ export default function App({ account }: AppProps = {}) {
       // Heroes are saved automatically – no "save" button needed.
       if (!save(hero)) setError('😬 אין מקום בגלריה. מחקו גיבור ישן ונסו שוב.');
       else if (!hero.isMock) notifyHeroCreated(hero, options !== undefined);
-      else if (!isMockMode() && hero.isMock) setError('✨ חלק מהקסם לא עבד הפעם, אז השתמשנו בציור הדגמה. אפשר לנסות "ציור חדש".');
       if (viewRef.current.name === 'card') setView({ name: 'card', hero });
       else go({ name: 'card', hero });
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (err) {
       if (isOutOfCredits(err)) setMissingCredits(1);
-      else setError('😅 אופס! משהו השתבש במעבדה. נסו שוב.');
+      // The AI picture failed: an error, never a demo drawing (its credits were given back by the server).
+      else setError(err instanceof PictureFailedError ? pictureFailMessage(err) : '😅 אופס! משהו השתבש במעבדה. נסו שוב.');
     } finally {
       setLoadingEmojis(null);
       void refreshCredits();

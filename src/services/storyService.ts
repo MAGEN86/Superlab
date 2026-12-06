@@ -5,7 +5,7 @@ import { heroArtInput } from './mock/heroArt';
 import { renderSceneImage } from './mock/sceneImage';
 import { mockStoryPlan, type StoryPlan } from './mock/storyTexts';
 import { buildDuoScenePrompt, buildScenePrompt } from './promptBuilder';
-import { isOutOfCredits, isRasterDataUrl, type LiveProvider } from './providers/types';
+import { AiError, isOutOfCredits, isRasterDataUrl, PictureFailedError, pictureFailReason, type LiveProvider } from './providers/types';
 import { hashString, newId } from './random';
 import { containsHebrew, softenText } from './safety';
 
@@ -13,7 +13,8 @@ import { containsHebrew, softenText } from './safety';
  * Illustrated story generation.
  * Live: one text call writes the Hebrew pages + English scene actions, then each page image is
  * generated from the hero's CharacterBible (verbatim) + the page scene, with the hero image as reference.
- * Every page falls back independently to the Mock text / SVG scene.
+ * The text falls back to the Mock plan. A page picture that still fails after its retries stops the whole book with
+ * PictureFailedError – the child never gets demo (emoji) pages instead of AI pictures; failed pictures cost no credits.
  */
 
 export const STORY_INSTRUCTIONS = `You write short illustrated picture-book stories in Hebrew for children aged 4-9.
@@ -37,6 +38,17 @@ export interface StoryOptions {
   onProgress?: (done: number, total: number) => void;
   /** The book's words are ready (before the pictures are drawn) – e.g. to start recording the read-aloud. */
   onText?: (text: { title: string; pages: string[] }) => void;
+  /** Pauses before drawing a failed page again (tests pass short ones). */
+  pictureRetryDelaysMs?: readonly number[];
+}
+
+/** A busy / rate-limited picture is drawn again after a pause (the per-minute quota frees up). */
+export const PICTURE_RETRY_DELAYS_MS = [8_000, 20_000] as const;
+
+/** Worth another try: busy / rate limit / timeout / an answer without a picture. Never: no credits, daily limit. */
+function pictureRetryable(err: unknown): boolean {
+  if (isOutOfCredits(err) || pictureFailReason(err) === 'daily-limit') return false;
+  return !(err instanceof AiError) || err.status === undefined || [408, 429, 500, 502, 503, 504].includes(err.status) || /no image/i.test(err.message);
 }
 
 /** Merges untrusted model JSON into the mock plan page-by-page (invalid pages keep the mock version). */
@@ -167,26 +179,29 @@ export async function generateStory(hero: Hero, rawSettings: StorySettings, opti
   options.onText?.({ title: plan.title, pages: plan.pages.map((p) => p.text) });
   const art = heroArtInput(hero, hero.variant);
   const pages: StoryPage[] = [];
-  let outOfCredits = false;
+  const retryDelays = options.pictureRetryDelaysMs ?? PICTURE_RETRY_DELAYS_MS;
   for (const [i, page] of plan.pages.entries()) {
     const imagePrompt = friend ? buildDuoScenePrompt(hero.characterBible, friend.characterBible, page.scene) : buildScenePrompt(hero.characterBible, page.scene);
     let imageUrl: string | null = null;
-    if (provider?.canGenerateImages && !outOfCredits) {
-      try {
-        const heroRef = isRasterDataUrl(hero.imageUrl) ? hero.imageUrl : undefined;
-        const friendRef = friend && isRasterDataUrl(friend.imageUrl) ? friend.imageUrl : undefined;
-        const raw = await provider.generateImage({
-          prompt: imagePrompt,
-          negativePrompt: hero.characterBible.negativePrompt,
-          aspectRatio: '1:1', // square = fills a whole book page
-          // Two heroes: both pictures, in the order the prompt names them (only when both are real pictures).
-          referenceImage: heroRef,
-          extraReferenceImages: heroRef && friendRef ? [friendRef] : undefined,
-        });
-        imageUrl = await compressImage(raw, 900);
-      } catch (err) {
-        outOfCredits = isOutOfCredits(err);
-        usedMock = true;
+    if (provider?.canGenerateImages) {
+      const heroRef = isRasterDataUrl(hero.imageUrl) ? hero.imageUrl : undefined;
+      const friendRef = friend && isRasterDataUrl(friend.imageUrl) ? friend.imageUrl : undefined;
+      for (let attempt = 0; imageUrl === null; attempt++) {
+        try {
+          const raw = await provider.generateImage({
+            prompt: imagePrompt,
+            negativePrompt: hero.characterBible.negativePrompt,
+            aspectRatio: '1:1', // square = fills a whole book page
+            // Two heroes: both pictures, in the order the prompt names them (only when both are real pictures).
+            referenceImage: heroRef,
+            extraReferenceImages: heroRef && friendRef ? [friendRef] : undefined,
+          });
+          imageUrl = await compressImage(raw, 900);
+        } catch (err) {
+          if (isOutOfCredits(err)) throw err;
+          if (attempt >= retryDelays.length || !pictureRetryable(err)) throw new PictureFailedError(pictureFailReason(err), err);
+          await wait(retryDelays[attempt]);
+        }
       }
     }
     pages.push({

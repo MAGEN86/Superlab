@@ -3,7 +3,7 @@ import { animal, kikiDraft } from '../test/fixtures';
 import type { Hero, StorySettings } from '../types/hero';
 import { generateHero } from './aiService';
 import { mockStoryPlan } from './mock/storyTexts';
-import type { LiveProvider } from './providers/types';
+import { AiError, PictureFailedError, type LiveProvider } from './providers/types';
 import { containsHebrew } from './safety';
 import { bookSpeechTexts, endSpeech, generateStory, parseStoryPlan } from './storyService';
 
@@ -145,20 +145,37 @@ describe('generateStory – Live Mode', () => {
     expect(generateJson).toHaveBeenCalledTimes(1);
   });
 
-  it('falls back per page when an image fails', async () => {
+  it('draws a busy page again after a pause', async () => {
     const hero = await makeHero();
-    const provider: LiveProvider = {
-      name: 'openai',
-      canGenerateImages: true,
-      generateJson: vi.fn().mockRejectedValue(new Error('down')),
-      generateImage: vi.fn().mockResolvedValueOnce('data:image/png;base64,T0s=').mockRejectedValue(new Error('500')),
-    };
-    const story = await generateStory(hero, settings({ pageCount: 3 }), { provider });
-    expect(story.pages[0].imageUrl).toBe('data:image/png;base64,T0s=');
-    expect(story.pages[1].imageUrl.startsWith('data:image/svg+xml')).toBe(true);
-    expect(story.isMock).toBe(true);
+    const generateImage = vi
+      .fn<LiveProvider['generateImage']>()
+      .mockResolvedValueOnce('data:image/png;base64,T0s=')
+      .mockRejectedValueOnce(new AiError('AI request failed (429)', 429))
+      .mockResolvedValue('data:image/png;base64,QUdBSU4=');
+    const provider: LiveProvider = { name: 'gemini', canGenerateImages: true, generateJson: vi.fn().mockResolvedValue('{}'), generateImage };
+    const story = await generateStory(hero, settings({ pageCount: 3 }), { provider, pictureRetryDelaysMs: [0, 0] });
+    expect(generateImage).toHaveBeenCalledTimes(4);
+    expect(story.pages.map((p) => p.imageUrl.startsWith('data:image/svg+xml'))).toEqual([false, false, false]);
     // no reference image for SVG mock heroes
-    expect(vi.mocked(provider.generateImage).mock.calls[0][0].referenceImage).toBeUndefined();
+    expect(generateImage.mock.calls[0][0].referenceImage).toBeUndefined();
+  });
+
+  it('a page that keeps failing stops the book with an error – never demo (emoji) pages', async () => {
+    const hero = await makeHero();
+    const generateImage = vi.fn<LiveProvider['generateImage']>().mockResolvedValueOnce('data:image/png;base64,T0s=').mockRejectedValue(new AiError('x', 503));
+    const provider: LiveProvider = { name: 'openai', canGenerateImages: true, generateJson: vi.fn().mockRejectedValue(new Error('down')), generateImage };
+    const err = await generateStory(hero, settings({ pageCount: 3 }), { provider, pictureRetryDelaysMs: [0, 0] }).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(PictureFailedError);
+    expect(generateImage).toHaveBeenCalledTimes(4); // page 1 + page 2 three times, page 3 never
+  });
+
+  it('the daily limit is not tried again', async () => {
+    const hero = await makeHero();
+    const generateImage = vi.fn<LiveProvider['generateImage']>().mockRejectedValue(new AiError('AI request failed (429): daily picture limit reached', 429));
+    const provider: LiveProvider = { name: 'gemini', canGenerateImages: true, generateJson: vi.fn().mockResolvedValue('{}'), generateImage };
+    const err = await generateStory(hero, settings({ pageCount: 3 }), { provider, pictureRetryDelaysMs: [0, 0] }).catch((e: unknown) => e);
+    expect((err as PictureFailedError).reason).toBe('daily-limit');
+    expect(generateImage).toHaveBeenCalledTimes(1);
   });
 });
 

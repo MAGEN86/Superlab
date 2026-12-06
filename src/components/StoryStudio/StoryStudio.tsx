@@ -6,6 +6,7 @@ import { useAppConfig } from '../../hooks/useAppConfig';
 import { speakableText } from '../../hooks/useSpeech';
 import { creditsMissing, refreshCredits } from '../../services/appConfig';
 import { notifyStoryCreated } from '../../services/notices';
+import { isOutOfCredits, pictureFailMessage, PictureFailedError } from '../../services/providers/types';
 import { liveSpeechAvailable, prefetchAllSpeech } from '../../services/speechService';
 import { loadHeroes, saveStory } from '../../services/storage';
 import { bookSpeechTexts, generateStory } from '../../services/storyService';
@@ -146,8 +147,10 @@ export function StoryStudio({ hero, initialStory, onBack, onSaved }: StoryStudio
       onSaved?.(result);
       setStory(result);
       window.scrollTo({ top: 0, behavior: 'smooth' });
-    } catch {
-      setNotice('😅 אופס! הסיפור התבלבל. נסו שוב.');
+    } catch (err) {
+      // A picture that could not be drawn: an error, never a book of demo (emoji) pages. Failed pictures cost nothing.
+      if (isOutOfCredits(err)) setMissing(1);
+      else setNotice(err instanceof PictureFailedError ? pictureFailMessage(err) : '😅 אופס! הסיפור התבלבל. נסו שוב.');
     } finally {
       bookOpen = true;
       void refreshCredits();

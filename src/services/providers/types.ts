@@ -59,6 +59,38 @@ export function isRasterDataUrl(url: string | undefined): url is string {
 /** The lab server refused a picture: not enough credits (HTTP 402). Never replaced by a mock picture. */
 export const isOutOfCredits = (err: unknown): boolean => err instanceof AiError && err.status === 402;
 
+/** Why an AI picture could not be drawn – picks the message the child sees. */
+export type PictureFailReason = 'daily-limit' | 'busy' | 'no-image';
+
+/**
+ * A live AI picture failed (after its retries). Thrown instead of handing the child a demo (emoji) drawing.
+ * The server gives the credits of a failed picture back, so nothing was paid for it.
+ */
+export class PictureFailedError extends Error {
+  readonly reason: PictureFailReason;
+  constructor(reason: PictureFailReason, cause?: unknown) {
+    super(`AI picture failed (${reason})`, { cause });
+    this.name = 'PictureFailedError';
+    this.reason = reason;
+  }
+}
+
+export function pictureFailReason(err: unknown): PictureFailReason {
+  if (err instanceof AiError) {
+    if (err.status === 429 && /daily/i.test(err.message)) return 'daily-limit';
+    if (/returned no image/i.test(err.message)) return 'no-image';
+  }
+  return 'busy';
+}
+
+/** The Hebrew message for a picture that could not be drawn (credits are never charged for it). */
+export function pictureFailMessage(err: unknown): string {
+  const reason = err instanceof PictureFailedError ? err.reason : pictureFailReason(err);
+  if (reason === 'daily-limit') return '🌙 הגעתם למספר הציורים המקסימלי להיום. נסו שוב מחר! (לא ירדו קרדיטים)';
+  if (reason === 'no-image') return '🎨 ה-AI לא הצליח לצייר את זה הפעם. נסו שוב, אולי עם בחירות קצת אחרות. (לא ירדו קרדיטים)';
+  return '😅 המעבדה עמוסה עכשיו והציור לא הצליח. נסו שוב בעוד דקה. (לא ירדו קרדיטים)';
+}
+
 export class AiError extends Error {
   readonly status?: number;
   constructor(message: string, status?: number) {

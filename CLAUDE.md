@@ -45,7 +45,9 @@ src/
                          applied to the option lists (data/catalog.ts); adminApi = the admin page's server calls
     auth.ts              Supabase Google sign-in, access state (off / signed-out / pending / approved), session token
     cloud.ts             Pull the user's data on sign-in, push every change (RLS-protected tables)
-    aiService.ts         Public AI API; picks Live (Gemini/OpenAI) or Mock; step-by-step fallback to Mock
+    aiService.ts         Public AI API; picks Live (Gemini/OpenAI) or Mock. Live TEXT falls back to Mock texts, but a failed
+                         live PICTURE (hero or story page) throws PictureFailedError → a Hebrew error (pictureFailMessage),
+                         NEVER a demo emoji drawing; the server refunds its credits. Story pages retry busy / 429 twice first
     promptBuilder.ts     Hebrew choices → English CharacterBible; hero / scene / video prompt builders
     heroScene.ts         Variety for the hero picture: pose (from powers / personality), camera angle and setting (from the
                          animals), seeded per draft + variant – the CharacterBible is untouched

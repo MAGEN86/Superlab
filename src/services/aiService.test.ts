@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { kikiDraft } from '../test/fixtures';
 import { activeProvider, generateHero, isMockMode, softenDraft, suggestHeroName } from './aiService';
 import { blendNames, fixFinalLetters } from './mock/heroTexts';
-import type { LiveProvider } from './providers/types';
+import { AiError, pictureFailMessage, PictureFailedError, type LiveProvider } from './providers/types';
 import { containsHebrew } from './safety';
 import { saveSettings } from './storage';
 
@@ -106,16 +106,51 @@ describe('generateHero – Live Mode', () => {
     expect(hero.isMock).toBe(false);
   });
 
-  it('falls back to mock pieces when the API fails (never breaks)', async () => {
+  it('a failed live picture is an error – never a demo (emoji) drawing', async () => {
     const provider: LiveProvider = {
       name: 'openai',
       canGenerateImages: true,
       generateJson: vi.fn().mockRejectedValue(new Error('401')),
-      generateImage: vi.fn().mockRejectedValue(new Error('500')),
+      generateImage: vi.fn().mockRejectedValue(new AiError('AI request failed (503)', 503)),
+    };
+    const err = await generateHero(kikiDraft(), { provider }).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(PictureFailedError);
+    expect((err as PictureFailedError).reason).toBe('busy');
+    expect(pictureFailMessage(err)).toContain('לא ירדו קרדיטים');
+  });
+
+  it('tells apart the daily limit and an answer without a picture', async () => {
+    const failWith = (e: Error) =>
+      generateHero(kikiDraft(), {
+        provider: { name: 'gemini', canGenerateImages: true, generateJson: vi.fn().mockResolvedValue(liveJson), generateImage: vi.fn().mockRejectedValue(e) },
+      }).then(
+        () => null,
+        (x: unknown) => x as PictureFailedError,
+      );
+    expect((await failWith(new AiError('AI request failed (429): {"error":"daily picture limit reached"}', 429)))?.reason).toBe('daily-limit');
+    expect((await failWith(new AiError('Gemini returned no image')))?.reason).toBe('no-image');
+  });
+
+  it('out of credits stays a 402 (the "no credits" notice)', async () => {
+    const provider: LiveProvider = {
+      name: 'gemini',
+      canGenerateImages: true,
+      generateJson: vi.fn().mockResolvedValue(liveJson),
+      generateImage: vi.fn().mockRejectedValue(new AiError('no credits', 402)),
+    };
+    await expect(generateHero(kikiDraft(), { provider })).rejects.toMatchObject({ status: 402 });
+  });
+
+  it('live picture + failed text: mock texts, but it is a real hero (not a demo)', async () => {
+    const provider: LiveProvider = {
+      name: 'gemini',
+      canGenerateImages: true,
+      generateJson: vi.fn().mockRejectedValue(new Error('401')),
+      generateImage: vi.fn().mockResolvedValue('data:image/png;base64,T0s='),
     };
     const hero = await generateHero(kikiDraft(), { provider });
-    expect(hero.isMock).toBe(true);
-    expect(hero.imageUrl.startsWith('data:image/svg+xml')).toBe(true);
+    expect(hero.isMock).toBe(false);
+    expect(hero.imageUrl.startsWith('data:image/svg+xml')).toBe(false);
     expect(hero.description.length).toBeGreaterThan(10);
     expect(hero.characterBible.visualSummary).toContain('parrot');
   });

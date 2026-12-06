@@ -323,7 +323,8 @@ export function StoryBook({ story, hero, friend, onNewStory, onBack }: StoryBook
         {current.imageUrl && (
           <DownloadButton label="הורדת הציור" onDownload={() => downloadImage(current.imageUrl!, `${story.title} - עמוד ${current.pageNumber}`)} />
         )}
-        <ReportButton getReport={() => ({ what: 'story', name: story.title, image: current.imageUrl, page: current.pageNumber })} />
+        {/* Cover / end: the hero's picture (what is drawn there). */}
+        <ReportButton getReport={() => ({ what: 'story', name: story.title, image: current.imageUrl ?? hero.imageUrl, page: current.pageNumber })} />
         {index === last && (
           <>
             {onNewStory && (

@@ -1,5 +1,7 @@
 import type { Hero, Story } from '../types/hero';
 import { accountsEnabled, currentAccessToken, LAB_API } from './auth';
+import { imageToBlob } from './download';
+import { compressImage } from './imageUtils';
 
 /**
  * Tells the lab server about a new hero picture, so the owner gets it on Telegram (with the picture).
@@ -53,10 +55,37 @@ export interface ContentReport {
   page?: number;
 }
 
+const RASTER = /^data:image\/(jpeg|png|webp);base64,/;
+/** The server takes pictures up to ~2 MB of base64 – bigger ones are shrunk first. */
+const MAX_REPORT_PICTURE = 1_900_000;
+
+const blobToDataUrl = (blob: Blob): Promise<string> =>
+  new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(reader.error ?? new Error('read failed'));
+    reader.readAsDataURL(blob);
+  });
+
+/**
+ * The reported picture as a JPEG / PNG the owner's Telegram can show: a drawing in SVG (an old demo hero) is turned
+ * into a PNG, a very big picture is shrunk. undefined = no picture could be made (the report still goes, as text).
+ */
+export async function reportPicture(url: string | undefined): Promise<string | undefined> {
+  if (!url) return undefined;
+  try {
+    let picture = url.startsWith('data:image/svg') ? await blobToDataUrl(await imageToBlob(url)) : url;
+    if (picture.length > MAX_REPORT_PICTURE) picture = await compressImage(picture, 1280, 0.9);
+    return RASTER.test(picture) && picture.length <= MAX_REPORT_PICTURE ? picture : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /** 🚩 Sends a report about AI content to the owner (with the picture). true = it reached the server. */
 export async function reportContent(report: ContentReport, reason: ReportReason): Promise<boolean> {
   const token = currentAccessToken();
-  const image = report.image && /^data:image\/(jpeg|png|webp);base64,/.test(report.image) ? report.image : undefined;
+  const image = await reportPicture(report.image);
   try {
     const res = await fetch(`${LAB_API}?action=report`, {
       method: 'POST',
