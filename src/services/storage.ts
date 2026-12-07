@@ -1,3 +1,4 @@
+import type { Lang } from '../i18n';
 import type { Hero, Story } from '../types/hero';
 import { openIndexedDb, type KvBackend } from './localDb';
 
@@ -27,6 +28,8 @@ export interface AppSettings {
   demoMode: boolean;
   /** Lab sound effects (pops, whooshes, fanfare). */
   sounds: boolean;
+  /** App language (i18n/index.ts). */
+  lang: Lang;
 }
 
 /**
@@ -34,7 +37,7 @@ export interface AppSettings {
  * Israeli Hebrew together with the he-IL language code. There is no voice picker, so an old saved choice is ignored.
  */
 export const DEFAULT_TTS_VOICE = 'Erinome';
-const DEFAULT_SETTINGS: AppSettings = { demoMode: false, sounds: true };
+const DEFAULT_SETTINGS: AppSettings = { demoMode: false, sounds: true, lang: 'he' };
 
 /* ---------- per-user scope + cloud sync hooks ---------- */
 
@@ -300,8 +303,9 @@ export function loadSettings(): AppSettings {
   return { ...DEFAULT_SETTINGS, ...readJson<Partial<AppSettings>>(STORAGE_KEYS.settings, {}) };
 }
 
-export function saveSettings(settings: AppSettings): boolean {
-  return writeJson(STORAGE_KEYS.settings, settings);
+/** Saves only the given settings; the others keep their stored values (e.g. the language set elsewhere). */
+export function saveSettings(changes: Partial<AppSettings>): boolean {
+  return writeJson(STORAGE_KEYS.settings, { ...loadSettings(), ...changes });
 }
 
 /* ---------- Backup to a file ---------- */

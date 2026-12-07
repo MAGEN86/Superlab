@@ -160,7 +160,7 @@ export function StoryStudio({ hero, initialStory, onBack, onSaved }: StoryStudio
 
   const backButton = (
     <Button3D variant="white" onClick={onBack} className="self-start">
-      <ArrowRight className="size-6" aria-hidden />
+      <ArrowRight className="size-6 ltr:-scale-x-100" aria-hidden />
       חזרה
     </Button3D>
   );

@@ -90,7 +90,8 @@ export function AdminPage() {
   };
 
   return (
-    <div className="allow-select flex flex-col gap-5 pb-24">
+    // The owner's page stays Hebrew (and right-to-left) in every app language.
+    <div lang="he" dir="rtl" className="allow-select flex flex-col gap-5 pb-24">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="font-display text-3xl font-black sm:text-4xl">🛡️ דף ניהול</h1>
         <Button3D variant="white" onClick={() => void load()} disabled={loading} aria-label="רענון">

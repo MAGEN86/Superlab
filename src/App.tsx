@@ -19,6 +19,8 @@ import { isOutOfCredits, pictureFailMessage, PictureFailedError } from './servic
 import { notifyHeroCreated } from './services/notices';
 import type { LabUser } from './services/auth';
 import { loadSettings, saveSettings, type AppSettings } from './services/storage';
+import { useT } from './hooks/useLang';
+import { LanguageButton } from './components/ui/LanguageButton';
 import type { Hero, HeroDraft } from './types/hero';
 
 // Heavier screens load on demand (keeps the first load small).
@@ -87,6 +89,7 @@ export default function App({ account }: AppProps = {}) {
   const mock = isMockMode();
   const { announcement } = useAppConfig();
   const showAdmin = Boolean(account) && isAdmin();
+  const t = useT();
 
   // The header's real height (it changes with screen size) → --header-h, used by sticky parts below it.
   const headerRef = useRef<HTMLElement>(null);
@@ -108,9 +111,9 @@ export default function App({ account }: AppProps = {}) {
     window.scrollTo({ top: 0 });
   }, [view.name]);
 
-  const updateSettings = (next: AppSettings) => {
-    saveSettings(next);
-    setSettings(next);
+  const updateSettings = (changes: Partial<AppSettings>) => {
+    saveSettings(changes);
+    setSettings((old) => ({ ...old, ...changes }));
   };
 
   /** options.id = replace that hero; no id = a new hero (also for "keep the old one" copies). */
@@ -174,12 +177,12 @@ export default function App({ account }: AppProps = {}) {
       <header ref={headerRef} className="sticky top-0 z-40 border-b-[3px] pt-[env(safe-area-inset-top)] border-lab-neon/60 bg-lab-night/95 text-white shadow-[0_4px_24px_rgb(34_211_238_/_0.25)] backdrop-blur">
         {/* One row: navigation on the start side, the lab's name in the middle, the user's things on the end side. */}
         <div className="mx-auto grid max-w-7xl grid-cols-[1fr_auto_1fr] items-center gap-1 px-2 py-2 sm:gap-3 sm:px-4">
-          <nav className="flex items-center gap-1 justify-self-start sm:gap-2" aria-label="ניווט ראשי">
-            {navButton('create', 'מעבדה', <span aria-hidden>🧪</span>)}
-            {navButton('gallery', `גלריה (${heroes.length})`, <Images className="size-5" aria-hidden />, String(heroes.length))}
+          <nav className="flex items-center gap-1 justify-self-start sm:gap-2" aria-label={t('nav.main')}>
+            {navButton('create', t('nav.lab'), <span aria-hidden>🧪</span>)}
+            {navButton('gallery', t('nav.gallery', { count: heroes.length }), <Images className="size-5" aria-hidden />, String(heroes.length))}
           </nav>
 
-          <button type="button" onClick={() => go({ name: 'create' })} className="flex min-h-11 min-w-11 items-center justify-center gap-2" aria-label="מעבדת גיבורי-העל – למעבדה">
+          <button type="button" onClick={() => go({ name: 'create' })} className="flex min-h-11 min-w-11 items-center justify-center gap-2" aria-label={t('app.homeLabel')}>
             <motion.span
               aria-hidden
               animate={{ rotate: [0, -12, 12, -6, 0] }}
@@ -189,35 +192,37 @@ export default function App({ account }: AppProps = {}) {
               <FlaskConical className="size-8 text-lab-neon drop-shadow-[0_0_8px_rgb(34_211_238_/_0.8)] sm:size-9" />
             </motion.span>
             <span className="font-display hidden whitespace-nowrap text-2xl font-black text-white drop-shadow-[0_0_10px_rgb(168_85_247_/_0.7)] md:inline lg:text-3xl">
-              מעבדת גיבורי-העל
+              {t('app.title')}
             </span>
           </button>
 
           <div className="flex items-center gap-1 justify-self-end sm:gap-2">
             {mock && (
-              <span className="hidden rounded-full bg-lab-orange/25 px-3 py-1 text-sm font-bold text-orange-200 xl:inline" title="אין מפתחות API – הכל עובד בהדגמה">
-                🎭 מצב הדגמה
+              <span className="hidden rounded-full bg-lab-orange/25 px-3 py-1 text-sm font-bold text-orange-200 xl:inline" title={t('header.demoModeHint')}>
+                {t('header.demoMode')}
               </span>
             )}
             <CreditBalance />
             <button
               type="button"
-              onClick={() => updateSettings({ ...settings, sounds: !settings.sounds })}
+              onClick={() => updateSettings({ sounds: !settings.sounds })}
               aria-pressed={settings.sounds}
-              aria-label={settings.sounds ? 'להשתיק צלילים' : 'להפעיל צלילים'}
-              title={settings.sounds ? 'להשתיק צלילים' : 'להפעיל צלילים'}
+              aria-label={settings.sounds ? t('sound.mute') : t('sound.unmute')}
+              title={settings.sounds ? t('sound.mute') : t('sound.unmute')}
               // Signed in on a phone: sound lives in the account menu (keeps the header one row on narrow phones).
               className={`${account ? 'hidden sm:flex' : 'flex'} size-11 items-center justify-center rounded-2xl border-[3px] border-lab-neon/50 bg-white/10 text-white hover:bg-white/20 sm:size-[52px]`}
             >
               {settings.sounds ? <Volume2 className="size-6" aria-hidden /> : <VolumeX className="size-6 text-white/60" aria-hidden />}
             </button>
+            {/* Signed in on a phone: the language lives in the account menu too. */}
+            <LanguageButton className={account ? 'hidden sm:flex' : 'flex'} />
             {showAdmin && (
               <button
                 type="button"
                 onClick={() => go({ name: 'admin' })}
                 aria-current={view.name === 'admin' ? 'page' : undefined}
-                aria-label="דף ניהול"
-                title="דף ניהול"
+                aria-label={t('nav.admin')}
+                title={t('nav.admin')}
                 className={`hidden size-11 items-center justify-center rounded-2xl border-[3px] sm:flex sm:size-[52px] ${
                   view.name === 'admin' ? 'border-lab-ink bg-lab-yellow text-lab-ink' : 'border-lab-neon/50 bg-white/10 text-white hover:bg-white/20'
                 }`}
@@ -230,7 +235,7 @@ export default function App({ account }: AppProps = {}) {
                 user={account.user}
                 onSignOut={account.onSignOut}
                 sounds={settings.sounds}
-                onToggleSounds={() => updateSettings({ ...settings, sounds: !settings.sounds })}
+                onToggleSounds={() => updateSettings({ sounds: !settings.sounds })}
                 onAdmin={showAdmin ? () => go({ name: 'admin' }) : undefined}
                 canDelete={!showAdmin}
               />
@@ -278,8 +283,8 @@ export default function App({ account }: AppProps = {}) {
         {/* The card's back button always leads to the gallery (a real "back" when we came from there). */}
         {view.name === 'card' && (
           <Button3D variant="white" onClick={() => (previous?.name === 'gallery' ? goBack() : go({ name: 'gallery' }))} className="mb-3">
-            <ArrowRight className="size-6" aria-hidden />
-            חזרה לגלריה
+            <ArrowRight className="size-6 ltr:-scale-x-100" aria-hidden />
+            {t('nav.backToGallery')}
           </Button3D>
         )}
 

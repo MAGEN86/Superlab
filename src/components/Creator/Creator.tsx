@@ -349,7 +349,7 @@ export function Creator({ initial, onLaunch }: CreatorProps) {
       <div className="sticky bottom-[max(0.5rem,env(safe-area-inset-bottom))] z-30 flex items-center justify-between gap-2 rounded-3xl bg-lab-night/85 p-2 shadow-soft backdrop-blur">
         {step > 0 ? (
           <Button3D variant="white" onClick={() => goTo(step - 1)} aria-label="הקודם" className="px-3 sm:px-5">
-            <ArrowRight className="size-6" aria-hidden />
+            <ArrowRight className="size-6 ltr:-scale-x-100" aria-hidden />
             <span className="hidden sm:inline">הקודם</span>
           </Button3D>
         ) : (
@@ -379,7 +379,7 @@ export function Creator({ initial, onLaunch }: CreatorProps) {
             className="gap-1.5 px-4 sm:gap-2 sm:px-6"
           >
             הבא
-            <ArrowLeft className="size-5 sm:size-6" aria-hidden />
+            <ArrowLeft className="size-5 ltr:-scale-x-100 sm:size-6" aria-hidden />
           </Button3D>
         )}
       </div>

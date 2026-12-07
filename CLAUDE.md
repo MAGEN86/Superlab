@@ -36,6 +36,11 @@ Stop after **Milestone 1** and **Milestone 3**: give a short summary + 3–5 ite
 ```
 src/
   config/features.ts     Feature switches (video frozen)
+  i18n/                  App languages: he.ts (source of truth for keys) + en.ts (same keys, type-checked), index.ts
+                         (t / setLang / initLang: <html lang/dir> + title follow the language, saved in settings).
+                         Components use hooks/useLang (useT, useLang); ui/LanguageButton = the 🌐 switch (header + phone
+                         account menu), shown to everyone only when FEATURES.english is on – until then owner + dev only.
+                         Translated so far: header + account menu. Admin page and story books stay Hebrew RTL (dir="rtl").
   types/hero.ts          Core types: Hero, HeroDraft, CharacterBible, Story, StoryPage, VideoClip…
   services/
     storage.ts           Storage helper (+ read-aloud recordings: speechKey / loadSpeech / saveSpeech) (heroes, stories, settings, saved coloring pages) – the ONLY place touching
@@ -236,9 +241,9 @@ Tests live next to the code they test as `*.test.ts(x)`.
   that: Ken Burns pan/zoom on the hero, sparks/energy bursts, a goofy villain silhouette, final zoom-in.
 
 ## UI / design rules
-- Hebrew everywhere. `<html lang="he" dir="rtl">`. Use logical Tailwind utilities
+- Hebrew first, English being added (`src/i18n`): new UI text goes into he.ts + en.ts and is read with `useT()`. `<html lang/dir>` follows the language. Use logical Tailwind utilities
   (`ms-*`, `me-*`, `ps-*`, `pe-*`, `start-*`, `end-*`, `text-start`) – never `ml/mr/pl/pr/left/right`
-  unless intentionally physical. Directional icons (arrows/chevrons) must be mirrored for RTL.
+  unless intentionally physical. Back / next arrows are drawn for RTL and get `ltr:-scale-x-100` so they flip in English.
 - Fonts: `Rubik` (body, `font-sans`) and `Varela Round` (headings, `font-display`), loaded in `index.html`.
 - One color identity for the whole app: "secret lab" – dark night header with neon cyan glow (`lab-night`,
   `lab-neon`), soft lab-purple/cyan background with a faint grid (`lab-mist`), bright `lab-*` accents for buttons.

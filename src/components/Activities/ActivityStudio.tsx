@@ -21,7 +21,7 @@ export function ActivityStudio({ hero, kind, onBack }: ActivityStudioProps) {
     <div className="mx-auto flex max-w-7xl flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Button3D variant="white" onClick={onBack}>
-          <ArrowRight className="size-6" aria-hidden />
+          <ArrowRight className="size-6 ltr:-scale-x-100" aria-hidden />
           חזרה לגיבור
         </Button3D>
         <h2 className="font-display text-3xl font-black">

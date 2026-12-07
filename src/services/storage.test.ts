@@ -77,9 +77,15 @@ describe('storage', () => {
   });
 
   it('stores parent settings with defaults', () => {
-    expect(loadSettings()).toEqual({ demoMode: false, sounds: true });
+    expect(loadSettings()).toEqual({ demoMode: false, sounds: true, lang: 'he' });
     saveSettings({ demoMode: true, sounds: true });
     expect(loadSettings().demoMode).toBe(true);
+  });
+
+  it('saving one setting keeps the others (the language is set apart from sound)', () => {
+    saveSettings({ lang: 'en' });
+    saveSettings({ sounds: false });
+    expect(loadSettings()).toEqual({ demoMode: false, sounds: false, lang: 'en' });
   });
 
   it('reports a failed write instead of throwing (quota exceeded)', () => {

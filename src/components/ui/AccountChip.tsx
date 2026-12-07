@@ -2,8 +2,10 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { LogOut, ShieldCheck, Volume2, VolumeX } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { LabUser } from '../../services/auth';
+import { useT } from '../../hooks/useLang';
 import { ConfirmDialog } from './ConfirmDialog';
 import { DeleteAccountDialogs } from './DeleteAccount';
+import { LanguageButton } from './LanguageButton';
 
 interface AccountChipProps {
   user: LabUser;
@@ -19,13 +21,14 @@ interface AccountChipProps {
 /**
  * The signed-in user in the header: the picture (and the name on wide screens) opens the account menu on every
  * screen – privacy policy, account deletion and sign-out live here (grown-up things, out of the kids' way).
- * Phones also get sound and the admin page in the menu (bigger screens have their own header buttons for those).
+ * Phones also get sound, the language and the admin page in the menu (bigger screens have their own header buttons for those).
  */
 export function AccountChip({ user, onSignOut, sounds, onToggleSounds, onAdmin, canDelete = true }: AccountChipProps) {
   const [menu, setMenu] = useState(false);
   const [asking, setAsking] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const boxRef = useRef<HTMLDivElement>(null);
+  const t = useT();
 
   // Close the menu on Escape or a tap outside it.
   useEffect(() => {
@@ -60,7 +63,7 @@ export function AccountChip({ user, onSignOut, sounds, onToggleSounds, onAdmin, 
           onClick={() => setMenu((m) => !m)}
           aria-expanded={menu}
           aria-haspopup="menu"
-          aria-label={`${user.name} – תפריט`}
+          aria-label={t('account.menu', { name: user.name })}
           className="flex h-11 min-w-11 items-center justify-center gap-2 rounded-2xl border-[3px] border-lab-neon/50 bg-white/10 px-0.5 text-white hover:bg-white/20 sm:h-[52px] sm:min-w-[52px] xl:px-2"
         >
           {picture}
@@ -80,8 +83,9 @@ export function AccountChip({ user, onSignOut, sounds, onToggleSounds, onAdmin, 
               {/* Phones only – bigger screens have header buttons for sound and the admin page. */}
               <button type="button" role="menuitemcheckbox" aria-checked={sounds} onClick={onToggleSounds} className={`${item} sm:hidden`}>
                 {sounds ? <Volume2 className="size-6" aria-hidden /> : <VolumeX className="size-6 text-lab-ink/50" aria-hidden />}
-                {sounds ? 'צלילים: פועלים' : 'צלילים: כבויים'}
+                {sounds ? t('sound.on') : t('sound.off')}
               </button>
+              <LanguageButton look="menu" className={`${item} sm:hidden`} />
               {onAdmin && (
                 <button
                   type="button"
@@ -93,7 +97,7 @@ export function AccountChip({ user, onSignOut, sounds, onToggleSounds, onAdmin, 
                   className={`${item} sm:hidden`}
                 >
                   <ShieldCheck className="size-6" aria-hidden />
-                  דף ניהול
+                  {t('nav.admin')}
                 </button>
               )}
               <button
@@ -106,7 +110,7 @@ export function AccountChip({ user, onSignOut, sounds, onToggleSounds, onAdmin, 
                 className={item}
               >
                 <LogOut className="size-6" aria-hidden />
-                התנתקות
+                {t('account.signOut')}
               </button>
 
               <hr className="mx-2 my-1 border-t-2 border-dashed border-lab-ink/15" />
@@ -114,7 +118,7 @@ export function AccountChip({ user, onSignOut, sounds, onToggleSounds, onAdmin, 
                 <span className="w-6 text-center" aria-hidden>
                   🔒
                 </span>
-                מדיניות פרטיות
+                {t('account.privacy')}
               </a>
               {canDelete && (
                 <button
@@ -129,7 +133,7 @@ export function AccountChip({ user, onSignOut, sounds, onToggleSounds, onAdmin, 
                   <span className="w-6 text-center" aria-hidden>
                     🗑️
                   </span>
-                  מחיקת החשבון
+                  {t('account.delete')}
                 </button>
               )}
             </motion.div>
@@ -141,11 +145,11 @@ export function AccountChip({ user, onSignOut, sounds, onToggleSounds, onAdmin, 
         {asking && (
           <ConfirmDialog
             emoji="👋"
-            title={`להתנתק, ${user.name}?`}
-            text="הגיבורים והספרים שמורים בחשבון ומחכים לכניסה הבאה."
+            title={t('account.signOutTitle', { name: user.name })}
+            text={t('account.signOutText')}
             options={[
               // The dialog adds its own "✋ ביטול" button.
-              { label: '👋 כן, להתנתק', variant: 'orange', onClick: onSignOut },
+              { label: t('account.signOutConfirm'), variant: 'orange', onClick: onSignOut },
             ]}
             onCancel={() => setAsking(false)}
           />

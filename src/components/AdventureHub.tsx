@@ -46,7 +46,7 @@ export function AdventureHub({ hero, onBack }: AdventureHubProps) {
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-5">
       <Button3D variant="white" onClick={onBack} className="self-start">
-        <ArrowRight className="size-6" aria-hidden />
+        <ArrowRight className="size-6 ltr:-scale-x-100" aria-hidden />
         חזרה לגיבור
       </Button3D>
 

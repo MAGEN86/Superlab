@@ -4,7 +4,9 @@ import './index.css';
 import { AuthGate } from './components/AuthGate.tsx';
 import { blockLongPressMenus, blockPinchZoom } from './services/longPress';
 import { registerServiceWorker } from './services/pwa';
+import { initLang } from './i18n';
 
+initLang();
 registerServiceWorker();
 blockLongPressMenus();
 blockPinchZoom();

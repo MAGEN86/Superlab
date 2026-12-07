@@ -250,8 +250,9 @@ export function StoryBook({ story, hero, friend, onNewStory, onBack }: StoryBook
     </Button3D>
   );
 
+  // Every book is written in Hebrew so far: it reads right-to-left (page turns, arrows) in every app language.
   return (
-    <div className="mx-auto flex w-full flex-col gap-3">
+    <div lang="he" dir="rtl" className="mx-auto flex w-full flex-col gap-3">
       <div ref={bookRef} className={`flex flex-col gap-3 ${fullscreen.active ? 'justify-center bg-lab-cream p-4' : ''}`}>
         {/* Toolbar: back · read aloud · page label · fullscreen */}
         {/* One row on phones too: compact buttons, the page label shrinks. */}
