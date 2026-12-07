@@ -129,7 +129,8 @@ export function PuzzleBoard({ hero }: { hero: Hero }) {
       <div className="relative" style={{ width: 'min(100%, calc(100svh - 320px), 620px)', minWidth: 'min(100%, 280px)' }}>
         <div
           dir="ltr"
-          className="grid aspect-square w-full touch-none select-none gap-[3px] overflow-hidden rounded-3xl border-[3px] border-lab-ink bg-lab-ink shadow-pop"
+          // Dragging pieces needs touch-none; once solved nothing moves, so a finger scrolls the page again.
+          className={`grid aspect-square w-full select-none gap-[3px] overflow-hidden rounded-3xl border-[3px] border-lab-ink bg-lab-ink shadow-pop ${solved ? '' : 'touch-none'}`}
           style={{ gridTemplateColumns: `repeat(${size}, minmax(0, 1fr))` }}
           onPointerMove={onMove}
           onPointerUp={onUp}

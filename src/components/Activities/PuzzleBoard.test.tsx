@@ -22,4 +22,23 @@ describe('PuzzleBoard', () => {
     fireEvent.click(second, { detail: 0 });
     expect(screen.getByText(/1 מהלכים/)).toBeInTheDocument();
   });
+
+  it('lets a finger scroll the page over the board once the puzzle is solved', () => {
+    render(<PuzzleBoard hero={hero} />);
+    const board = screen.getByRole('group', { name: /פאזל של/ });
+    expect(board).toHaveClass('touch-none');
+    const tiles = () =>
+      screen.getAllByRole('button', { name: /^חלק/ }).sort((a, b) => Number(a.dataset.pos) - Number(b.dataset.pos));
+    const pieceOf = (el: HTMLElement) => Number(/\d+/.exec(el.getAttribute('aria-label') ?? '')?.[0]) - 1;
+    for (let k = 0; k < 9; k++) {
+      const now = tiles();
+      const pos = now.findIndex((el, i) => pieceOf(el) !== i);
+      if (pos < 0) break;
+      const from = now.findIndex((el) => pieceOf(el) === pos);
+      fireEvent.click(now[pos], { detail: 0 });
+      fireEvent.click(now[from], { detail: 0 });
+    }
+    expect(screen.getByRole('status')).toHaveTextContent('כל הכבוד');
+    expect(board).not.toHaveClass('touch-none');
+  });
 });
