@@ -44,4 +44,4 @@ Pictures and books are made with AI and use credits; new users get a welcome gif
 Available in English and Hebrew.
 
 ## Privacy policy URL
-https://superlab-omega.vercel.app/privacy-en.html
+https://superlab-app.com/privacy-en.html

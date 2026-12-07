@@ -353,7 +353,7 @@ export const he = {
   'book.madeIn': '✨ נוצר במעבדת גיבורי-העל ✨',
   'book.pictureFor': 'איור לעמוד {page}',
   'book.wellDone': 'כל הכבוד, {names}!',
-  'signin.intro': 'כניסה למדענים צעירים בלבד. מתחברים עם חשבון Google, ואחרי אישור – נכנסים למעבדה!',
+  'signin.intro': 'כניסה למדענים צעירים בלבד. מתחברים עם חשבון Google ונכנסים ישר למעבדה!',
   'signin.opening': 'פותחים את Google...',
   'signin.google': 'התחברות עם Google',
   'signin.reviewers': '🧪 כניסה לבודקים (Reviewer sign-in)',

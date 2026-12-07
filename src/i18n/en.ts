@@ -351,7 +351,7 @@ export const en: Record<MessageKey, string> = {
   'book.madeIn': '✨ Made in the Superhero Lab ✨',
   'book.pictureFor': 'Picture for page {page}',
   'book.wellDone': 'Well done, {names}!',
-  'signin.intro': 'Young scientists only. Sign in with a Google account, and once approved – into the lab!',
+  'signin.intro': 'Young scientists only. Sign in with a Google account and step right into the lab!',
   'signin.opening': 'Opening Google...',
   'signin.google': 'Sign in with Google',
   'signin.reviewers': '🧪 Reviewer sign-in',

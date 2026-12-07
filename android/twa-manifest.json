@@ -1,6 +1,6 @@
 {
   "packageId": "com.magen86.superlab",
-  "host": "superlab-omega.vercel.app",
+  "host": "superlab-app.com",
   "name": "מעבדת גיבורי-העל",
   "launcherName": "גיבורי-העל",
   "display": "fullscreen-sticky",
@@ -14,18 +14,18 @@
   "backgroundColor": "#0B1026",
   "enableNotifications": false,
   "startUrl": "/",
-  "iconUrl": "https://superlab-omega.vercel.app/icons/icon-512.png",
-  "maskableIconUrl": "https://superlab-omega.vercel.app/icons/icon-maskable-512.png",
+  "iconUrl": "https://superlab-app.com/icons/icon-512.png",
+  "maskableIconUrl": "https://superlab-app.com/icons/icon-maskable-512.png",
   "splashScreenFadeOutDuration": 300,
   "signingKey": {
     "path": "C:/Users/APTDM/superlab-android-key/superlab-upload.keystore",
     "alias": "superlab"
   },
-  "appVersion": "1.0.1",
-  "appVersionCode": 2,
+  "appVersion": "1.0.2",
+  "appVersionCode": 3,
   "shortcuts": [],
   "generatorApp": "bubblewrap-cli",
-  "webManifestUrl": "https://superlab-omega.vercel.app/manifest.webmanifest",
+  "webManifestUrl": "https://superlab-app.com/manifest.webmanifest",
   "fallbackType": "customtabs",
   "features": {},
   "alphaDependencies": {
@@ -34,7 +34,7 @@
   "enableSiteSettingsShortcut": true,
   "isChromeOSOnly": false,
   "isMetaQuest": false,
-  "fullScopeUrl": "https://superlab-omega.vercel.app/",
+  "fullScopeUrl": "https://superlab-app.com/",
   "minSdkVersion": 24,
   "fingerprints": [
     {

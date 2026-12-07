@@ -29,14 +29,14 @@
 2. **APIs & Services → OAuth consent screen**: סוג **External**, שם האפליקציה "מעבדת גיבורי-העל", מייל תמיכה = המייל שלכם → שמירה.
    (אפשר להשאיר במצב Testing ולהוסיף את המיילים של המשתמשים ב-Test users, או ללחוץ **Publish app**.)
 3. **Credentials → Create credentials → OAuth client ID** → סוג **Web application**:
-   - **Authorized JavaScript origins**: `https://superlab-omega.vercel.app`
+   - **Authorized JavaScript origins**: `https://superlab-app.com`
    - **Authorized redirect URIs**: `https://<Project URL שלכם>/auth/v1/callback`
      (למשל `https://abcd.supabase.co/auth/v1/callback`)
    → **Create** → מעתיקים **Client ID** ו-**Client secret**.
 4. חזרה ל-Supabase → **Authentication → Sign In / Providers → Google** → מפעילים, מדביקים Client ID + Secret → **Save**.
 5. Supabase → **Authentication → URL Configuration**:
-   - **Site URL**: `https://superlab-omega.vercel.app`
-   - **Redirect URLs** → Add: `https://superlab-omega.vercel.app/**` וגם `http://localhost:5173/**`
+   - **Site URL**: `https://superlab-app.com`
+   - **Redirect URLs** → Add: `https://superlab-app.com/**` וגם `http://localhost:5173/**`
 
 ## שלב 3 – בוט טלגרם להתראות
 1. בטלגרם מחפשים **@BotFather** → `/newbot` → שם (למשל "Superlab Gatekeeper") ושם משתמש שמסתיים ב-`bot`.
@@ -78,7 +78,7 @@ Vercel → הפרויקט → **Settings → Environment Variables**. **מוחק
 [console.cloud.google.com](https://console.cloud.google.com) → **Billing → Budgets & alerts → Create budget** – למשל 5$ לחודש עם התראות.
 
 ## שלב 6 – בדיקה
-1. נכנסים ל-https://superlab-omega.vercel.app → **התחברות עם Google** עם ה-`ADMIN_EMAIL` → נכנסים ישר.
+1. נכנסים ל-https://superlab-app.com → **התחברות עם Google** עם ה-`ADMIN_EMAIL` → נכנסים ישר.
 2. מישהו אחר מתחבר → נכנס ישר למעבדה → אתם מקבלים הודעת טלגרם "משתמש חדש נכנס".
 3. משתמש חסום רואה "הכניסה סגורה"; מחזירים אותו בדף הניהול ← משתמשים ← ✅ לאשר.
 

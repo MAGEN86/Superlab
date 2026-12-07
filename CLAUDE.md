@@ -162,7 +162,8 @@ supabase/schema.sql      profiles (approved flag, set only by the server), heroe
                          content), activity (log: server writes AI calls / visits / access, triggers log new creations),
                          admin_overview() / admin_user_stats() / images_today() – service role only
 public/manifest.webmanifest + public/icons/  Installable app (PWA, Hebrew RTL, standalone) – the base of the Google Play app (TWA)
-android/                Google Play app = TWA of the live site (Bubblewrap project, package com.magen86.superlab).
+android/                Google Play app = TWA of the live site https://superlab-app.com (own domain on Vercel; www redirects to it).
+                         Keep superlab-omega.vercel.app serving the site WITHOUT a redirect – app versions ≤ 1.0.1 open it. Bubblewrap project, package com.magen86.superlab.
                          twa-manifest.json is the source of truth (`npx @bubblewrap/cli update` regenerates the project).
                          Build: `gradlew.bat bundleRelease assembleRelease` (JAVA_HOME = Temurin 17), then `sign.ps1` (asks
                          the upload-key password; the keystore lives OUTSIDE the repo in C:/Users/APTDM/superlab-android-key).
