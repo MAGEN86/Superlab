@@ -14,7 +14,8 @@ import { AnimalGrid, type AnimalSlots } from './AnimalGrid';
 import { ColorPicker } from './ColorPicker';
 import { MultiChipPicker } from './MultiChipPicker';
 import type { MessageKey } from '../../i18n';
-import { useT } from '../../hooks/useLang';
+import { useLang, useT } from '../../hooks/useLang';
+import { animalName, personalityName, styleHint, styleLabel } from '../../i18n/options';
 
 interface CreatorProps {
   /** Pre-fill when coming back from the card to edit. */
@@ -40,6 +41,7 @@ const MAX_PICKS = 3;
 
 export function Creator({ initial, onLaunch }: CreatorProps) {
   const t = useT();
+  const lang = useLang();
   const [step, setStep] = useState(0);
   const [direction, setDirection] = useState(1);
   const [animals, setAnimals] = useState<AnimalSlots>(initial?.animals ?? [null, null]);
@@ -150,15 +152,15 @@ export function Creator({ initial, onLaunch }: CreatorProps) {
           <span aria-hidden>{STEPS[step].emoji}</span> {t(STEPS[step].title)}
         </h2>
         {step > 0 && first && second && (
-          <p className="-mt-1 mb-4 flex items-center justify-center gap-2 text-base font-bold text-lab-ink/80 sm:mb-5 sm:text-lg" aria-label={t('creator.yourHero', { a: first.nameHe, b: second.nameHe })}>
+          <p className="-mt-1 mb-4 flex items-center justify-center gap-2 text-base font-bold text-lab-ink/80 sm:mb-5 sm:text-lg" aria-label={t('creator.yourHero', { a: animalName(first, lang), b: animalName(second, lang) })}>
             <span className="flex items-center gap-1 rounded-full bg-lab-mist px-3 py-1" aria-hidden>
-              <span className="text-xl leading-none">{first.emoji}</span> {first.nameHe}
+              <span className="text-xl leading-none">{first.emoji}</span> {animalName(first, lang)}
             </span>
             <span className="font-black text-lab-purple" aria-hidden>
               +
             </span>
             <span className="flex items-center gap-1 rounded-full bg-lab-mist px-3 py-1" aria-hidden>
-              <span className="text-xl leading-none">{second.emoji}</span> {second.nameHe}
+              <span className="text-xl leading-none">{second.emoji}</span> {animalName(second, lang)}
             </span>
           </p>
         )}
@@ -232,8 +234,9 @@ export function Creator({ initial, onLaunch }: CreatorProps) {
                 <div className="grid w-full grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3">
                   {visiblePersonality().map((idea) => {
                     const chosen = traits.includes(idea);
-                    const cut = idea.lastIndexOf(' ');
-                    const emoji = idea.slice(cut + 1);
+                    const shown = personalityName(idea, lang);
+                    const cut = shown.lastIndexOf(' ');
+                    const emoji = shown.slice(cut + 1);
                     const full = !chosen && traits.length >= MAX_TRAITS;
                     return (
                       <motion.button
@@ -253,7 +256,7 @@ export function Creator({ initial, onLaunch }: CreatorProps) {
                         <span className="text-3xl" aria-hidden>
                           {emoji}
                         </span>
-                        <span>{idea.slice(0, cut)}</span>
+                        <span>{shown.slice(0, cut)}</span>
                         {chosen && (
                           <span className="absolute -top-2 -end-2 flex size-6 items-center justify-center rounded-full border-2 border-white bg-lab-yellow text-sm text-lab-ink shadow" aria-hidden>
                             ✓
@@ -338,8 +341,8 @@ export function Creator({ initial, onLaunch }: CreatorProps) {
                       <span className="text-4xl" aria-hidden>
                         {s.emoji}
                       </span>
-                      <span className="text-lg">{s.labelHe}</span>
-                      <span className="hidden text-sm opacity-80 sm:block">{s.hintHe}</span>
+                      <span className="text-lg">{styleLabel(s.id, lang)}</span>
+                      <span className="hidden text-sm opacity-80 sm:block">{styleHint(s.id, lang)}</span>
                     </motion.button>
                   ))}
                 </div>

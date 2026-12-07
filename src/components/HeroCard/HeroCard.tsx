@@ -16,7 +16,8 @@ import { ShareButton } from '../ui/ShareButton';
 import { heroSharePack } from '../../services/share';
 import { HoloCard } from './HoloCard';
 import { StarRating } from '../ui/StarRating';
-import { useT } from '../../hooks/useLang';
+import { useLang, useT } from '../../hooks/useLang';
+import { animalName, heroItemName, personalityText } from '../../i18n/options';
 
 export type HeroActivity = 'story' | 'color' | 'puzzle' | 'maze';
 
@@ -46,6 +47,7 @@ const ACTIVITIES: readonly { id: HeroActivity; emoji: string; cls: string }[] = 
  */
 export function HeroCard({ hero, onActivity, onRegenerate, onEdit }: HeroCardProps) {
   const t = useT();
+  const lang = useLang();
   const { features } = useAppConfig();
   const activities = ACTIVITIES.filter((a) => (a.id === 'story' ? features.story : a.id === 'color' ? features.coloring : true));
   const reduceMotion = useReducedMotion();
@@ -56,8 +58,8 @@ export function HeroCard({ hero, onActivity, onRegenerate, onEdit }: HeroCardPro
     playSound('fanfare');
   }, [hero.id]);
   const tags = [
-    ...hero.powers.map((p) => ({ key: `p-${p}`, text: `${emojiOf(p, POWERS, '🌟')} ${p}`, cls: 'bg-lab-purple text-white' })),
-    ...hero.outfit.map((o) => ({ key: `o-${o}`, text: `${emojiOf(o, OUTFIT, '🎁')} ${o}`, cls: 'bg-lab-sky' })),
+    ...hero.powers.map((p) => ({ key: `p-${p}`, text: `${emojiOf(p, POWERS, '🌟')} ${heroItemName(p, 'power', lang)}`, cls: 'bg-lab-purple text-white' })),
+    ...hero.outfit.map((o) => ({ key: `o-${o}`, text: `${emojiOf(o, OUTFIT, '🎁')} ${heroItemName(o, 'outfit', lang)}`, cls: 'bg-lab-sky' })),
   ];
 
   return (
@@ -73,7 +75,7 @@ export function HeroCard({ hero, onActivity, onRegenerate, onEdit }: HeroCardPro
           {hero.name}
         </h2>
         <p className="text-lg font-bold text-lab-ink/70 sm:text-xl">
-          {a.emoji} {a.nameHe} <span aria-hidden>➕</span> {b.emoji} {b.nameHe}
+          {a.emoji} {animalName(a, lang)} <span aria-hidden>➕</span> {b.emoji} {animalName(b, lang)}
         </p>
       </motion.header>
 
@@ -145,7 +147,7 @@ export function HeroCard({ hero, onActivity, onRegenerate, onEdit }: HeroCardPro
           <h3 className="font-display text-2xl font-black">{t('card.meet', { name: hero.name })}</h3>
           <p className="text-lg leading-relaxed sm:text-xl">{hero.description}</p>
           <p className="w-fit rounded-2xl border-[3px] border-lab-pink bg-lab-pink/10 px-3 py-1 text-lg font-bold">
-            {t('card.personality', { text: hero.personality?.trim() || t('card.defaultPersonality') })}
+            {t('card.personality', { text: personalityText(hero.personality?.trim() ?? '', lang) || t('card.defaultPersonality') })}
           </p>
           {tags.length > 0 && (
             <ul className="flex flex-wrap gap-2" aria-label={t('card.tags')}>

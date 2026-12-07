@@ -1,6 +1,8 @@
 import { motion } from 'framer-motion';
 import { Check } from 'lucide-react';
 import { COLORS, MAX_COLORS } from '../../data/options';
+import { useLang } from '../../hooks/useLang';
+import { colorName } from '../../i18n/options';
 
 interface ColorPickerProps {
   selected: string[];
@@ -9,6 +11,7 @@ interface ColorPickerProps {
 
 /** Up to MAX_COLORS costume colors; picking a 4th replaces the oldest. */
 export function ColorPicker({ selected, onChange }: ColorPickerProps) {
+  const lang = useLang();
   const toggle = (hex: string) => {
     if (selected.includes(hex)) onChange(selected.filter((c) => c !== hex));
     else onChange([...selected, hex].slice(-MAX_COLORS));
@@ -24,8 +27,8 @@ export function ColorPicker({ selected, onChange }: ColorPickerProps) {
             key={color.hex}
             type="button"
             aria-pressed={isOn}
-            aria-label={color.nameHe}
-            title={color.nameHe}
+            aria-label={colorName(color, lang)}
+            title={colorName(color, lang)}
             onClick={() => toggle(color.hex)}
             whileTap={{ scale: 0.9 }}
             animate={{ scale: isOn ? 1.12 : 1 }}

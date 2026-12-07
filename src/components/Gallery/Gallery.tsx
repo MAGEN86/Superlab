@@ -6,7 +6,8 @@ import { downloadHeroImage } from '../../services/download';
 import type { Hero } from '../../types/hero';
 import { DownloadButton } from '../ui/DownloadButton';
 import { Button3D } from '../ui/Button3D';
-import { useT } from '../../hooks/useLang';
+import { useLang, useT } from '../../hooks/useLang';
+import { animalName } from '../../i18n/options';
 
 interface GalleryProps {
   heroes: Hero[];
@@ -19,6 +20,7 @@ interface GalleryProps {
 /** Grid of saved heroes with open / adventure / two-step delete. */
 export function Gallery({ heroes, onOpen, onAdventure, onDelete, onCreate }: GalleryProps) {
   const t = useT();
+  const lang = useLang();
   const { features } = useAppConfig();
   const [confirmId, setConfirmId] = useState<string | null>(null);
 
@@ -65,7 +67,7 @@ export function Gallery({ heroes, onOpen, onAdventure, onDelete, onCreate }: Gal
                 </span>
               </button>
               <p className="truncate text-center text-sm font-bold sm:text-lg">
-                {hero.animals[0].emoji} {hero.animals[0].nameHe} ➕ {hero.animals[1].emoji} {hero.animals[1].nameHe}
+                {hero.animals[0].emoji} {animalName(hero.animals[0], lang)} ➕ {hero.animals[1].emoji} {animalName(hero.animals[1], lang)}
               </p>
               <div className="flex flex-wrap gap-2 sm:flex-nowrap">
                 {features.story && (

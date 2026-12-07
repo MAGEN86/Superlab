@@ -16,7 +16,8 @@ import { CreditCost, NoCreditsNotice } from '../ui/CreditCost';
 import { LabLoader } from '../ui/LabLoader';
 import { StoryBook } from './StoryBook';
 import { FoldPick, IdeaNote, PickTile, type PickItem } from './StoryExtras';
-import { useT } from '../../hooks/useLang';
+import { useLang, useT } from '../../hooks/useLang';
+import { arenaLabel, loadingMessages, toneLabel, villainName } from '../../i18n/options';
 
 /**
  * The read-aloud is recorded WHILE the pictures are drawn, slowly (one page every 10 s, so the voice never takes the
@@ -76,6 +77,7 @@ const VILLAIN_ITEMS: PickItem[] = VILLAIN_IDEAS.map((idea) => {
 /** Story builder: three quick picture questions → a picture book with page turns. */
 export function StoryStudio({ hero, initialStory, onBack, onSaved }: StoryStudioProps) {
   const t = useT();
+  const lang = useLang();
   const [arena, setArena] = useState<StoryArenaId>('future-city');
   const [customArena, setCustomArena] = useState('');
   const [villain, setVillain] = useState('');
@@ -189,7 +191,7 @@ export function StoryStudio({ hero, initialStory, onBack, onSaved }: StoryStudio
         <Question title={t('story.where')}>
           <div className="grid grid-cols-3 gap-2 sm:gap-3">
             {ARENAS.map((a) => (
-              <BigChoice key={a.id} selected={arena === a.id} onClick={() => setArena(a.id)} emoji={a.emoji} label={a.labelHe} />
+              <BigChoice key={a.id} selected={arena === a.id} onClick={() => setArena(a.id)} emoji={a.emoji} label={arenaLabel(a, lang)} />
             ))}
             <BigChoice selected={arena === 'custom'} onClick={() => setArena('custom')} emoji={CUSTOM_ARENA.emoji} label={t('story.otherPlace')} />
           </div>
@@ -209,7 +211,7 @@ export function StoryStudio({ hero, initialStory, onBack, onSaved }: StoryStudio
         <Question title={t('story.kind')}>
           <div className="grid grid-cols-3 gap-2 sm:gap-3">
             {STORY_TONES.map((option) => (
-              <BigChoice key={option.id} selected={tone === option.id} onClick={() => setTone(option.id)} emoji={option.emoji} label={option.labelHe} />
+              <BigChoice key={option.id} selected={tone === option.id} onClick={() => setTone(option.id)} emoji={option.emoji} label={toneLabel(option.id, lang)} />
             ))}
           </div>
         </Question>
@@ -247,7 +249,10 @@ export function StoryStudio({ hero, initialStory, onBack, onSaved }: StoryStudio
         <FoldPick
           addLabel={t('story.addVillain')}
           title={t('story.whoMesses')}
-          items={VILLAIN_ITEMS}
+          items={VILLAIN_ITEMS.map((item) => {
+            const shown = villainName(item.id, lang);
+            return { ...item, label: shown.slice(0, shown.lastIndexOf(' ')) };
+          })}
           selectedId={villain && !customVillain ? villain : null}
           chosen={customVillain ? { id: 'custom', label: villain, emoji: '✏️' } : undefined}
           onSelect={(id) => {
@@ -322,7 +327,7 @@ export function StoryStudio({ hero, initialStory, onBack, onSaved }: StoryStudio
         {progress !== null && (
           <LabLoader
             emojis={friend ? [hero.animals[0].emoji, friend.animals[0].emoji] : [hero.animals[0].emoji, hero.animals[1].emoji]}
-            messages={STORY_LOADING_MESSAGES}
+            messages={loadingMessages(STORY_LOADING_MESSAGES, 'story', lang)}
             centerEmoji="📖"
             note={progress || undefined}
           />

@@ -7,7 +7,8 @@ import type { AnimalChoice, FusionLayout } from '../../types/hero';
 import { playSound } from '../../services/sound';
 import { Flask } from './Flask';
 import { PartIcon, type BodyPart } from './PartIcon';
-import { useT } from '../../hooks/useLang';
+import { useLang, useT } from '../../hooks/useLang';
+import { animalName } from '../../i18n/options';
 
 export type AnimalSlots = [AnimalChoice | null, AnimalChoice | null];
 
@@ -28,6 +29,7 @@ interface AnimalGridProps {
  */
 export function AnimalGrid({ value, onChange, layout, onLayoutChange, onSurprise }: AnimalGridProps) {
   const t = useT();
+  const lang = useLang();
   const [first, second] = value;
   const [customOpen, setCustomOpen] = useState(false);
   const [customText, setCustomText] = useState('');
@@ -74,7 +76,7 @@ export function AnimalGrid({ value, onChange, layout, onLayoutChange, onSurprise
         type="button"
         onClick={() => animal && onChange(index === 0 ? [null, second] : [first, null])}
         aria-label={
-          (animal ? t('common.remove', { label: animal.nameHe }) : t('animal.slotEmpty', { n: index + 1 })) + (part ? ` (${t(`animal.${part}`)})` : '')
+          (animal ? t('common.remove', { label: animalName(animal, lang) }) : t('animal.slotEmpty', { n: index + 1 })) + (part ? ` (${t(`animal.${part}`)})` : '')
         }
         className="relative flex w-28 shrink-0 flex-col items-center gap-0.5 sm:w-32"
       >
@@ -102,7 +104,7 @@ export function AnimalGrid({ value, onChange, layout, onLayoutChange, onSurprise
           className={`line-clamp-2 flex h-6 w-full items-center justify-center text-center text-[11px] leading-3 font-black break-words sm:h-8 sm:text-[13px] sm:leading-4 ${animal ? '' : 'text-lab-ink/50'}`}
           dir="auto"
         >
-          {animal?.nameHe ?? t('animal.slot', { n: index + 1 })}
+          {animal ? animalName(animal, lang) : t('animal.slot', { n: index + 1 })}
         </span>
       </button>
     );
@@ -136,7 +138,7 @@ export function AnimalGrid({ value, onChange, layout, onLayoutChange, onSurprise
               <span className="text-4xl leading-none" aria-hidden>
                 {animal.emoji}
               </span>
-              {animal.nameHe}
+              {animalName(animal, lang)}
               {picked && (
                 <span className="absolute -top-2 -end-2 rounded-full bg-lab-purple p-0.5 text-white">
                   <Check className="size-4" strokeWidth={3} aria-hidden />

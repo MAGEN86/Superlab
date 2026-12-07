@@ -2,7 +2,8 @@ import { Plus } from 'lucide-react';
 import { useState } from 'react';
 import type { LabeledOption } from '../../data/options';
 import { Chip } from '../ui/Chip';
-import { useT } from '../../hooks/useLang';
+import { useLang, useT } from '../../hooks/useLang';
+import { optionName } from '../../i18n/options';
 
 interface MultiChipPickerProps {
   options: readonly LabeledOption[];
@@ -21,6 +22,7 @@ interface MultiChipPickerProps {
 /** Multi-select chips (values are Hebrew labels). Free text is tucked behind a "משהו אחר" chip. */
 export function MultiChipPicker({ options, selected, onChange, addPlaceholder, customEmoji, knownLabels = [], allowCustom = true, max = Infinity }: MultiChipPickerProps) {
   const t = useT();
+  const lang = useLang();
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState('');
   const presetLabels = options.map((o) => o.labelHe);
@@ -52,7 +54,7 @@ export function MultiChipPicker({ options, selected, onChange, addPlaceholder, c
           <Chip
             key={o.id}
             emoji={o.emoji}
-            label={o.labelHe}
+            label={optionName(o, lang)}
             selected={selected.includes(o.labelHe)}
             disabled={full && !selected.includes(o.labelHe)}
             onToggle={() => toggle(o.labelHe)}

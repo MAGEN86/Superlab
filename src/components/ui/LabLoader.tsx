@@ -1,6 +1,8 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { useEffect, useState } from 'react';
 import { LOADING_MESSAGES } from '../../data/options';
+import { useLang } from '../../hooks/useLang';
+import { loadingMessages } from '../../i18n/options';
 
 interface LabLoaderProps {
   emojis: [string, string];
@@ -16,7 +18,9 @@ interface LabLoaderProps {
 const MESSAGE_MS = 3200;
 
 /** Full-screen fun loading state: two animals swirl into a test tube while messages rotate. */
-export function LabLoader({ emojis, messages = LOADING_MESSAGES, note, centerEmoji = '🧪' }: LabLoaderProps) {
+export function LabLoader({ emojis, messages: given, note, centerEmoji = '🧪' }: LabLoaderProps) {
+  const lang = useLang();
+  const messages = given ?? loadingMessages(LOADING_MESSAGES, 'hero', lang);
   const [index, setIndex] = useState(0);
 
   useEffect(() => {
