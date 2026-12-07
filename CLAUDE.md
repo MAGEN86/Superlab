@@ -70,6 +70,7 @@ src/
                          The paid AI line art is saved per hero (storage `coloring`) so each hero pays only once.
     lineArt.ts           Pure image algorithms (edges, dark-line extraction, thicken, cleanup) – unit tested
     fill.ts              Tap-to-color bucket fill (walls from the original line art)
+    puzzle.ts            Hero puzzle logic (shuffle with no piece in place, swap, solved) – free, no AI / credits
     notices.ts           notifyHeroCreated / notifyStoryCreated: after a real (non-demo) hero / book, fire-and-forget POST
                          to /api/lab?action=hero-created / story-created → Telegram photo to the owner (published site only).
                          reportContent: "🚩 דיווח" (ui/ReportButton on the hero card, book and coloring page) → action=report
@@ -104,9 +105,10 @@ src/
                          No live preview (emoji sketches looked bad) – keep it that way.
     HeroCard/            Hero reveal: Hebrew name ABOVE a holographic tilting collectible card (HoloCard: foil, glare,
                          rarity + stats footer under the picture – never over it), activity tiles
-                         (📖 סיפור / 🖍️ דף צביעה) + small download / redraw / edit. Heroes auto-save (no badge).
+                         (📖 סיפור / 🖍️ דף צביעה / 🧩 פאזל) + small download / redraw / edit. Heroes auto-save (no badge).
                          Redraw / edit always ask first (ui/ConfirmDialog): keep the old hero as a copy, or replace.
-    Activities/          ActivityStudio → ColoringBoard (tap-to-color on screen, print, download)
+    Activities/          ActivityStudio → ColoringBoard (tap-to-color on screen, print, download) or PuzzleBoard (🧩 the hero
+                         picture in 3×3 / 4×4 / 5×5 pieces: tap two to swap or drag; placed pieces lock; grid is dir=ltr)
     Gallery/             Saved heroes grid
     StoryStudio/         Story form (8 places + "מקום אחר" in 3×3, 6 story kinds in 3×2; length 3 / 5 / 10 pages). Optional extras
                          (StoryExtras: FoldPick / IdeaNote) start as buttons → a tile grid → only the choice stays on screen

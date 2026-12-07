@@ -39,7 +39,7 @@ type View =
   | { name: 'card'; hero: Hero }
   | { name: 'gallery' }
   | { name: 'adventure'; hero: Hero }
-  | { name: 'activity'; hero: Hero }
+  | { name: 'activity'; hero: Hero; kind: 'color' | 'puzzle' }
   | { name: 'admin' };
 
 function toDraft(hero: Hero): HeroDraft {
@@ -287,7 +287,7 @@ export default function App({ account }: AppProps = {}) {
           <HeroCard
             hero={view.hero}
             onActivity={(activity) =>
-              go(activity === 'story' ? { name: 'adventure', hero: view.hero } : { name: 'activity', hero: view.hero })
+              go(activity === 'story' ? { name: 'adventure', hero: view.hero } : { name: 'activity', hero: view.hero, kind: activity })
             }
             onRegenerate={(mode) =>
               runGeneration(toDraft(view.hero), { id: mode === 'replace' ? view.hero.id : undefined, variant: view.hero.variant + 1 })
@@ -308,7 +308,7 @@ export default function App({ account }: AppProps = {}) {
 
         <Suspense fallback={<ScreenLoading />}>
           {view.name === 'activity' && (
-            <ActivityStudio hero={view.hero} onBack={goBack} />
+            <ActivityStudio hero={view.hero} kind={view.kind} onBack={goBack} />
           )}
 
           {view.name === 'admin' && showAdmin && <AdminPage />}
