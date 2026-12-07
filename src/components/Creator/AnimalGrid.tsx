@@ -1,4 +1,4 @@
-import { motion, useReducedMotion } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { ArrowLeftRight, Check } from 'lucide-react';
 import { useId, useState } from 'react';
 import { visibleAnimals } from '../../data/catalog';
@@ -52,7 +52,6 @@ export function AnimalGrid({ value, onChange, layout, onLayoutChange, onSurprise
     setCustomOpen(false);
   };
 
-  const ready = Boolean(first && second);
   /** Which part this flask's animal gives: the head, the body, or null when the AI decides. */
   const partOf = (index: 0 | 1): BodyPart | null => {
     if (layout === 'free') return null;
@@ -61,8 +60,8 @@ export function AnimalGrid({ value, onChange, layout, onLayoutChange, onSurprise
 
   /**
    * A lab flask: the chosen animal floats in the colored liquid; empty = a faint paw print waiting.
-   * Once both are chosen, a picture badge on its corner shows its part (a creature with the head or the body lit) –
-   * readable without reading.
+   * A picture badge on its corner ALWAYS shows its part (a creature with the head or the body lit), even before an
+   * animal is chosen – readable without reading.
    */
   const slot = (animal: AnimalChoice | null, index: 0 | 1) => {
     const part = partOf(index);
@@ -71,7 +70,9 @@ export function AnimalGrid({ value, onChange, layout, onLayoutChange, onSurprise
       <button
         type="button"
         onClick={() => animal && onChange(index === 0 ? [null, second] : [first, null])}
-        aria-label={animal ? `הסר את ${animal.nameHe}${ready && part ? ` (${PART_LABEL[part]})` : ''}` : `חיה ${index + 1} – עוד לא נבחרה`}
+        aria-label={
+          (animal ? `הסר את ${animal.nameHe}` : `חיה ${index + 1} – עוד לא נבחרה`) + (part ? ` (${PART_LABEL[part]})` : '')
+        }
         className="relative flex w-28 shrink-0 flex-col items-center gap-0.5 sm:w-32"
       >
         <Flask emoji={animal?.emoji ?? null} tone={tone} active={activeSlot === index} small />
@@ -79,14 +80,14 @@ export function AnimalGrid({ value, onChange, layout, onLayoutChange, onSurprise
           The head / body badge sits in the empty corner beside the flask's narrow neck, on the tray's OUTER side
           (right flask → right corner, left flask → left corner): it never covers the liquid or the animal.
         */}
-        {ready && part && (
+        {part && (
           <motion.span
             key={`${layout}-${index}`}
             initial={{ scale: 0.4, rotate: -20, opacity: 0 }}
             animate={{ scale: 1, rotate: 0, opacity: 1 }}
             transition={{ type: 'spring', stiffness: 420, damping: 18 }}
-            className={`absolute top-0 block size-10 overflow-hidden rounded-full border-2 bg-white shadow-sm sm:size-11 ${index === 0 ? 'start-0' : 'end-0'} ${
-              tone === 'cyan' ? 'border-cyan-300' : 'border-pink-300'
+            className={`absolute top-0 block size-10 overflow-hidden rounded-full bg-white shadow-md ring-2 sm:size-11 ${index === 0 ? 'start-0' : 'end-0'} ${
+              tone === 'cyan' ? 'ring-cyan-400/70' : 'ring-pink-400/70'
             }`}
             aria-hidden
           >
@@ -186,22 +187,17 @@ export function AnimalGrid({ value, onChange, layout, onLayoutChange, onSurprise
         <div className="flex items-center gap-3 rounded-3xl border-[3px] border-lab-ink/15 bg-white/90 px-3 pt-1.5 pb-0.5 shadow-soft backdrop-blur sm:gap-5 sm:px-5">
           {slot(first, 0)}
           {/*
-            Between the flasks: swap (head ⇄ body) and the dice (two random animals). The swap button's place is kept
-            (invisible) until both animals are chosen, and the dice never changes size – nothing moves.
+            Between the flasks: swap (head ⇄ body – works even before the animals are chosen, like the badges) and the
+            dice (two random animals). Fixed sizes – nothing moves.
           */}
           <div className="flex w-12 shrink-0 flex-col items-center gap-1">
             <motion.button
               type="button"
               onClick={swap}
-              disabled={!ready}
-              tabIndex={ready ? undefined : -1}
-              aria-hidden={!ready || undefined}
               whileTap={{ rotate: 180, scale: 0.9 }}
               aria-label="להחליף בין הראש לגוף"
               title="להחליף בין הראש לגוף"
-              className={`flex size-11 items-center justify-center rounded-full border-[3px] border-lab-ink bg-lab-purple text-white shadow-pop-sm transition-opacity ${
-                ready ? 'opacity-100' : 'pointer-events-none opacity-0'
-              }`}
+              className="flex size-11 items-center justify-center rounded-full border-[3px] border-lab-ink bg-lab-purple text-white shadow-pop-sm"
             >
               <ArrowLeftRight className="size-6" strokeWidth={3} aria-hidden />
             </motion.button>
@@ -230,85 +226,68 @@ export function AnimalGrid({ value, onChange, layout, onLayoutChange, onSurprise
 
 type BodyPart = 'head' | 'body';
 const PART_LABEL: Record<BodyPart, string> = { head: 'ראש', body: 'גוף' };
-/** Per flask color: lit-part gradient (light → deep), its outline, and the badge's pale background wash. */
+/** Per flask color: the lit part's gradient (light → deep) and the badge's pale background wash. */
 const PART_TONES = {
-  cyan: { light: '#a5f3fc', deep: '#06b6d4', edge: '#0e7490', wash: '#cffafe' },
-  pink: { light: '#fbcfe8', deep: '#ec4899', edge: '#9d174d', wash: '#fce7f3' },
+  cyan: { light: '#67e8f9', deep: '#0891b2', wash: '#ecfeff' },
+  pink: { light: '#f9a8d4', deep: '#db2777', wash: '#fdf2f8' },
 } as const;
-
-const STAR = 'M0 -4 L1 -1 L4 0 L1 1 L0 4 L-1 1 L-4 0 L-1 -1 Z';
+/** The part this animal does NOT give: a quiet grey silhouette. */
+const PART_OFF = '#d3dae5';
 
 /**
- * A soft, light badge: a cute four-legged creature on a pale wash of the flask's color. The part this animal gives
- * (head or body) is filled in the flask's color with a shine and twinkling stars; the other part is a faint dashed
- * outline – a child sees "this animal is the head" without reading.
+ * A clean icon-style badge: a side-view four-legged creature as one flat silhouette (no outlines – the shapes merge).
+ * The part this animal gives (head + chest, or body + legs + tail) is filled with the flask's color gradient and a
+ * soft glow; the other part stays a light grey silhouette – a child sees "this animal is the head" without reading.
  */
 function PartIcon({ part, tone }: { part: BodyPart; tone: keyof typeof PART_TONES }) {
   const id = useId().replace(/:/g, '');
-  const reduceMotion = useReducedMotion();
   const t = PART_TONES[tone];
-  const lit = { fill: `url(#lit-${id})`, stroke: t.edge, strokeWidth: 2 };
-  const dim = { fill: '#ffffff', stroke: '#a5b4fc', strokeWidth: 1.6, strokeDasharray: '2.5 2' };
-  const head = part === 'head' ? lit : dim;
-  const body = part === 'body' ? lit : dim;
-  const stars: [number, number, number][] = part === 'head' ? [[50, 11, 1], [14, 24, 0.75]] : [[52, 48, 1], [11, 38, 0.75]];
+  const lit = `url(#lit-${id})`;
+  const headFill = part === 'head' ? lit : PART_OFF;
+  const bodyFill = part === 'body' ? lit : PART_OFF;
+  const glow = { filter: `url(#glow-${id})` };
 
   return (
-    // Cropped viewBox: the creature fills the small badge.
-    <svg viewBox="4 1 56 58" className="block size-full" aria-hidden>
+    <svg viewBox="-1.5 -3 66 66" className="block size-full" aria-hidden>
       <defs>
-        <radialGradient id={`bg-${id}`} cx="0.5" cy="0.45" r="0.65">
+        <radialGradient id={`bg-${id}`} cx="0.5" cy="0.4" r="0.7">
           <stop offset="0" stopColor="#ffffff" />
           <stop offset="1" stopColor={t.wash} />
         </radialGradient>
-        <linearGradient id={`lit-${id}`} x1="0" y1="0" x2="0" y2="1">
+        {/* userSpaceOnUse: one continuous gradient across all the shapes of the lit part */}
+        <linearGradient id={`lit-${id}`} gradientUnits="userSpaceOnUse" x1="10" y1="6" x2="54" y2="56">
           <stop offset="0" stopColor={t.light} />
           <stop offset="1" stopColor={t.deep} />
         </linearGradient>
+        <filter id={`glow-${id}`} x="-30%" y="-30%" width="160%" height="160%">
+          <feDropShadow dx="0" dy="1.2" stdDeviation="1.4" floodColor={t.deep} floodOpacity="0.45" />
+        </filter>
       </defs>
-      <rect x="0" y="0" width="64" height="64" fill={`url(#bg-${id})`} />
+      <rect x="-2" y="-4" width="68" height="68" fill={`url(#bg-${id})`} />
+      <ellipse cx="35" cy="55.5" rx="21" ry="2.2" fill="#0b1026" fillOpacity="0.08" />
 
-      {/* body: tail, legs, round belly (drawn first – the head sits on top) */}
-      <g {...body} strokeLinejoin="round" strokeLinecap="round">
-        <path d="M45 39 C52 38 55 32 51 28" fill="none" strokeWidth={part === 'body' ? 3 : 1.6} stroke={part === 'body' ? t.deep : '#a5b4fc'} />
-        <rect x="19" y="44" width="5.5" height="10" rx="2.75" />
-        <rect x="25.5" y="44" width="5.5" height="10" rx="2.75" />
-        <rect x="33" y="44" width="5.5" height="10" rx="2.75" />
-        <rect x="39.5" y="44" width="5.5" height="10" rx="2.75" />
-        <ellipse cx="32" cy="40.5" rx="15.5" ry="8.5" />
+      {/* body: tail, legs, torso (drawn first – the head and chest sit on top) */}
+      <g fill={bodyFill} style={part === 'body' ? glow : undefined}>
+        <path d="M50 35 C57 34 59 28 57 20" fill="none" stroke={bodyFill} strokeWidth="4.2" strokeLinecap="round" />
+        <rect x="23.5" y="39" width="5.4" height="15" rx="2.7" />
+        <rect x="30.5" y="39" width="5.4" height="15" rx="2.7" />
+        <rect x="40" y="39" width="5.4" height="15" rx="2.7" />
+        <rect x="46.6" y="39" width="5.4" height="15" rx="2.7" />
+        <rect x="22" y="28.5" width="32" height="16" rx="8" />
       </g>
-      {part === 'body' && <ellipse cx="25" cy="37" rx="5" ry="1.8" transform="rotate(-12 25 37)" fill="white" fillOpacity="0.6" />}
 
-      {/* head with round ears */}
-      <g {...head}>
-        <circle cx="23.5" cy="13.5" r="4.3" />
-        <circle cx="40.5" cy="13.5" r="4.3" />
-        <circle cx="32" cy="21.5" r="10" />
+      {/* head + neck + chest: ear, skull, snout */}
+      <g fill={headFill} style={part === 'head' ? glow : undefined}>
+        <path d="M14.5 15.5 C14.5 10 16.5 6 19.5 4 C22.5 7 24.8 11 25 16 Z" />
+        <path d="M14 25 C17 22 22 21 25 24 L32 30 C34 33 33 39 29 41 C25 42.5 21.5 40 20 36 Z" />
+        <circle cx="19.5" cy="20" r="8.5" />
+        <ellipse cx="10.5" cy="23.5" rx="6.2" ry="4.6" />
       </g>
-      {part === 'head' && (
-        <g>
-          <ellipse cx="27" cy="16.5" rx="3.2" ry="1.7" transform="rotate(-30 27 16.5)" fill="white" fillOpacity="0.6" />
-          <circle cx="28" cy="21" r="2.6" fill="white" />
-          <circle cx="36" cy="21" r="2.6" fill="white" />
-          <circle cx="28.6" cy="21.5" r="1.3" fill="#0b1026" />
-          <circle cx="36.6" cy="21.5" r="1.3" fill="#0b1026" />
-          <circle cx="25.5" cy="25.5" r="1.6" fill="#f472b6" fillOpacity="0.7" />
-          <circle cx="38.5" cy="25.5" r="1.6" fill="#f472b6" fillOpacity="0.7" />
-          <path d="M29.5 26 Q32 28.5 34.5 26" fill="none" stroke="#0b1026" strokeWidth="1.3" strokeLinecap="round" />
-        </g>
-      )}
-
-      {/* sparkles next to the lit part */}
-      {stars.map(([x, y, s], i) => (
-        <g key={i} transform={`translate(${x} ${y}) scale(${s})`}>
-          <motion.path
-            d={STAR}
-            fill="#facc15"
-            animate={reduceMotion ? undefined : { opacity: [0.3, 1, 0.3], scale: [0.7, 1.1, 0.7] }}
-            transition={{ duration: 1.8, repeat: Infinity, delay: i * 0.6, ease: 'easeInOut' }}
-          />
-        </g>
-      ))}
+      {/* face details: eye, nose and the inner ear (same on both – only their color changes) */}
+      <circle cx="16.2" cy="18.3" r="1.7" fill={part === 'head' ? '#0b1026' : '#9aa5b5'} />
+      <circle cx="5.2" cy="22.4" r="1.6" fill={part === 'head' ? '#0b1026' : '#9aa5b5'} />
+      {part === 'head' && <ellipse cx="17" cy="14.5" rx="3.6" ry="1.6" transform="rotate(-25 17 14.5)" fill="white" fillOpacity="0.55" />}
+      {part === 'body' && <rect x="27" y="31" width="20" height="3" rx="1.5" fill="white" fillOpacity="0.45" />}
     </svg>
   );
 }

@@ -97,7 +97,7 @@ src/
     Creator/             Powers, wear and gear: at most 3 each (MultiChipPicker `max`). "Secret lab" look (ui/SecretLab: dark neon backdrop + door sign). 6-step wizard (animals → powers → wear + colors → weapons & gadgets → personality (always
                          shown, own step) → name & style) with "פרופסור ינשופי" tips (ui/LabGuide); AnimalGrid: the two flasks float in a sticky
                          tray at the bottom (above "הבא") while scrolling the animals, with ⇄ (swap head / body) and
-                         🎲 (two random animals – the only "surprise me") between them; head / body = a light
+                         🎲 (two random animals – the only "surprise me") between them; head / body = an always-shown light
                          round badge in the empty corner beside each flask's neck (PartIcon: the head or the body
                          filled in the flask's color). The tray has a FIXED size (fixed slot widths, 2-line names). No "AI decides"
                          button any more (`free` layout is kept for old heroes only).
