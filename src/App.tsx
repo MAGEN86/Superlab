@@ -39,7 +39,7 @@ type View =
   | { name: 'card'; hero: Hero }
   | { name: 'gallery' }
   | { name: 'adventure'; hero: Hero }
-  | { name: 'activity'; hero: Hero; kind: 'color' | 'puzzle' }
+  | { name: 'activity'; hero: Hero; kind: 'color' | 'puzzle' | 'maze' }
   | { name: 'admin' };
 
 function toDraft(hero: Hero): HeroDraft {

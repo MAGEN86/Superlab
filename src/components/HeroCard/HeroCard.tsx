@@ -17,7 +17,7 @@ import { heroSharePack } from '../../services/share';
 import { HoloCard } from './HoloCard';
 import { StarRating } from '../ui/StarRating';
 
-export type HeroActivity = 'story' | 'color' | 'puzzle';
+export type HeroActivity = 'story' | 'color' | 'puzzle' | 'maze';
 
 interface HeroCardProps {
   hero: Hero;
@@ -36,6 +36,7 @@ const ACTIVITIES: readonly { id: HeroActivity; emoji: string; label: string; hin
   { id: 'story', emoji: '📖', label: 'סיפור', hint: 'ספר מאויר עם הגיבור', cls: 'bg-lab-pink text-white' },
   { id: 'color', emoji: '🖍️', label: 'דף צביעה', hint: 'לצבוע במסך או להדפיס', cls: 'bg-lab-yellow' },
   { id: 'puzzle', emoji: '🧩', label: 'פאזל', hint: 'להרכיב את הגיבור מחדש', cls: 'bg-lab-sky' },
+  { id: 'maze', emoji: '🌀', label: 'מבוך', hint: 'למצוא את הדרך החוצה', cls: 'bg-lab-green text-white' },
 ];
 
 /**
@@ -99,7 +100,7 @@ export function HeroCard({ hero, onActivity, onRegenerate, onEdit }: HeroCardPro
       {/* What next? */}
       <section className="flex w-full max-w-4xl flex-col gap-3" aria-label="מה עושים עם הגיבור?">
         <h3 className="font-display text-center text-2xl font-black sm:text-3xl">🎉 מה עושים עכשיו עם {hero.name}?</h3>
-        <div className={`grid gap-3 sm:gap-4 ${activities.length > 2 ? 'grid-cols-3' : activities.length > 1 ? 'grid-cols-2' : 'grid-cols-1'}`}>
+        <div className={`grid gap-3 sm:gap-4 ${activities.length > 3 ? 'grid-cols-2 md:grid-cols-4' : activities.length > 2 ? 'grid-cols-3' : activities.length > 1 ? 'grid-cols-2' : 'grid-cols-1'}`}>
           {activities.map((act, i) => (
             <motion.button
               key={act.id}
