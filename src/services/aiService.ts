@@ -1,3 +1,4 @@
+import { getLang, type Lang } from '../i18n';
 import type { Hero, HeroDraft } from '../types/hero';
 import { enhanceHero, type HeroEnhancement } from './heroEnhancer';
 import { compressImage } from './imageUtils';
@@ -134,13 +135,16 @@ export interface GenerateHeroOptions {
   mockDelayMs?: number;
   /** Override the provider (tests). `null` forces Mock Mode. Defaults to the configured provider. */
   provider?: LiveProvider | null;
+  /** The hero's language (its bio and default name). Defaults to the app language. */
+  lang?: Lang;
 }
 
 export async function generateHero(rawDraft: HeroDraft, options: GenerateHeroOptions = {}): Promise<Hero> {
   const variant = options.variant ?? 0;
   const softened = softenDraft(rawDraft);
   const seed = draftSeed(softened, variant);
-  const draft: HeroDraft = { ...softened, name: softened.name.trim() || defaultHeroName(softened.animals) };
+  const lang = options.lang ?? getLang();
+  const draft: HeroDraft = { ...softened, name: softened.name.trim() || defaultHeroName(softened.animals, lang) };
   const provider = options.provider === undefined ? getLiveProvider() : options.provider;
 
   let enhancement: HeroEnhancement = {};
@@ -150,7 +154,7 @@ export async function generateHero(rawDraft: HeroDraft, options: GenerateHeroOpt
 
   if (provider) {
     try {
-      enhancement = await enhanceHero(provider, draft);
+      enhancement = await enhanceHero(provider, draft, lang);
     } catch {
       // the mock description / stats below
     }
@@ -179,17 +183,18 @@ export async function generateHero(rawDraft: HeroDraft, options: GenerateHeroOpt
   return {
     ...draft,
     id: options.id ?? newId(),
-    description: enhancement.descriptionHe ?? mockDescription(draft, seed),
+    description: enhancement.description ?? mockDescription(draft, seed, lang),
+    lang,
     stats: enhancement.stats ?? mockStats(draft, seed),
     imageUrl: imageUrl ?? mockImage(draft, seed),
     characterBible,
     variant,
-    isMock: usedMock || (!imageUrl && !enhancement.descriptionHe),
+    isMock: usedMock || (!imageUrl && !enhancement.description),
     createdAt: now,
     updatedAt: now,
   };
 }
 
-export function suggestHeroName(draft: HeroDraft, attempt: number): string {
-  return suggestName(draft.animals, hashString(`${draft.animals[0].nameHe}|${draft.animals[1].nameHe}|${attempt}`));
+export function suggestHeroName(draft: HeroDraft, attempt: number, lang: Lang = getLang()): string {
+  return suggestName(draft.animals, hashString(`${draft.animals[0].nameHe}|${draft.animals[1].nameHe}|${attempt}`), lang);
 }

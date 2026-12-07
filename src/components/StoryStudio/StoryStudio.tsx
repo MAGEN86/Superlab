@@ -9,7 +9,7 @@ import { notifyStoryCreated } from '../../services/notices';
 import { isOutOfCredits, pictureFailMessage, PictureFailedError } from '../../services/providers/types';
 import { liveSpeechAvailable, prefetchAllSpeech } from '../../services/speechService';
 import { loadHeroes, saveStory } from '../../services/storage';
-import { bookSpeechTexts, generateStory } from '../../services/storyService';
+import { bookSpeechTexts, generateStory, twoNames } from '../../services/storyService';
 import type { Hero, Story, StoryArenaId, StorySettings, StoryTone } from '../../types/hero';
 import { Button3D } from '../ui/Button3D';
 import { CreditCost, NoCreditsNotice } from '../ui/CreditCost';
@@ -123,10 +123,11 @@ export function StoryStudio({ hero, initialStory, onBack, onSaved }: StoryStudio
         { arena, customArena: arena === 'custom' ? customArena.trim() : undefined, villain: villain.trim() || undefined, plot: plot.trim() || undefined, tone, pageCount },
         {
           friend,
+          lang,
           onProgress: (done, total) => setProgress(t('story.drawProgress', { done, total })),
           onText: ({ title, pages }) => {
             if (!readAloud || !liveSpeechAvailable()) return; // the device voice needs no recording
-            const texts = bookSpeechTexts(title, pages, friend ? `${hero.name} ו${friend.name}` : hero.name).map(speakableText);
+            const texts = bookSpeechTexts(title, pages, friend ? twoNames(hero.name, friend.name, lang) : hero.name, lang).map(speakableText);
             voice.needed = Math.min(VOICE_READY_BEFORE_OPEN, texts.length);
             void prefetchAllSpeech(texts, { tone }, () => bookOpen, {
               gapMs: () => (drawing ? VOICE_GAP_WHILE_DRAWING_MS : 0),

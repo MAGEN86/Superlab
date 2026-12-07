@@ -1,3 +1,5 @@
+import type { Lang } from '../../i18n';
+import { animalName, heroItemName, personalityText } from '../../i18n/options';
 import type { AnimalChoice, HeroDraft, PowerStats, StarRating } from '../../types/hero';
 import { createRng, pick, randomInt } from '../random';
 
@@ -29,7 +31,48 @@ function stripEmoji(text: string): string {
   return text.replace(/\p{Extended_Pictographic}|️/gu, '').trim();
 }
 
-export function mockDescription(draft: HeroDraft, seed: number): string {
+/* ---------- English (heroes made in the English app) ---------- */
+
+const POWER_LINES_EN: Record<string, string> = {
+  'תעופה': 'flies so high that the birds ask for an autograph',
+  'לייזר מהעיניים': 'shoots lasers from the eyes – but only to make popcorn',
+  'סופר חוזק': 'lifts a truck with one hand and holds an ice cream in the other without a drip',
+  'בלתי נראה': 'disappears in a second – mostly when it’s time to tidy up',
+  'שליטה באש ומים': 'lights birthday candles with one hand and blows them out with the other',
+  'מהירות על': 'runs so fast that the hero gets home before leaving',
+  'ריקוד מהפנט': 'dances such a hypnotizing dance that even the villains join in',
+};
+
+/** "a lion" / "an eagle". */
+export const withArticle = (word: string): string => `${/^(?!uni)[aeiou]/i.test(word) ? 'an' : 'a'} ${word}`;
+
+const OPENERS_EN = [
+  (a: string, b: string) => `Half ${a}, half ${b} – and one hundred percent hero!`,
+  (a: string, b: string) => `What happens when you mix ${withArticle(a)} and ${withArticle(b)} in the lab? A superhero is born!`,
+  (a: string, b: string) => `With the courage of ${withArticle(a)} and the style of ${withArticle(b)}.`,
+];
+
+const CLOSERS_EN = [
+  'When someone needs help – the hero is already on the way! 🚀',
+  'The villains tremble, and the kids cheer! 🎉',
+  'And the greatest power of all? True friendship. 💛',
+];
+
+function mockDescriptionEn(draft: HeroDraft, seed: number): string {
+  const rng = createRng(seed);
+  const [a, b] = draft.animals.map((x) => animalName(x, 'en').toLowerCase());
+  const powerLines = draft.powers
+    .map((p) => POWER_LINES_EN[p] ?? `can do "${heroItemName(p, 'power', 'en')}" like nobody else`)
+    .slice(0, 2);
+  const powerSentence = powerLines.length
+    ? `${draft.name} ${powerLines.join(', and also ')}.`
+    : `${draft.name} has a secret superpower that even the hero hasn’t discovered yet.`;
+  const personality = draft.personality ? ` And most important – ${stripEmoji(personalityText(draft.personality, 'en')).toLowerCase()}!` : '';
+  return `${pick(rng, OPENERS_EN)(a, b)} ${powerSentence}${personality} ${pick(rng, CLOSERS_EN)}`;
+}
+
+export function mockDescription(draft: HeroDraft, seed: number, lang: Lang = 'he'): string {
+  if (lang === 'en') return mockDescriptionEn(draft, seed);
   const rng = createRng(seed);
   const [a, b] = draft.animals.map((x) => x.nameHe);
   const powerLines = draft.powers
@@ -115,19 +158,38 @@ const NAME_PATTERNS: ((a: string, b: string, w: { title: string; nick: string; e
   (a, _b, w) => `${a}-${w.el}`,
 ];
 
-const animalNames = (animals: [AnimalChoice, AnimalChoice]) => animals.map((x) => x.nameHe.trim() || 'גיבור') as [string, string];
+const TITLES_EN = ['Captain', 'Super', 'Doctor', 'Professor', 'Agent', 'Master', 'Champion', 'General', 'Ninja', 'Lord', 'Mega', 'Turbo'];
+const NICKNAMES_EN = ['the Amazing', 'the Unstoppable', 'the Glowing', 'the Legendary', 'the Magical', 'the Brilliant', 'the Brave', 'the Secret', 'the Sparkling', 'the Giant', 'the Speedy', 'the Invisible'];
+const ELEMENTS_EN = ['Lightning', 'Thunder', 'Storm', 'Flame', 'Star', 'Ice', 'Shadow', 'Laser', 'Tornado', 'Galaxy', 'Comet', 'Neon', 'Rainbow', 'Hurricane', 'Wind', 'Fire'];
 
-export function suggestName(animals: [AnimalChoice, AnimalChoice], seed: number): string {
+const NAME_PATTERNS_EN: ((a: string, b: string, w: { title: string; nick: string; el: string }) => string)[] = [
+  (a, _b, w) => `${w.title} ${a}`,
+  (_a, b, w) => `${w.title} ${b}`,
+  (a, _b, w) => `${a} ${w.nick}`,
+  (_a, b, w) => `${b} ${w.nick}`,
+  (a, _b, w) => `${w.el} ${a}`,
+  (_a, b, w) => `${w.el} ${b}`,
+  (a, b, w) => `${a}-${b} ${w.nick}`,
+  (a, _b, w) => `${w.title} ${w.el} ${a}`,
+  (_a, b, w) => `${w.title} ${w.el} ${b}`,
+  (a, _b, w) => `${a}-${w.el}`,
+];
+
+const animalNames = (animals: [AnimalChoice, AnimalChoice], lang: Lang) =>
+  animals.map((x) => animalName(x, lang).trim() || (lang === 'en' ? 'Hero' : 'גיבור')) as [string, string];
+
+export function suggestName(animals: [AnimalChoice, AnimalChoice], seed: number, lang: Lang = 'he'): string {
   // Tap after tap the seeds are close together: warm the generator up so every word is a fresh, even pick.
   const rng = createRng(seed);
   for (let i = 0; i < 4; i++) rng();
-  const [a, b] = animalNames(animals);
-  const words = { title: pick(rng, TITLES), nick: pick(rng, NICKNAMES), el: pick(rng, ELEMENTS) };
-  return pick(rng, NAME_PATTERNS)(a, b, words);
+  const [a, b] = animalNames(animals, lang);
+  const en = lang === 'en';
+  const words = { title: pick(rng, en ? TITLES_EN : TITLES), nick: pick(rng, en ? NICKNAMES_EN : NICKNAMES), el: pick(rng, en ? ELEMENTS_EN : ELEMENTS) };
+  return pick(rng, en ? NAME_PATTERNS_EN : NAME_PATTERNS)(a, b, words);
 }
 
-/** Used when the child left the name empty: plain and clear, e.g. "תוכי-צבי". */
-export function defaultHeroName(animals: [AnimalChoice, AnimalChoice]): string {
-  const [a, b] = animalNames(animals);
+/** Used when the child left the name empty: plain and clear, e.g. "תוכי-צבי" / "Parrot-Deer". */
+export function defaultHeroName(animals: [AnimalChoice, AnimalChoice], lang: Lang = 'he'): string {
+  const [a, b] = animalNames(animals, lang);
   return `${a}-${b}`;
 }

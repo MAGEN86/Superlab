@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { liveSpeechAvailable, synthesizeSpeech } from '../services/speechService';
+import type { Lang } from '../i18n';
 import type { StoryTone } from '../types/hero';
 
 const isDeviceSupported = () => typeof window !== 'undefined' && 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window;
 
-const hebrewVoice = () =>
-  isDeviceSupported() ? window.speechSynthesis.getVoices().find((v) => v.lang.toLowerCase().startsWith('he')) : undefined;
+/** The device voice for a language (a Hebrew page is never read by a foreign voice). */
+const deviceVoice = (lang: Lang = 'he') =>
+  isDeviceSupported() ? window.speechSynthesis.getVoices().find((v) => v.lang.toLowerCase().startsWith(lang)) : undefined;
 
 /** 0.05s of silence – played inside the tap so Safari/iPad lets the same element play the AI voice later. */
 const SILENT_WAV =
@@ -43,6 +45,8 @@ export interface UseSpeechOptions {
   tone?: StoryTone;
   /** Explicit voice (e.g. the parents' voice preview); defaults to the saved setting. */
   voice?: string;
+  /** The language of what is read (the book's language). Default Hebrew. */
+  lang?: Lang;
 }
 
 /**
@@ -56,22 +60,23 @@ export function useSpeech(options: UseSpeechOptions = {}) {
   const [speaking, setSpeaking] = useState(false);
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
-  const [hasHebrewVoice, setHasHebrewVoice] = useState(() => Boolean(hebrewVoice()));
+  const { tone, voice, lang = 'he' } = options;
+  const [hasHebrewVoice, setHasHebrewVoice] = useState(() => Boolean(deviceVoice(lang)));
   const audioRef = useRef<HTMLAudioElement | null>(null);
   /** Bumped on every speak/stop so a slow AI response for an old page is ignored. */
   const requestRef = useRef(0);
-  const { tone, voice } = options;
 
   useEffect(() => {
     if (!deviceSupported) return;
     const synth = window.speechSynthesis;
-    const onVoices = () => setHasHebrewVoice(Boolean(hebrewVoice()));
+    const onVoices = () => setHasHebrewVoice(Boolean(deviceVoice(lang)));
+    onVoices();
     synth.addEventListener('voiceschanged', onVoices);
     return () => {
       synth.removeEventListener('voiceschanged', onVoices);
       synth.cancel();
     };
-  }, [deviceSupported]);
+  }, [deviceSupported, lang]);
 
   const stopAll = useCallback(() => {
     requestRef.current++;
@@ -86,11 +91,11 @@ export function useSpeech(options: UseSpeechOptions = {}) {
 
   /** Returns false when there is no Hebrew device voice (we never read Hebrew with a foreign voice). */
   const speakWithDevice = useCallback((text: string): boolean => {
-    const he = hebrewVoice();
-    if (!isDeviceSupported() || !he) return false;
+    const own = deviceVoice(lang);
+    if (!isDeviceSupported() || !own) return false;
     const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = 'he-IL';
-    utterance.voice = he;
+    utterance.lang = lang === 'en' ? 'en-US' : 'he-IL';
+    utterance.voice = own;
     utterance.rate = 0.9;
     utterance.pitch = 1.1;
     utterance.onend = () => setSpeaking(false);
@@ -98,7 +103,7 @@ export function useSpeech(options: UseSpeechOptions = {}) {
     setSpeaking(true);
     window.speechSynthesis.speak(utterance);
     return true;
-  }, []);
+  }, [lang]);
 
   const speak = useCallback(
     async (raw: string) => {

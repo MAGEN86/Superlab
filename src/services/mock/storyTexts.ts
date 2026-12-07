@@ -1,9 +1,11 @@
 import { ARENAS, CUSTOM_ARENA, STORY_TONES } from '../../data/adventureOptions';
 import { POWERS } from '../../data/options';
+import type { Lang } from '../../i18n';
 import type { Hero, StorySettings, StoryTone } from '../../types/hero';
 import type { SceneSpec } from '../promptBuilder';
 import { softenText } from '../safety';
 import type { StoryBeat } from './sceneImage';
+import { STORY_WORDS_EN } from './storyTextsEn';
 
 /**
  * Mock Mode story writer: warm, funny Hebrew stories (ages 4–9) that use the exact hero name,
@@ -47,14 +49,75 @@ const POWER_ACTIONS: Record<string, { he: string; en: string }> = {
 
 const stripEmoji = (text: string) => text.replace(/\p{Extended_Pictographic}|️/gu, '').trim();
 
-function arenaInfo(settings: StorySettings) {
+/** Everything a demo story says, in one language (Hebrew here, English in storyTextsEn.ts). */
+export interface StoryWords {
+  intro: Record<StoryTone, (n: string, a: string, b: string, place: string) => string>;
+  challenge: Record<StoryTone, (n: string, v: string) => string>;
+  try: Record<StoryTone, (n: string) => string>;
+  ending: Record<StoryTone, (n: string) => string>;
+  titles: Record<StoryTone, (n: string) => string>;
+  explore: (n: string, place: string, a: string, b: string) => string;
+  helper: (n: string) => string;
+  twist: (n: string, v: string) => string;
+  teamwork: (n: string) => string;
+  party: (v: string) => string;
+  /** 3-page books meet the villain on the power page. */
+  powerLead: (v: string) => string;
+  power: (n: string, action: string) => string;
+  /** What the first power does (by its Hebrew label); undefined = the child's own power. */
+  powerAction: (labelHe: string) => string | undefined;
+  ownPower: (power: string) => string;
+  secretPower: string;
+  /** "in the future city" – a preset place inside a sentence. */
+  place: (arenaId: string) => string;
+  /** The child's own place inside a sentence. */
+  customPlace: (place: string) => string;
+  defaultPlace: string;
+  /** The place's default villain (a preset place), or one for the child's own place. */
+  villain: (arenaId: string) => string;
+  customPlaceVillain: string;
+  /** Names in the language: an animal, the hero's first power. */
+  animal: (hero: Hero, index: 0 | 1) => string;
+  /** A villain the child picked or typed, as the story says it. */
+  villainName: (villain: string) => string;
+}
+
+const HE_WORDS: StoryWords = {
+  intro: {} as StoryWords['intro'],
+  challenge: {} as StoryWords['challenge'],
+  try: {} as StoryWords['try'],
+  ending: {} as StoryWords['ending'],
+  titles: {} as StoryWords['titles'],
+  explore: (n, place, a, b) =>
+    `${n} יצא לסיבוב ${place}. הוא הריח, הקשיב והסתכל לכל הכיוונים – הכנפיים, הזנב והרגליים של ה${a} וה${b} עזרו לו לגלות דברים מדהימים.`,
+  helper: (n) => `בדרך ${n} פגש חבר קטן וחמוד שאיבד את הכדור שלו. "אני אעזור לך!" אמר ${n}, ותוך רגע הכדור חזר. החבר החדש קפץ משמחה.`,
+  twist: (n, v) => `אבל ${v} לא ויתר! הוא ניסה תעלול חדש ומצחיק, ועשה בלגן גדול עוד יותר. ${n} גירד בראש: "הממ... צריך תוכנית חכמה."`,
+  teamwork: (n) => `החבר הקטן לחש ל${n} רעיון מבריק. "ביחד אנחנו חזקים יותר!" הם אמרו, ונתנו כיף ענק.`,
+  party: (v) => `${v} צחק ואמר: "סליחה על הבלגן, רק רציתי חברים!" אז כולם עשו מסיבה עם בלונים, עוגה וריקודים.`,
+  powerLead: (v) => `פתאום הופיע ${v}! `,
+  power: (n, action) => `אז ${n} נזכר בכוח-העל שלו. ${action}`,
+  powerAction: (labelHe) => POWER_ACTIONS[labelHe]?.he,
+  ownPower: (power) => `הוא השתמש בכוח-העל המיוחד שלו – ${power}! ✨`,
+  secretPower: 'הוא השתמש בכוח-העל הסודי שלו: לב אמיץ וחיוך ענק!',
+  place: (arenaId) => ARENAS.find((a) => a.id === arenaId)?.placeHe ?? '',
+  customPlace: (place) => `ב${place.replace(/^ב/, '')}`,
+  defaultPlace: 'ארץ הקסמים',
+  villain: (arenaId) => ARENAS.find((a) => a.id === arenaId)?.villainHe ?? '',
+  customPlaceVillain: 'שובב קטן שבלבל את כולם',
+  animal: (hero, index) => hero.animals[index].nameHe,
+  villainName: (villain) => villain,
+};
+
+const WORDS: Record<Lang, StoryWords> = { he: HE_WORDS, en: STORY_WORDS_EN };
+
+function arenaInfo(settings: StorySettings, words: StoryWords) {
   const preset = ARENAS.find((a) => a.id === settings.arena);
-  if (preset) return preset;
-  const custom = stripEmoji(softenText(settings.customArena ?? '')) || 'ארץ הקסמים';
+  if (preset) return { ...preset, place: words.place(preset.id), villain: words.villain(preset.id) };
+  const custom = stripEmoji(softenText(settings.customArena ?? '')) || words.defaultPlace;
   return {
-    placeHe: `ב${custom.replace(/^ב/, '')}`,
+    place: words.customPlace(custom),
     settingEn: CUSTOM_ARENA.settingEn,
-    villainHe: 'שובב קטן שבלבל את כולם',
+    villain: words.customPlaceVillain,
     villainEn: CUSTOM_ARENA.villainEn,
     villainEmoji: CUSTOM_ARENA.villainEmoji,
   };
@@ -121,80 +184,87 @@ const ENDING_SCENE: Record<StoryTone, string> = {
   friendship: 'hugging a new best friend with little hearts floating around',
 };
 
-export function mockStoryPlan(hero: Hero, settings: StorySettings): StoryPlan {
+HE_WORDS.intro = INTRO;
+HE_WORDS.challenge = CHALLENGE;
+HE_WORDS.try = TRY;
+HE_WORDS.ending = ENDING;
+HE_WORDS.titles = TITLES;
+
+export function mockStoryPlan(hero: Hero, settings: StorySettings, lang: Lang = 'he'): StoryPlan {
+  const words = WORDS[lang];
   const tone = settings.tone;
-  const arena = arenaInfo(settings);
+  const arena = arenaInfo(settings, words);
   const toneInfo = STORY_TONES.find((t) => t.id === tone)!;
-  const customVillain = stripEmoji(softenText(settings.villain ?? ''));
-  const villainHe = customVillain || arena.villainHe;
+  const customVillain = stripEmoji(softenText(words.villainName(settings.villain ?? '')));
+  const villainText = customVillain || arena.villain;
   const villainEn = customVillain ? 'goofy cartoon troublemaker' : arena.villainEn;
 
   const firstPower = hero.powers[0];
-  const preset = firstPower ? POWER_ACTIONS[firstPower] : undefined;
-  const power = preset ?? {
-    he: firstPower ? `הוא השתמש בכוח-העל המיוחד שלו – ${firstPower}! ✨` : 'הוא השתמש בכוח-העל הסודי שלו: לב אמיץ וחיוך ענק!',
-    en: 'using a glowing secret super-power',
+  const presetAction = firstPower ? words.powerAction(firstPower) : undefined;
+  const power = {
+    text: presetAction ?? (firstPower ? words.ownPower(firstPower) : words.secretPower),
+    en: (firstPower && POWER_ACTIONS[firstPower]?.en) || 'using a glowing secret super-power',
   };
   const powerEmoji = POWERS.find((p) => p.labelHe === firstPower)?.emoji ?? '✨';
 
-  const [a, b] = hero.animals.map((x) => x.nameHe);
+  const [a, b] = [words.animal(hero, 0), words.animal(hero, 1)];
   const n = hero.name;
   const base = { setting: arena.settingEn, mood: toneInfo.moodEn };
 
   const pageFor = (beat: StoryBeat): StoryPlanPage => {
     switch (beat) {
       case 'intro':
-        return { beat, text: INTRO[tone](n, a, b, arena.placeHe), scene: { ...base, action: 'standing proudly and waving hello' } };
+        return { beat, text: words.intro[tone](n, a, b, arena.place), scene: { ...base, action: 'standing proudly and waving hello' } };
       case 'challenge':
-        return { beat, text: CHALLENGE[tone](n, villainHe), scene: { ...base, action: `looking surprised as a ${villainEn} appears` } };
+        return { beat, text: words.challenge[tone](n, villainText), scene: { ...base, action: `looking surprised as a ${villainEn} appears` } };
       case 'try':
-        return { beat, text: TRY[tone](n), scene: { ...base, action: 'slipping on a banana peel in a funny slapstick moment' } };
+        return { beat, text: words.try[tone](n), scene: { ...base, action: 'slipping on a banana peel in a funny slapstick moment' } };
       case 'explore':
         return {
           beat,
-          text: `${n} יצא לסיבוב ${arena.placeHe}. הוא הריח, הקשיב והסתכל לכל הכיוונים – הכנפיים, הזנב והרגליים של ה${a} וה${b} עזרו לו לגלות דברים מדהימים.`,
+          text: words.explore(n, arena.place, a, b),
           scene: { ...base, action: 'exploring curiously with a big smile, looking around' },
         };
       case 'helper':
         return {
           beat,
-          text: `בדרך ${n} פגש חבר קטן וחמוד שאיבד את הכדור שלו. "אני אעזור לך!" אמר ${n}, ותוך רגע הכדור חזר. החבר החדש קפץ משמחה.`,
+          text: words.helper(n),
           scene: { ...base, action: 'kindly helping a tiny cute friend find a lost ball' },
         };
       case 'twist':
         return {
           beat,
-          text: `אבל ${villainHe} לא ויתר! הוא ניסה תעלול חדש ומצחיק, ועשה בלגן גדול עוד יותר. ${n} גירד בראש: "הממ... צריך תוכנית חכמה."`,
+          text: words.twist(n, villainText),
           scene: { ...base, action: `scratching his head thoughtfully while a ${villainEn} makes a silly mess` },
         };
       case 'teamwork':
         return {
           beat,
-          text: `החבר הקטן לחש ל${n} רעיון מבריק. "ביחד אנחנו חזקים יותר!" הם אמרו, ונתנו כיף ענק.`,
+          text: words.teamwork(n),
           scene: { ...base, action: 'giving a high five to a tiny cute friend, planning together' },
         };
       case 'party':
         return {
           beat,
-          text: `${villainHe} צחק ואמר: "סליחה על הבלגן, רק רציתי חברים!" אז כולם עשו מסיבה עם בלונים, עוגה וריקודים.`,
+          text: words.party(villainText),
           scene: { ...base, action: `celebrating at a colorful party with balloons and the now-friendly ${villainEn}` },
         };
       case 'power': {
-        const lead = settings.pageCount === 3 ? `פתאום הופיע ${villainHe}! ` : '';
+        const lead = settings.pageCount === 3 ? words.powerLead(villainText) : '';
         return {
           beat,
-          text: `${lead}אז ${n} נזכר בכוח-העל שלו. ${power.he}`,
+          text: `${lead}${words.power(n, power.text)}`,
           scene: { ...base, action: `${power.en}, cheerfully outsmarting a ${villainEn}` },
         };
       }
       case 'ending':
       default:
-        return { beat: 'ending', text: ENDING[tone](n), scene: { ...base, action: ENDING_SCENE[tone] } };
+        return { beat: 'ending', text: words.ending[tone](n), scene: { ...base, action: ENDING_SCENE[tone] } };
     }
   };
 
   return {
-    title: TITLES[tone](n),
+    title: words.titles[tone](n),
     pages: beatsFor(settings.pageCount).map(pageFor),
     villainEmoji: customVillain ? CUSTOM_ARENA.villainEmoji : arena.villainEmoji,
     powerEmoji,

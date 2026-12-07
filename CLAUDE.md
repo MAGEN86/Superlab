@@ -46,8 +46,12 @@ src/
                          personalityText, villainName…): saved heroes keep their Hebrew values, only the DISPLAY changes;
                          data `labelEn`/`nameEn` are AI prompt words, the short English UI names live there (a test checks
                          every built-in item has one; the owner's additions fall back to their prompt words).
-                         Still Hebrew: AI texts / mock texts / book pages (step 4), printables & share texts (step 5).
-                         Admin page and story books stay Hebrew RTL (dir="rtl").
+                         AI content follows the language it was MADE in: `Hero.lang` / `Story.lang` (missing = Hebrew) – the bio,
+                         demo texts (mock/heroTexts *_EN, mock/storyTextsEn.ts), the enhancer / story instructions (…_EN), the
+                         book's pages, labels, reading direction (StoryBook: English books open left-to-right, page turns mirrored)
+                         and read-aloud voice (speechLanguage: Hebrew letters → he-IL, else en-US; device voice of the book's
+                         language). Hebrew output must stay exactly as before (tests lock it; englishContent.test.ts covers English).
+                         Still Hebrew: printables, PDF & share texts (step 5). Admin page stays Hebrew RTL (dir="rtl").
   types/hero.ts          Core types: Hero, HeroDraft, CharacterBible, Story, StoryPage, VideoClip…
   services/
     storage.ts           Storage helper (+ read-aloud recordings: speechKey / loadSpeech / saveSpeech) (heroes, stories, settings, saved coloring pages) – the ONLY place touching

@@ -17,8 +17,12 @@ import { DEFAULT_TTS_VOICE, loadSpeech, saveSpeech, speechKey } from './storage'
  * "Say …:" instruction aloud (in English) before the Hebrew text. Plain text is always read correctly.
  */
 
-/** Every book is Hebrew: tell the voice so, so it keeps an Israeli accent on every page (it guesses otherwise). */
+/** Tell the voice the language, so it keeps one accent on every page (it guesses otherwise): Hebrew books → he-IL. */
 export const SPEECH_LANGUAGE = 'he-IL';
+export const SPEECH_LANGUAGE_EN = 'en-US';
+
+/** Hebrew letters → a Hebrew book page; anything else (books made in the English app) → English. */
+export const speechLanguage = (text: string): string => (/[֐-׿]/.test(text) ? SPEECH_LANGUAGE : SPEECH_LANGUAGE_EN);
 
 const cache = new Map<string, Promise<string>>();
 const RETRY_MS = 1200;
@@ -101,7 +105,7 @@ export async function synthesizeSpeech(text: string, options: SpeechOptions = {}
       const kept = await loadSpeech(saved);
       if (kept) return URL.createObjectURL(kept);
       const spoken = await niqqudOnce(text, provider);
-      const request = { text: spoken, voice, languageCode: SPEECH_LANGUAGE };
+      const request = { text: spoken, voice, languageCode: speechLanguage(text) };
       // One quiet retry: a single busy/slow moment should not cost the child the Hebrew voice.
       const url = await generate(request).catch(() => new Promise<string>((resolve) => setTimeout(resolve, RETRY_MS)).then(() => generate(request)));
       void keepRecording(saved, url);

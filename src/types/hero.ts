@@ -1,3 +1,4 @@
+import type { Lang } from '../i18n';
 /**
  * Core domain types for "מעבדת גיבורי-העל".
  * UI text is Hebrew; AI-facing fields (CharacterBible, prompts) are English.
@@ -74,8 +75,10 @@ export interface CharacterBible {
 
 export interface Hero extends HeroDraft {
   id: string;
-  /** Short, funny Hebrew bio for the card. */
+  /** Short, funny bio for the card, in the hero's language. */
   description: string;
+  /** The language the hero was made in (its bio; missing = Hebrew, every hero made before English). */
+  lang?: Lang;
   stats: PowerStats;
   /** Image URL: remote URL, data: URL, or inline SVG data URL in mock mode. */
   imageUrl: string;
@@ -136,7 +139,9 @@ export interface Story {
   /** The hero whose story this is (the book is listed under both heroes when there is a friend). */
   heroId: string;
   friend?: StoryFriend;
-  /** Hebrew title. */
+  /** The book's language (title, pages, read-aloud, reading direction; missing = Hebrew). */
+  lang?: Lang;
+  /** Title in the book's language. */
   title: string;
   settings: StorySettings;
   pages: StoryPage[];

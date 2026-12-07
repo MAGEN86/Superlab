@@ -1,3 +1,5 @@
+import { getLang, type Lang } from '../i18n';
+import { animalName, heroItemName, personalityText, villainName } from '../i18n/options';
 import type { Hero, Story, StoryPage, StorySettings } from '../types/hero';
 import { getLiveProvider } from './aiService';
 import { compressImage } from './imageUtils';
@@ -11,7 +13,7 @@ import { containsHebrew, softenText } from './safety';
 
 /**
  * Illustrated story generation.
- * Live: one text call writes the Hebrew pages + English scene actions, then each page image is
+ * Live: one text call writes the pages (Hebrew, or English for books made in the English app) + English scene actions, then each page image is
  * generated from the hero's CharacterBible (verbatim) + the page scene, with the hero image as reference.
  * The text falls back to the Mock plan. A page picture that still fails after its retries stops the whole book with
  * PictureFailedError – the child never gets demo (emoji) pages instead of AI pictures; failed pictures cost no credits.
@@ -29,6 +31,16 @@ Villains are goofy and end up as friends. No violence, no blood, no fear, no dea
 If "friend" is given, it is a second hero who teams up with the main hero as a best friend: both heroes are in EVERY page,
 each one uses their own power at least once, they solve the challenge together, and "action" describes what both are doing.`;
 
+/** The same writer for books made in the English app. */
+export const STORY_INSTRUCTIONS_EN = STORY_INSTRUCTIONS.replace('stories in Hebrew for children', 'stories in English for children')
+  .replace('"title": string (Hebrew)', '"title": string (English)')
+  .replace('"text": string (Hebrew, 2-3 short sentences)', '"text": string (English, 2-3 short sentences)');
+
+export const storyInstructions = (lang: Lang): string => (lang === 'en' ? STORY_INSTRUCTIONS_EN : STORY_INSTRUCTIONS);
+
+/** Text in the book's language: Hebrew has Hebrew letters; English has letters and no Hebrew at all. */
+const inLanguage = (text: string, lang: Lang) => (lang === 'en' ? /\p{L}/u.test(text) && !containsHebrew(text) : containsHebrew(text));
+
 export interface StoryOptions {
   provider?: LiveProvider | null;
   mockDelayMs?: number;
@@ -40,6 +52,8 @@ export interface StoryOptions {
   onText?: (text: { title: string; pages: string[] }) => void;
   /** Pauses before drawing a failed page again (tests pass short ones). */
   pictureRetryDelaysMs?: readonly number[];
+  /** The book's language. Defaults to the app language. */
+  lang?: Lang;
 }
 
 /** A busy / rate-limited picture is drawn again after a pause (the per-minute quota frees up). */
@@ -52,7 +66,7 @@ function pictureRetryable(err: unknown): boolean {
 }
 
 /** Merges untrusted model JSON into the mock plan page-by-page (invalid pages keep the mock version). */
-export function parseStoryPlan(raw: string, fallback: StoryPlan): StoryPlan {
+export function parseStoryPlan(raw: string, fallback: StoryPlan, lang: Lang = 'he'): StoryPlan {
   let data: { title?: unknown; pages?: unknown };
   try {
     data = JSON.parse(raw.replace(/^```(?:json)?\s*|\s*```$/g, ''));
@@ -60,14 +74,14 @@ export function parseStoryPlan(raw: string, fallback: StoryPlan): StoryPlan {
     return fallback;
   }
   const pages = Array.isArray(data.pages) ? data.pages : [];
-  const title = typeof data.title === 'string' && containsHebrew(data.title) ? softenText(data.title.trim()) : fallback.title;
+  const title = typeof data.title === 'string' && inLanguage(data.title, lang) ? softenText(data.title.trim()) : fallback.title;
 
   return {
     ...fallback,
     title,
     pages: fallback.pages.map((mockPage, i) => {
       const page = pages[i] as { text?: unknown; action?: unknown } | undefined;
-      const text = typeof page?.text === 'string' && containsHebrew(page.text) ? softenText(page.text.trim()) : null;
+      const text = typeof page?.text === 'string' && inLanguage(page.text, lang) ? softenText(page.text.trim()) : null;
       const action = typeof page?.action === 'string' && page.action.trim() && !containsHebrew(page.action) ? softenText(page.action.trim()) : null;
       return {
         ...mockPage,
@@ -83,9 +97,12 @@ export function parseStoryPlan(raw: string, fallback: StoryPlan): StoryPlan {
  * "המצחיק". Any non-Hebrew, non-Latin letter, or a Latin letter glued to a Hebrew one, counts.
  */
 const FOREIGN_LETTER = /[^\P{L}\p{Script=Hebrew}\p{Script=Latin}]|\p{Script=Hebrew}\p{Script=Latin}|\p{Script=Latin}\p{Script=Hebrew}/u;
+/** An English book: any non-Latin letter is a slip (hero names are kept as they are – see storyPlanGarbled). */
+const FOREIGN_LETTER_EN = /[^\P{L}\p{Script=Latin}\p{Script=Hebrew}]/u;
 
-export function storyPlanGarbled(plan: StoryPlan): boolean {
-  return FOREIGN_LETTER.test(plan.title) || plan.pages.some((p) => FOREIGN_LETTER.test(p.text));
+export function storyPlanGarbled(plan: StoryPlan, lang: Lang = 'he'): boolean {
+  const foreign = lang === 'en' ? FOREIGN_LETTER_EN : FOREIGN_LETTER;
+  return foreign.test(plan.title) || plan.pages.some((p) => foreign.test(p.text));
 }
 
 /** Last resort: drops the stray letters (keeps Hebrew, Latin words, digits, punctuation and emoji). */
@@ -94,32 +111,37 @@ function scrubPlan(plan: StoryPlan): StoryPlan {
   return { ...plan, title: scrub(plan.title), pages: plan.pages.map((p) => ({ ...p, text: scrub(p.text) })) };
 }
 
-/** "קיקי" or, in a shared book, "קיקי ובובו". */
+/** Two heroes' names in a language: "קיקי ובובו" / "Kiki & Bobo". */
+export const twoNames = (a: string, b: string, lang: Lang): string => (lang === 'en' ? `${a} & ${b}` : `${a} ו${b}`);
+
+/** "קיקי" or, in a shared book, "קיקי ובובו" (in the book's language). */
 export function heroNames(story: Story, hero: Hero): string {
-  return story.friend ? `${hero.name} ו${story.friend.name}` : hero.name;
+  return story.friend ? twoNames(hero.name, story.friend.name, story.lang ?? 'he') : hero.name;
 }
 
 /** What "הקרא לי" reads on the last page. */
-export const endSpeech = (names: string): string => `הסוף. כל הכבוד, ${names}!`;
+export const endSpeech = (names: string, lang: Lang = 'he'): string => (lang === 'en' ? `The end. Well done, ${names}!` : `הסוף. כל הכבוד, ${names}!`);
 
 /** Everything "הקרא לי" reads in a book, in reading order: the cover (title), every page, the end page. */
-export function bookSpeechTexts(title: string, pages: readonly string[], names: string): string[] {
-  return [title, ...pages, endSpeech(names)];
+export function bookSpeechTexts(title: string, pages: readonly string[], names: string, lang: Lang = 'he'): string[] {
+  return [title, ...pages, endSpeech(names, lang)];
 }
 
 /** Mock / fallback text: the friend joins on the first page and the two end as a team. */
-export function withFriend(plan: StoryPlan, hero: Hero, friend: Hero): StoryPlan {
+export function withFriend(plan: StoryPlan, hero: Hero, friend: Hero, lang: Lang = 'he'): StoryPlan {
   const last = plan.pages.length - 1;
+  const both = twoNames(hero.name, friend.name, lang);
+  const [fa, fb] = friend.animals.map((a) => (lang === 'en' ? animalName(a, 'en').toLowerCase() : a.nameHe));
+  const joins =
+    lang === 'en'
+      ? ` And along came ${hero.name}’s best friend, ${friend.name} – half ${fa}, half ${fb}! 🤝`
+      : ` ואיתו הגיע גם החבר הכי טוב שלו, ${friend.name} – חצי ${fa}, חצי ${fb}! 🤝`;
+  const team = lang === 'en' ? ` ${both} gave a giant high five – the best hero team in the world! 🙌` : ` ${both} נתנו כיף ענק – צוות הגיבורים הכי טוב בעולם! 🙌`;
   return {
     ...plan,
-    title: plan.title.includes(hero.name) ? plan.title.replace(hero.name, `${hero.name} ו${friend.name}`) : `${hero.name} ו${friend.name}: ${plan.title}`,
+    title: plan.title.includes(hero.name) ? plan.title.replace(hero.name, both) : `${both}: ${plan.title}`,
     pages: plan.pages.map((page, i) => {
-      const text =
-        i === 0
-          ? `${page.text} ואיתו הגיע גם החבר הכי טוב שלו, ${friend.name} – חצי ${friend.animals[0].nameHe}, חצי ${friend.animals[1].nameHe}! 🤝`
-          : i === last
-            ? `${page.text} ${hero.name} ו${friend.name} נתנו כיף ענק – צוות הגיבורים הכי טוב בעולם! 🙌`
-            : page.text;
+      const text = i === 0 ? `${page.text}${joins}` : i === last ? `${page.text}${team}` : page.text;
       return { ...page, text };
     }),
   };
@@ -137,36 +159,42 @@ export async function generateStory(hero: Hero, rawSettings: StorySettings, opti
   const provider = options.provider === undefined ? getLiveProvider() : options.provider;
   const seed = hashString(`${hero.id}|${JSON.stringify(settings)}|${Date.now()}`);
   const friend = options.friend && options.friend.id !== hero.id ? options.friend : null;
-  const basePlan = mockStoryPlan(hero, settings);
-  const mockPlan = friend ? withFriend(basePlan, hero, friend) : basePlan;
+  const lang = options.lang ?? getLang();
+  const basePlan = mockStoryPlan(hero, settings, lang);
+  const mockPlan = friend ? withFriend(basePlan, hero, friend, lang) : basePlan;
+  /** A hero as the writer reads it: names in the book's language (the hero keeps Hebrew labels). */
+  const describe = (h: Hero) => ({
+    name: h.name,
+    animals: h.animals.map((a) => animalName(a, lang)),
+    powers: h.powers.map((p) => heroItemName(p, 'power', lang)),
+    personality: personalityText(h.personality ?? '', lang),
+  });
 
   let plan = mockPlan;
   let usedMock = !provider;
   if (provider) {
     try {
       const input = JSON.stringify({
-        hero: { name: hero.name, animals: hero.animals.map((a) => a.nameHe), powers: hero.powers, personality: hero.personality ?? '' },
-        ...(friend
-          ? { friend: { name: friend.name, animals: friend.animals.map((a) => a.nameHe), powers: friend.powers, personality: friend.personality ?? '' } }
-          : {}),
+        hero: describe(hero),
+        ...(friend ? { friend: describe(friend) } : {}),
         setting: mockPlan.pages[0].scene.setting,
         arena: settings.arena === 'custom' ? settings.customArena : settings.arena,
-        villain: settings.villain ?? '',
+        villain: settings.villain ? villainName(settings.villain, lang) : '',
         plot: settings.plot ?? '',
         tone: settings.tone,
         pageCount: settings.pageCount,
       });
-      const write = async () => parseStoryPlan(await provider.generateJson(STORY_INSTRUCTIONS, input), mockPlan);
+      const write = async () => parseStoryPlan(await provider.generateJson(storyInstructions(lang), input), mockPlan, lang);
       plan = await write();
-      if (plan !== mockPlan && storyPlanGarbled(plan)) {
+      if (plan !== mockPlan && storyPlanGarbled(plan, lang)) {
         // Foreign letters slipped into the Hebrew – ask once more (text is free); otherwise clean them out.
         try {
           const again = await write();
-          if (again !== mockPlan && !storyPlanGarbled(again)) plan = again;
+          if (again !== mockPlan && !storyPlanGarbled(again, lang)) plan = again;
         } catch {
           // keep the first version
         }
-        if (storyPlanGarbled(plan)) plan = scrubPlan(plan);
+        if (storyPlanGarbled(plan, lang)) plan = scrubPlan(plan);
       }
       if (plan === mockPlan) usedMock = true;
     } catch {
@@ -227,6 +255,7 @@ export async function generateStory(hero: Hero, rawSettings: StorySettings, opti
     id: newId(),
     heroId: hero.id,
     ...(friend ? { friend: { heroId: friend.id, name: friend.name } } : {}),
+    lang,
     title: plan.title,
     settings,
     pages,

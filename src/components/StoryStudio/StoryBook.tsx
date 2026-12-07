@@ -17,6 +17,7 @@ import { endSpeech, heroNames } from '../../services/storyService';
 import { BackPage, CoverPage, EndPage, ImagePage, SinglePage, TextPage, TitlePage } from './BookPages';
 import { playSound } from '../../services/sound';
 import { useT } from '../../hooks/useLang';
+import { LANG_DIR, translate } from '../../i18n';
 
 interface StoryBookProps {
   story: Story;
@@ -28,10 +29,10 @@ interface StoryBookProps {
   onBack: () => void;
 }
 
-/** One opening of the book. In RTL books the reading page is on the right. */
+/** One opening of the book: `first` = the page read first (right in a Hebrew book, left in an English one). */
 interface Spread {
-  right: ReactNode;
-  left: ReactNode;
+  first: ReactNode;
+  second: ReactNode;
   speak: string;
   label: string;
   imageUrl?: string;
@@ -41,7 +42,7 @@ interface Spread {
 interface Flip {
   from: number;
   to: number;
-  /** 1 = forward (left page turns over to the right), -1 = back. */
+  /** 1 = forward (the second page turns over onto the first side), -1 = back. */
   dir: 1 | -1;
 }
 
@@ -50,8 +51,17 @@ const FLIP_SECONDS = 0.85;
 /**
  * Picture book with real page turns.
  * Wide screens: two-page spread, the leaf rotates in 3D around the spine.
- * Phones: one page at a time, the page turns away over the spine (right edge).
- * Left/right are intentionally physical here – they are the pages of a book.
+ * Phones: one page at a time, the page turns away over the spine (right edge in Hebrew, left in English).
+ * Left/right are intentionally physical here – they are the pages of a book; the book's own language
+ * (story.lang) decides the reading direction, not the app language.
+ */
+type Side = 'left' | 'right';
+const LEAF: Record<Side, { style: CSSProperties; angle: number }> = {
+  left: { style: { left: 0, width: '50%', transformOrigin: 'right center' }, angle: 180 },
+  right: { style: { left: '50%', width: '50%', transformOrigin: 'left center' }, angle: -180 },
+};
+
+/**
  */
 export function StoryBook({ story, hero, friend, onNewStory, onBack }: StoryBookProps) {
   const t = useT();
@@ -59,7 +69,12 @@ export function StoryBook({ story, hero, friend, onNewStory, onBack }: StoryBook
   const reduceMotion = useReducedMotion();
   const [index, setIndex] = useState(0);
   const [flip, setFlip] = useState<Flip | null>(null);
-  const { supported, speaking, loading, failed, speak, stop } = useSpeech({ tone: story.settings.tone });
+  const bookLang = story.lang ?? 'he';
+  const rtl = LANG_DIR[bookLang] === 'rtl';
+  /** Physical sides of the reading page and the other page. */
+  const firstSide: Side = rtl ? 'right' : 'left';
+  const secondSide: Side = rtl ? 'left' : 'right';
+  const { supported, speaking, loading, failed, speak, stop } = useSpeech({ tone: story.settings.tone, lang: bookLang });
   const readAloud = useAppConfig().features.readAloud;
   const bookRef = useRef<HTMLDivElement>(null);
   const fullscreen = useFullscreen(bookRef);
@@ -69,34 +84,36 @@ export function StoryBook({ story, hero, friend, onNewStory, onBack }: StoryBook
 
   const spreads: Spread[] = useMemo(() => {
     const names = heroNames(story, hero);
+    const L = bookLang;
+    const pageLabel = (n: number) => translate(L, 'book.pageOf', { page: n, total });
     if (wide) {
       return [
-        { right: <CoverPage story={story} hero={hero} friend={friend} />, left: <TitlePage hero={hero} />, speak: story.title, label: 'כריכה' },
+        { first: <CoverPage story={story} hero={hero} friend={friend} />, second: <TitlePage hero={hero} lang={L} side={secondSide} />, speak: story.title, label: translate(L, 'book.cover') },
         ...story.pages.map((p) => ({
-          right: <TextPage page={p} total={total} side="right" />,
-          left: <ImagePage page={p} side="left" />,
+          first: <TextPage page={p} total={total} side={firstSide} />,
+          second: <ImagePage page={p} side={secondSide} lang={L} />,
           speak: p.text,
-          label: `עמוד ${p.pageNumber} מתוך ${total}`,
+          label: pageLabel(p.pageNumber),
           imageUrl: p.imageUrl,
           pageNumber: p.pageNumber,
         })),
-        { right: <EndPage names={names} side="right" />, left: <BackPage hero={hero} side="left" />, speak: endSpeech(names), label: 'הסוף' },
+        { first: <EndPage names={names} side={firstSide} lang={L} />, second: <BackPage hero={hero} side={secondSide} />, speak: endSpeech(names, L), label: translate(L, 'book.end') },
       ];
     }
-    // Phone: each "spread" is a single page (stored in `right`).
+    // Phone: each "spread" is a single page (stored in `first`).
     return [
-      { right: <CoverPage story={story} hero={hero} friend={friend} />, left: null, speak: story.title, label: 'כריכה' },
+      { first: <CoverPage story={story} hero={hero} friend={friend} />, second: null, speak: story.title, label: translate(L, 'book.cover') },
       ...story.pages.map((p) => ({
-        right: <SinglePage page={p} total={total} />,
-        left: null,
+        first: <SinglePage page={p} total={total} lang={L} />,
+        second: null,
         speak: p.text,
-        label: `עמוד ${p.pageNumber} מתוך ${total}`,
+        label: pageLabel(p.pageNumber),
         imageUrl: p.imageUrl,
         pageNumber: p.pageNumber,
       })),
-      { right: <EndPage names={names} />, left: null, speak: endSpeech(names), label: 'הסוף' },
+      { first: <EndPage names={names} lang={L} />, second: null, speak: endSpeech(names, L), label: translate(L, 'book.end') },
     ];
-  }, [wide, story, hero, friend, total]);
+  }, [wide, story, hero, friend, total, bookLang, firstSide, secondSide]);
 
   const last = spreads.length - 1;
 
@@ -142,20 +159,21 @@ export function StoryBook({ story, hero, friend, onNewStory, onBack }: StoryBook
     window.scrollTo({ top: 0 });
   }, []);
 
-  // Keyboard: in a Hebrew book "next" is to the left.
+  // Keyboard: in a Hebrew book "next" is to the left, in an English book to the right.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'ArrowLeft') turn(1);
-      if (e.key === 'ArrowRight') turn(-1);
+      if (e.key === 'ArrowLeft') turn(rtl ? 1 : -1);
+      if (e.key === 'ArrowRight') turn(rtl ? -1 : 1);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [turn]);
+  }, [turn, rtl]);
 
-  // Swipe right = next page (the page travels over the spine to the right).
+  // Swipe toward the spine side = next page (Hebrew: to the right, English: to the left).
   const onPanEnd = (_: unknown, info: PanInfo) => {
-    if (info.offset.x > 60) turn(1);
-    else if (info.offset.x < -60) turn(-1);
+    const x = rtl ? info.offset.x : -info.offset.x;
+    if (x > 60) turn(1);
+    else if (x < -60) turn(-1);
   };
 
   const leaf = (front: ReactNode, back: ReactNode, style: CSSProperties, from: number, to: number) => (
@@ -184,19 +202,21 @@ export function StoryBook({ story, hero, friend, onNewStory, onBack }: StoryBook
 
   /* ---------- Wide: two-page spread ---------- */
   const renderSpread = () => {
-    let right = spreads[index].right;
-    let left = spreads[index].left;
+    let first = spreads[index].first;
+    let second = spreads[index].second;
     let leafNode: ReactNode = null;
     if (flip?.dir === 1) {
-      // Left page lifts at its outer edge and turns over the spine onto the right side.
-      right = spreads[flip.from].right;
-      left = spreads[flip.to].left;
-      leafNode = leaf(spreads[flip.from].left, spreads[flip.to].right, { left: 0, width: '50%', transformOrigin: 'right center' }, 0, 180);
+      // The second page lifts at its outer edge and turns over the spine onto the first side.
+      first = spreads[flip.from].first;
+      second = spreads[flip.to].second;
+      leafNode = leaf(spreads[flip.from].second, spreads[flip.to].first, LEAF[secondSide].style, 0, LEAF[secondSide].angle);
     } else if (flip?.dir === -1) {
-      left = spreads[flip.from].left;
-      right = spreads[flip.to].right;
-      leafNode = leaf(spreads[flip.from].right, spreads[flip.to].left, { left: '50%', width: '50%', transformOrigin: 'left center' }, 0, -180);
+      second = spreads[flip.from].second;
+      first = spreads[flip.to].first;
+      leafNode = leaf(spreads[flip.from].first, spreads[flip.to].second, LEAF[firstSide].style, 0, LEAF[firstSide].angle);
     }
+    const right = rtl ? first : second;
+    const left = rtl ? second : first;
     return (
       // Width is capped by the window height so the whole open book + buttons fit on screen.
       <div
@@ -204,10 +224,10 @@ export function StoryBook({ story, hero, friend, onNewStory, onBack }: StoryBook
         style={{ perspective: 2800, width: `min(100%, calc((100svh - ${reserved}px) * 2))` }}
       >
         <div className="relative h-full w-full">
-          <button type="button" onClick={() => turn(-1)} disabled={index === 0} aria-label={t('book.prev')} className="absolute inset-y-0 right-0 w-1/2 overflow-hidden rounded-e-lg">
+          <button type="button" onClick={() => turn(rtl ? -1 : 1)} disabled={rtl ? index === 0 : index === last} aria-label={rtl ? t('book.prev') : t('book.next')} className="absolute inset-y-0 right-0 w-1/2 overflow-hidden rounded-l-lg">
             {right}
           </button>
-          <button type="button" onClick={() => turn(1)} disabled={index === last} aria-label={t('book.next')} className="absolute inset-y-0 left-0 w-1/2 overflow-hidden rounded-s-lg">
+          <button type="button" onClick={() => turn(rtl ? 1 : -1)} disabled={rtl ? index === last : index === 0} aria-label={rtl ? t('book.next') : t('book.prev')} className="absolute inset-y-0 left-0 w-1/2 overflow-hidden rounded-r-lg">
             {left}
           </button>
           {leafNode}
@@ -220,14 +240,17 @@ export function StoryBook({ story, hero, friend, onNewStory, onBack }: StoryBook
   /* ---------- Phone: single page ---------- */
   const renderSingle = () => {
     const blank = <div className="h-full w-full bg-[#f5ecd7]" />;
-    let base = spreads[index].right;
+    let base = spreads[index].first;
     let leafNode: ReactNode = null;
+    // The page turns over its spine edge: right in a Hebrew book, left in an English one.
+    const pageStyle: CSSProperties = { left: 0, width: '100%', transformOrigin: rtl ? 'right center' : 'left center' };
+    const over = rtl ? 180 : -180;
     if (flip?.dir === 1) {
-      base = spreads[flip.to].right;
-      leafNode = leaf(spreads[flip.from].right, blank, { left: 0, width: '100%', transformOrigin: 'right center' }, 0, 180);
+      base = spreads[flip.to].first;
+      leafNode = leaf(spreads[flip.from].first, blank, pageStyle, 0, over);
     } else if (flip?.dir === -1) {
-      base = spreads[flip.from].right;
-      leafNode = leaf(spreads[flip.to].right, blank, { left: 0, width: '100%', transformOrigin: 'right center' }, 180, 0);
+      base = spreads[flip.from].first;
+      leafNode = leaf(spreads[flip.to].first, blank, pageStyle, over, 0);
     }
     return (
       <div
@@ -248,19 +271,19 @@ export function StoryBook({ story, hero, friend, onNewStory, onBack }: StoryBook
       aria-label={dir === 1 ? t('book.next') : t('book.prev')}
       className="size-14 shrink-0 rounded-full !p-0 sm:size-16"
     >
-      {dir === 1 ? <ArrowLeft className="size-8" aria-hidden /> : <ArrowRight className="size-8" aria-hidden />}
+      {(dir === 1) === rtl ? <ArrowLeft className="size-8" aria-hidden /> : <ArrowRight className="size-8" aria-hidden />}
     </Button3D>
   );
 
-  // Every book is written in Hebrew so far: it reads right-to-left (page turns, arrows) in every app language.
+  // The book's language decides its direction (page turns, arrows), whatever the app language is.
   return (
-    <div lang="he" dir="rtl" className="mx-auto flex w-full flex-col gap-3">
+    <div lang={bookLang} dir={LANG_DIR[bookLang]} className="mx-auto flex w-full flex-col gap-3">
       <div ref={bookRef} className={`flex flex-col gap-3 ${fullscreen.active ? 'justify-center bg-lab-cream p-4' : ''}`}>
         {/* Toolbar: back · read aloud · page label · fullscreen */}
         {/* One row on phones too: compact buttons, the page label shrinks. */}
         <div className="flex items-center justify-between gap-2">
           <Button3D variant="white" onClick={onBack} aria-label={t('common.back')} className="px-3 sm:px-5">
-            <ArrowRight className="size-6" aria-hidden />
+            {rtl ? <ArrowRight className="size-6" aria-hidden /> : <ArrowLeft className="size-6" aria-hidden />}
             <span className="hidden sm:inline">{t('common.back')}</span>
           </Button3D>
           <div className="flex min-w-0 items-center gap-2 sm:gap-3">
@@ -303,7 +326,7 @@ export function StoryBook({ story, hero, friend, onNewStory, onBack }: StoryBook
           </p>
         )}
 
-        {/* Book with big turn arrows on its sides (right = back, left = next in a Hebrew book) */}
+        {/* Book with big turn arrows on its sides (Hebrew: right = back, left = next; mirrored by dir in English) */}
         <div className="flex items-center justify-center gap-2 sm:gap-3">
           {wide && arrow(-1)}
           <motion.div onPanEnd={onPanEnd} className="min-w-0 flex-1 touch-pan-y select-none">
@@ -324,7 +347,7 @@ export function StoryBook({ story, hero, friend, onNewStory, onBack }: StoryBook
         <ShareButton label={t('book.share')} getPack={() => storySharePack(story, hero, friend)} variant="pink" />
         <DownloadButton label={t('hub.downloadPdf')} variant="green" onDownload={() => downloadStoryPdf(story, hero, friend)} />
         {current.imageUrl && (
-          <DownloadButton label={t('coloring.download')} onDownload={() => downloadImage(current.imageUrl!, `${story.title} - עמוד ${current.pageNumber}`)} />
+          <DownloadButton label={t('coloring.download')} onDownload={() => downloadImage(current.imageUrl!, translate(bookLang, 'book.pageFile', { title: story.title, page: current.pageNumber ?? 0 }))} />
         )}
         {/* Cover / end: the hero's picture (what is drawn there). */}
         <ReportButton getReport={() => ({ what: 'story', name: story.title, image: current.imageUrl ?? hero.imageUrl, page: current.pageNumber })} />

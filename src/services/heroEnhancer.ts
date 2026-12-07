@@ -1,3 +1,5 @@
+import type { Lang } from '../i18n';
+import { animalName, heroItemName, personalityText } from '../i18n/options';
 import type { HeroDraft, PowerStats, StarRating } from '../types/hero';
 import type { HeroTranslations } from './promptBuilder';
 import type { LiveProvider } from './providers/types';
@@ -5,12 +7,13 @@ import { containsHebrew, softenText } from './safety';
 
 /**
  * Prompt Enhancer: one text-model call that translates the child's Hebrew choices into short visual
- * English phrases and writes the Hebrew bio + stats. The CharacterBible itself is then assembled
+ * English phrases and writes the bio (Hebrew, or English for heroes made in the English app) + stats. The CharacterBible itself is then assembled
  * deterministically by promptBuilder, so structure and style anchors never drift.
  */
 
 export interface HeroEnhancement extends HeroTranslations {
-  descriptionHe?: string;
+  /** The bio, in the hero's language. */
+  description?: string;
   stats?: PowerStats;
 }
 
@@ -28,6 +31,13 @@ Rules: everything must be kid-safe and upbeat. Turn anything violent, scary or i
 cartoonish, slapstick version (weapons -> glowing magic or silly foam gadgets, no blood, no death, no horror).
 Swords, clubs and magic are fine if glowing and cartoonish. English phrases must contain no Hebrew.`;
 
+/** The same engine for heroes made in the English app: the choices come in English and the bio is English. */
+export const ENHANCER_INSTRUCTIONS_EN = ENHANCER_INSTRUCTIONS.replace('of a Hebrew superhero app', 'of a superhero app')
+  .replace("a child's choices in Hebrew", "a child's choices (in English; a few may be in Hebrew)")
+  .replace('"descriptionHe": string,            // 2-3 short, funny, warm Hebrew sentences', '"descriptionEn": string,            // 2-3 short, funny, warm English sentences');
+
+export const enhancerInstructions = (lang: Lang): string => (lang === 'en' ? ENHANCER_INSTRUCTIONS_EN : ENHANCER_INSTRUCTIONS);
+
 const clampStar = (n: unknown, fallback: StarRating): StarRating => {
   const v = Math.round(Number(n));
   return Number.isFinite(v) ? (Math.min(5, Math.max(1, v)) as StarRating) : fallback;
@@ -42,7 +52,7 @@ function stringArray(v: unknown, length: number): string[] | undefined {
 }
 
 /** Validates untrusted model JSON into a HeroEnhancement; invalid fields are dropped (mock fills them). */
-export function parseEnhancement(raw: string, draft: HeroDraft): HeroEnhancement {
+export function parseEnhancement(raw: string, draft: HeroDraft, lang: Lang = 'he'): HeroEnhancement {
   let data: Record<string, unknown>;
   try {
     const cleaned = raw.replace(/^```(?:json)?\s*|\s*```$/g, '');
@@ -53,7 +63,10 @@ export function parseEnhancement(raw: string, draft: HeroDraft): HeroEnhancement
   if (!data || typeof data !== 'object') return {};
 
   const animals = Array.isArray(data.animalsEn) ? data.animalsEn.map(englishOrUndefined) : [];
-  const description = typeof data.descriptionHe === 'string' ? softenText(data.descriptionHe.trim()) : '';
+  const rawDescription = lang === 'en' ? data.descriptionEn : data.descriptionHe;
+  const description = typeof rawDescription === 'string' ? softenText(rawDescription.trim()) : '';
+  // Hebrew bio = has Hebrew; English bio = has letters and no Hebrew at all.
+  const descriptionOk = lang === 'en' ? /\p{L}/u.test(description) && !containsHebrew(description) : containsHebrew(description);
   const s = (data.stats ?? {}) as Record<string, unknown>;
 
   return {
@@ -61,7 +74,7 @@ export function parseEnhancement(raw: string, draft: HeroDraft): HeroEnhancement
     powersEn: stringArray(data.powersEn, draft.powers.length),
     outfitEn: stringArray(data.outfitEn, draft.outfit.length),
     personalityEn: englishOrUndefined(data.personalityEn),
-    descriptionHe: description && containsHebrew(description) ? description : undefined,
+    description: description && descriptionOk ? description : undefined,
     stats:
       data.stats && typeof data.stats === 'object'
         ? {
@@ -74,13 +87,14 @@ export function parseEnhancement(raw: string, draft: HeroDraft): HeroEnhancement
   };
 }
 
-export async function enhanceHero(provider: LiveProvider, draft: HeroDraft): Promise<HeroEnhancement> {
+export async function enhanceHero(provider: LiveProvider, draft: HeroDraft, lang: Lang = 'he'): Promise<HeroEnhancement> {
+  // The choices in the hero's language (the hero keeps Hebrew labels; English names are only for the model).
   const input = JSON.stringify({
     heroName: draft.name,
-    animals: draft.animals.map((a) => a.nameHe),
-    powers: draft.powers,
-    outfit: draft.outfit,
-    personality: draft.personality ?? '',
+    animals: draft.animals.map((a) => animalName(a, lang)),
+    powers: draft.powers.map((p) => heroItemName(p, 'power', lang)),
+    outfit: draft.outfit.map((o) => heroItemName(o, 'outfit', lang)),
+    personality: personalityText(draft.personality ?? '', lang),
   });
-  return parseEnhancement(await provider.generateJson(ENHANCER_INSTRUCTIONS, input), draft);
+  return parseEnhancement(await provider.generateJson(enhancerInstructions(lang), input), draft, lang);
 }

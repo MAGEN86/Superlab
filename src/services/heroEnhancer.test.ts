@@ -17,7 +17,7 @@ describe('parseEnhancement (untrusted model JSON)', () => {
     const out = parseEnhancement(raw, draft);
     expect(out.animalsEn).toEqual(['parrot', 'deer']);
     expect(out.powersEn).toHaveLength(3);
-    expect(out.descriptionHe).toContain('קיקי');
+    expect(out.description).toContain('קיקי');
     expect(out.stats).toEqual({ strength: 4, speed: 5, wisdom: 2, humor: 5 });
   });
 
@@ -38,6 +38,6 @@ describe('parseEnhancement (untrusted model JSON)', () => {
   it('aligns arrays to the draft length and softens text', () => {
     const out = parseEnhancement(JSON.stringify({ powersEn: ['a gun'], descriptionHe: 'יש לו אקדח' }), draft);
     expect(out.powersEn).toEqual(['a water blaster', '', '']);
-    expect(out.descriptionHe).toBe('יש לו רובה מים');
+    expect(out.description).toBe('יש לו רובה מים');
   });
 });

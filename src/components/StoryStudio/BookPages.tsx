@@ -1,8 +1,10 @@
 import { useState, type ReactNode, type SyntheticEvent } from 'react';
+import { translate, type Lang } from '../../i18n';
+import { animalName } from '../../i18n/options';
 import { heroNames } from '../../services/storyService';
 import type { Hero, Story, StoryPage } from '../../types/hero';
 
-/** The individual paper pages of the picture book. All are full-size boxes inside a page slot. */
+/** The individual paper pages of the picture book. All are full-size boxes inside a page slot. Texts are in the BOOK's language. */
 
 function Paper({ children, className = '', side }: { children: ReactNode; className?: string; side?: 'left' | 'right' }) {
   // Soft shadow toward the spine makes the open book look real.
@@ -21,9 +23,10 @@ function Paper({ children, className = '', side }: { children: ReactNode; classN
 
 /** Cover: the hero's picture – two overlapping pictures when a friend joined (friend = their saved hero, if found). */
 export function CoverPage({ story, hero, friend }: { story: Story; hero: Hero; friend?: Hero | null }) {
+  const lang = story.lang ?? 'he';
   return (
     <div className="@container flex h-full w-full flex-col items-center justify-center gap-[4cqw] bg-gradient-to-br from-lab-purple via-[#6d28d9] to-lab-pink p-[6cqw] text-center text-white">
-      <span className="rounded-full bg-white/20 px-4 py-1 text-[max(0.75rem,3.5cqw)] font-bold">📚 ספר מאויר</span>
+      <span className="rounded-full bg-white/20 px-4 py-1 text-[max(0.75rem,3.5cqw)] font-bold">{translate(lang, 'book.illustrated')}</span>
       <h2 className="font-display text-[max(1.25rem,8cqw)] leading-tight font-black drop-shadow">{story.title}</h2>
       {story.friend && friend ? (
         <div className="flex items-center">
@@ -34,21 +37,23 @@ export function CoverPage({ story, hero, friend }: { story: Story; hero: Hero; f
         <img src={hero.imageUrl} alt="" draggable={false} className="aspect-square w-[42cqw] rounded-full border-4 border-white object-cover shadow-xl" />
       )}
       <p className="text-[max(0.9rem,4.5cqw)] font-bold opacity-90">
-        {story.friend ? `גיבורי הסיפור: ${heroNames(story, hero)} 🤝` : `גיבור הסיפור: ${hero.name}`}
+        {story.friend ? translate(lang, 'book.heroesOf', { names: heroNames(story, hero) }) : translate(lang, 'book.heroOf', { name: hero.name })}
       </p>
     </div>
   );
 }
 
-export function TitlePage({ hero }: { hero: Hero }) {
+export function TitlePage({ hero, lang = 'he', side = 'left' }: { hero: Hero; lang?: Lang; side?: 'left' | 'right' }) {
   return (
-    <Paper side="left" className="items-center justify-center gap-3 p-6 text-center">
+    <Paper side={side} className="items-center justify-center gap-3 p-6 text-center">
       <p className="text-[max(1rem,4cqw)] font-bold tracking-widest text-lab-purple/70">~ ✦ ~</p>
       <p className="font-display text-[max(1.4rem,9cqw)] font-black">{hero.name}</p>
       <p className="text-lg text-lab-ink/70">
-        חצי {hero.animals[0].nameHe}, חצי {hero.animals[1].nameHe}
+        {lang === 'en'
+          ? translate(lang, 'book.halfHalf', { a: animalName(hero.animals[0], 'en').toLowerCase(), b: animalName(hero.animals[1], 'en').toLowerCase() })
+          : translate(lang, 'book.halfHalf', { a: hero.animals[0].nameHe, b: hero.animals[1].nameHe })}
       </p>
-      <p className="mt-4 text-base text-lab-ink/50">✨ נוצר במעבדת גיבורי-העל ✨</p>
+      <p className="mt-4 text-base text-lab-ink/50">{translate(lang, 'book.madeIn')}</p>
     </Paper>
   );
 }
@@ -72,7 +77,7 @@ export function TextPage({ page, total, side }: { page: StoryPage; total: number
  * Square pictures fill the page; wide (16:9) pictures are shown whole, edge to edge, over a soft blurred
  * copy of themselves so the page never looks empty.
  */
-export function ImagePage({ page, side }: { page: StoryPage; side?: 'left' | 'right' }) {
+export function ImagePage({ page, side, lang = 'he' }: { page: StoryPage; side?: 'left' | 'right'; lang?: Lang }) {
   const [wide, setWide] = useState(false);
   const onLoad = (e: SyntheticEvent<HTMLImageElement>) => {
     const img = e.currentTarget;
@@ -83,7 +88,7 @@ export function ImagePage({ page, side }: { page: StoryPage; side?: 'left' | 'ri
       {wide && <img src={page.imageUrl} alt="" aria-hidden draggable={false} className="absolute inset-0 size-full scale-110 object-cover opacity-60 blur-xl" />}
       <img
         src={page.imageUrl}
-        alt={`איור לעמוד ${page.pageNumber}`}
+        alt={translate(lang, 'book.pictureFor', { page: page.pageNumber })}
         draggable={false}
         onLoad={onLoad}
         className={`relative rounded-xl border-[3px] border-lab-ink/80 shadow-md ${wide ? 'w-full object-contain' : 'size-full object-cover'}`}
@@ -93,12 +98,12 @@ export function ImagePage({ page, side }: { page: StoryPage; side?: 'left' | 'ri
 }
 
 /** Phone view: illustration on top, text below, on one page. */
-export function SinglePage({ page, total }: { page: StoryPage; total: number }) {
+export function SinglePage({ page, total, lang = 'he' }: { page: StoryPage; total: number; lang?: Lang }) {
   return (
     <Paper className="gap-3 p-3">
       <img
         src={page.imageUrl}
-        alt={`איור לעמוד ${page.pageNumber}`}
+        alt={translate(lang, 'book.pictureFor', { page: page.pageNumber })}
         draggable={false}
         className="aspect-[4/3] w-full rounded-xl border-[3px] border-lab-ink/80 object-cover"
       />
@@ -112,14 +117,14 @@ export function SinglePage({ page, total }: { page: StoryPage; total: number }) 
   );
 }
 
-export function EndPage({ names, side }: { names: string; side?: 'left' | 'right' }) {
+export function EndPage({ names, side, lang = 'he' }: { names: string; side?: 'left' | 'right'; lang?: Lang }) {
   return (
     <Paper side={side} className="items-center justify-center gap-4 p-6 text-center">
-      <p className="font-display text-[14cqw] font-black text-lab-purple">הסוף</p>
+      <p className="font-display text-[14cqw] font-black text-lab-purple">{translate(lang, 'book.end')}</p>
       <p className="text-5xl" aria-hidden>
         🎉
       </p>
-      <p className="text-xl font-bold">כל הכבוד, {names}!</p>
+      <p className="text-xl font-bold">{translate(lang, 'book.wellDone', { names })}</p>
     </Paper>
   );
 }
