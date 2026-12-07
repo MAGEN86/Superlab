@@ -83,8 +83,8 @@ export function Home({ heroes, onLab, onGallery }: HomeProps) {
   const cardBorder = 'border-[3px] border-lab-ink shadow-[0_4px_0_#1e1b4b]';
 
   return (
-    <section className="mx-auto flex max-w-4xl flex-col items-center gap-5 py-0 text-center sm:gap-8 sm:py-6" aria-labelledby="home-title">
-      <div className="flex flex-col items-center gap-2">
+    <section className="mx-auto flex max-w-4xl flex-col items-center gap-4 text-center max-sm:h-[calc(100dvh-var(--header-h,4rem)-4.5rem)] max-sm:min-h-[30rem] sm:gap-8 sm:py-6" aria-labelledby="home-title">
+      <div className="flex shrink-0 flex-col items-center gap-1 sm:gap-2">
         <motion.span
           aria-hidden
           className="text-6xl leading-none sm:text-8xl"
@@ -99,10 +99,10 @@ export function Home({ heroes, onLab, onGallery }: HomeProps) {
         >
           {t('app.title')}
         </h1>
-        <p className="max-w-xl text-lg font-semibold text-cyan-100 sm:text-xl">{t('home.welcome')}</p>
+        <p className="max-w-xl text-base font-semibold text-cyan-100 max-sm:[@media(max-height:720px)]:hidden sm:text-xl">{t('home.welcome')}</p>
       </div>
 
-      <div className="grid w-full gap-5 sm:grid-cols-2 sm:gap-7">
+      <div className="grid w-full gap-4 max-sm:min-h-0 max-sm:flex-1 max-sm:grid-rows-2 sm:grid-cols-2 sm:gap-7">
         {/* 🧪 The lab door: a bubbling, glowing potion. */}
         <motion.button
           type="button"
@@ -115,7 +115,7 @@ export function Home({ heroes, onLab, onGallery }: HomeProps) {
           animate="show"
           whileHover="hover"
           whileTap="tap"
-          className="group relative flex min-h-52 flex-col items-center justify-center gap-2 overflow-hidden rounded-[2rem] border-[3px] border-lab-ink bg-gradient-to-br from-lab-purple via-fuchsia-600 to-indigo-700 p-6 text-white shadow-[0_8px_0_var(--color-lab-ink),0_0_36px_rgb(34_211_238_/_0.5)] sm:min-h-72"
+          className="group relative flex min-h-44 flex-col items-center justify-center gap-1 overflow-hidden rounded-[2rem] border-[3px] border-lab-ink bg-gradient-to-br from-lab-purple via-fuchsia-600 to-indigo-700 p-4 sm:gap-2 sm:p-6 text-white shadow-[0_8px_0_var(--color-lab-ink),0_0_36px_rgb(34_211_238_/_0.5)] sm:min-h-72"
         >
           {/* faint neon grid */}
           <span
@@ -157,7 +157,7 @@ export function Home({ heroes, onLab, onGallery }: HomeProps) {
             />
             <motion.span aria-hidden className="relative inline-block" variants={{ hover: { rotate: -25, y: -6 }, tap: { rotate: -35 } }}>
               <motion.span
-                className="inline-block text-7xl leading-none drop-shadow-[0_0_16px_#22d3ee] sm:text-9xl"
+                className="inline-block text-7xl leading-none drop-shadow-[0_0_16px_#22d3ee] max-sm:[@media(max-height:760px)]:text-6xl sm:text-9xl"
                 animate={reduceMotion ? undefined : { rotate: [0, -10, 10, -6, 0], y: [0, -4, 0] }}
                 transition={{ duration: 1.4, repeat: Infinity, repeatDelay: 1.8 }}
               >
@@ -183,7 +183,7 @@ export function Home({ heroes, onLab, onGallery }: HomeProps) {
           whileHover="hover"
           whileTap="tap"
           transition={{ delay: 0.08 }}
-          className="group relative flex min-h-52 flex-col items-center justify-center gap-2 overflow-hidden rounded-[2rem] border-[3px] border-lab-ink bg-gradient-to-br from-lab-yellow via-amber-400 to-lab-orange p-6 text-lab-ink shadow-[0_8px_0_var(--color-lab-ink),0_0_36px_rgb(250_204_21_/_0.45)] sm:min-h-72"
+          className="group relative flex min-h-44 flex-col items-center justify-center gap-1 overflow-hidden rounded-[2rem] border-[3px] border-lab-ink bg-gradient-to-br from-lab-yellow via-amber-400 to-lab-orange p-4 sm:gap-2 sm:p-6 text-lab-ink shadow-[0_8px_0_var(--color-lab-ink),0_0_36px_rgb(250_204_21_/_0.45)] sm:min-h-72"
         >
           {/* comic halftone dots + sun rays */}
           <span
@@ -208,7 +208,7 @@ export function Home({ heroes, onLab, onGallery }: HomeProps) {
           <Shine delay={1.6} />
 
           {/* the card fan: the newest heroes, or three mystery cards before the first hero */}
-          <span className="relative mb-1 flex h-28 w-48 items-center justify-center sm:mb-2 sm:h-40" aria-hidden>
+          <span className="relative mb-1 flex h-28 w-48 items-center justify-center max-sm:[@media(max-height:760px)]:h-20 max-sm:[@media(max-height:760px)]:scale-[0.8] sm:mb-2 sm:h-40" aria-hidden>
             {FAN.map((f, i) => {
               // The newest hero is the middle card; one hero stands alone in the middle, two take the sides.
               const slot = newest.length === 1 ? [-1, 0, -1][i] : newest.length === 2 ? [0, -1, 1][i] : [1, 0, 2][i];
