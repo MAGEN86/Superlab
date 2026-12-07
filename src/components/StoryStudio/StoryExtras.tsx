@@ -94,7 +94,7 @@ export function FoldPick({ addLabel, title, items, selectedId, chosen: chosenPro
       <h3 className="font-display text-center text-2xl font-black">{title}</h3>
       {open ? (
         <>
-          <div className={`grid gap-2 sm:gap-3 ${columns}`}>
+          <div className={`shine-wave grid gap-2 sm:gap-3 ${columns}`}>
             {items.map((item) => (
               <PickTile
                 key={item.id}

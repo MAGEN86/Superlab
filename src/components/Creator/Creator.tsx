@@ -133,7 +133,7 @@ export function Creator({ initial, onLaunch }: CreatorProps) {
                 aria-current={current ? 'step' : undefined}
                 aria-label={t('creator.stepLabel', { n: i + 1, title: t(s.title) })}
                 className={`flex size-10 items-center justify-center rounded-full border-[3px] text-lg transition-all max-[359px]:size-9 max-[359px]:text-base sm:size-14 sm:text-2xl ${
-                  current ? 'scale-110 border-lab-ink bg-lab-yellow shadow-pop-sm' : done ? 'border-lab-ink bg-lab-green' : 'tile-soft border-lab-purple/25 opacity-60'
+                  current ? 'scale-110 border-lab-ink bg-lab-yellow shadow-pop-sm' : done ? 'border-lab-ink bg-lab-green' : 'border-lab-ink/20 bg-white opacity-60'
                 }`}
               >
                 <span aria-hidden>{done ? '✅' : s.emoji}</span>
@@ -231,7 +231,7 @@ export function Creator({ initial, onLaunch }: CreatorProps) {
             {step === 4 && (
               <div className="flex flex-col items-center gap-4">
                 <p className="text-center text-lg text-lab-ink/70">{t('creator.pickUpTo', { max: MAX_TRAITS })}</p>
-                <div className="grid w-full grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3">
+                <div className="shine-wave grid w-full grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3">
                   {visiblePersonality().map((idea) => {
                     const chosen = traits.includes(idea);
                     const shown = personalityName(idea, lang);
@@ -323,7 +323,7 @@ export function Creator({ initial, onLaunch }: CreatorProps) {
                   </Button3D>
                 </div>
 
-                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
+                <div className="shine-wave grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
                   {ART_STYLES.map((s) => (
                     <motion.button
                       key={s.id}

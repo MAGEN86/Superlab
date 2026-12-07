@@ -190,7 +190,7 @@ export function StoryStudio({ hero, initialStory, onBack, onSaved }: StoryStudio
         {notice && <p className="rounded-2xl bg-lab-orange/30 p-3 text-center font-bold">{notice}</p>}
 
         <Question title={t('story.where')}>
-          <div className="grid grid-cols-3 gap-2 sm:gap-3">
+          <div className="shine-wave grid grid-cols-3 gap-2 sm:gap-3">
             {ARENAS.map((a) => (
               <BigChoice key={a.id} selected={arena === a.id} onClick={() => setArena(a.id)} emoji={a.emoji} label={arenaLabel(a, lang)} />
             ))}
@@ -210,7 +210,7 @@ export function StoryStudio({ hero, initialStory, onBack, onSaved }: StoryStudio
         </Question>
 
         <Question title={t('story.kind')}>
-          <div className="grid grid-cols-3 gap-2 sm:gap-3">
+          <div className="shine-wave grid grid-cols-3 gap-2 sm:gap-3">
             {STORY_TONES.map((option) => (
               <BigChoice key={option.id} selected={tone === option.id} onClick={() => setTone(option.id)} emoji={option.emoji} label={toneLabel(option.id, lang)} />
             ))}
@@ -218,7 +218,7 @@ export function StoryStudio({ hero, initialStory, onBack, onSaved }: StoryStudio
         </Question>
 
         <Question title={t('story.length')}>
-          <div className="flex justify-center gap-3">
+          <div className="shine-wave flex justify-center gap-3">
             {PAGE_COUNTS.map((n) => (
               <button
                 key={n}

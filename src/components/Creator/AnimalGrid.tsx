@@ -117,7 +117,7 @@ export function AnimalGrid({ value, onChange, layout, onLayoutChange, onSurprise
 
   return (
     <div className="flex flex-col gap-5">
-      <div className="grid grid-cols-4 gap-2 sm:grid-cols-6 sm:gap-3 lg:grid-cols-8">
+      <div className="shine-wave grid grid-cols-4 gap-2 sm:grid-cols-6 sm:gap-3 lg:grid-cols-8">
         {visibleAnimals().map((animal) => {
           const picked = first?.id === animal.id || second?.id === animal.id;
           return (

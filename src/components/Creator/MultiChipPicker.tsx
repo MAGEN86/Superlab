@@ -49,7 +49,7 @@ export function MultiChipPicker({ options, selected, onChange, addPlaceholder, c
         </p>
       )}
       {/* A fixed grid: every chip keeps its cell, so picking never moves or wraps anything. */}
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4">
+      <div className="shine-wave grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4">
         {options.map((o) => (
           <Chip
             key={o.id}
