@@ -48,7 +48,7 @@ function BigChoice({ selected, onClick, emoji, label }: { selected: boolean; onC
       whileTap={{ scale: 0.95 }}
       transition={{ type: 'spring', stiffness: 300, damping: 20 }}
       className={`flex min-h-[96px] flex-col items-center justify-center gap-1 rounded-2xl border-[3px] p-2 text-center text-base font-bold sm:text-lg ${
-        selected ? 'border-lab-ink bg-lab-purple text-white ring-4 ring-lab-yellow' : 'border-lab-ink/20 bg-white hover:border-lab-ink/50'
+        selected ? 'border-lab-ink bg-lab-purple text-white ring-4 ring-lab-yellow' : 'tile-soft border-lab-purple/25 hover:border-lab-ink/50'
       }`}
     >
       <span className="text-4xl leading-none" aria-hidden>
@@ -182,7 +182,7 @@ export function StoryStudio({ hero, initialStory, onBack, onSaved }: StoryStudio
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-5">
       {backButton}
-      <div className="card-comic flex flex-col gap-7 p-4 sm:p-6">
+      <div className="card-comic lab-panel flex flex-col gap-7 p-4 sm:p-6">
         <h2 className="font-display text-center text-3xl font-black sm:text-4xl">
           {t('story.newAbout', { name: hero.name })}
           {friend && t('story.andFriend', { name: friend.name })}
@@ -226,7 +226,7 @@ export function StoryStudio({ hero, initialStory, onBack, onSaved }: StoryStudio
                 aria-pressed={pageCount === n}
                 onClick={() => setPageCount(n)}
                 className={`flex size-16 flex-col items-center justify-center rounded-2xl border-[3px] text-2xl font-black ${
-                  pageCount === n ? 'border-lab-ink bg-lab-yellow shadow-pop-sm' : 'border-lab-ink/20 bg-white'
+                  pageCount === n ? 'border-lab-ink bg-lab-yellow shadow-pop-sm' : 'tile-soft border-lab-purple/25'
                 }`}
               >
                 {n}

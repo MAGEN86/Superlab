@@ -102,6 +102,46 @@
     @apply rounded-3xl border-[3px] border-lab-ink bg-white shadow-soft;
   }
 
+  /* The creator's panel: not plain white (looked like a web page) – a very soft lab tint with gentle colored
+     glows in the corners and a faint dot "lab plate" texture. White tiles and chips stand out on it. */
+  .lab-panel {
+    background-color: #f8f6ff;
+    background-image:
+      radial-gradient(circle, rgb(124 58 237 / 0.13) 1.1px, transparent 1.6px),
+      radial-gradient(120% 70% at 100% 0%, rgb(34 211 238 / 0.13), transparent 60%),
+      radial-gradient(110% 70% at 0% 100%, rgb(236 72 153 / 0.08), transparent 60%),
+      linear-gradient(180deg, #fbfaff, #f1edff);
+    background-size:
+      16px 16px,
+      auto,
+      auto,
+      auto;
+  }
+
+  /* Unpicked choice tiles / chips on the lab panel (chosen by the owner): clean white with a soft purple 3D lip –
+     they stand apart from the lavender panel by the edge, not by color.
+     (Picked tiles keep their bold color – use this only for the unpicked state, in place of bg-white.) */
+  .tile-soft {
+    background-color: #ffffff;
+    background-image: linear-gradient(180deg, #ffffff 0%, #ffffff 60%, #f6f3ff 100%);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.95),
+      0 3px 0 rgb(124 58 237 / 0.35),
+      0 6px 12px -6px rgb(30 27 75 / 0.25);
+  }
+
+  .tile-soft:hover:not(:disabled) {
+    background-image: linear-gradient(180deg, #ffffff 0%, #f8f5ff 50%, #ebe4ff 100%);
+  }
+
+  /* The floating flask tray: frosted white glass with the same purple lip as the tiles. */
+  .tray-glass {
+    background-color: rgb(255 255 255 / 0.9);
+    box-shadow:
+      0 4px 0 rgb(124 58 237 / 0.35),
+      0 14px 28px -10px rgb(30 27 75 / 0.35);
+  }
+
   .input-kid {
     @apply min-h-[52px] w-full rounded-2xl border-[3px] border-lab-ink/70 bg-white px-4 text-lg
       placeholder:text-lab-ink/40 focus:border-lab-purple focus:ring-4 focus:ring-lab-purple/25 focus:outline-none;

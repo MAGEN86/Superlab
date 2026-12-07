@@ -133,7 +133,7 @@ export function Creator({ initial, onLaunch }: CreatorProps) {
                 aria-current={current ? 'step' : undefined}
                 aria-label={t('creator.stepLabel', { n: i + 1, title: t(s.title) })}
                 className={`flex size-10 items-center justify-center rounded-full border-[3px] text-lg transition-all max-[359px]:size-9 max-[359px]:text-base sm:size-14 sm:text-2xl ${
-                  current ? 'scale-110 border-lab-ink bg-lab-yellow shadow-pop-sm' : done ? 'border-lab-ink bg-lab-green' : 'border-lab-ink/20 bg-white opacity-60'
+                  current ? 'scale-110 border-lab-ink bg-lab-yellow shadow-pop-sm' : done ? 'border-lab-ink bg-lab-green' : 'tile-soft border-lab-purple/25 opacity-60'
                 }`}
               >
                 <span aria-hidden>{done ? '✅' : s.emoji}</span>
@@ -147,7 +147,7 @@ export function Creator({ initial, onLaunch }: CreatorProps) {
       <LabGuide tips={tips} />
 
       {/* overflow-x-clip (not hidden): the slide animation is clipped but sticky parts inside still stick. */}
-      <section className="card-comic overflow-x-clip p-4 sm:p-6">
+      <section className="card-comic lab-panel overflow-x-clip p-4 sm:p-6">
         <h2 className="font-display mb-3 text-center text-2xl font-black sm:mb-5 sm:text-4xl">
           <span aria-hidden>{STEPS[step].emoji}</span> {t(STEPS[step].title)}
         </h2>
@@ -250,7 +250,7 @@ export function Creator({ initial, onLaunch }: CreatorProps) {
                         }}
                         whileTap={full ? undefined : { scale: 0.94 }}
                         className={`relative flex min-h-[64px] items-center gap-2 rounded-2xl border-[3px] px-3 text-start text-base font-bold transition-colors disabled:opacity-40 sm:text-lg ${
-                          chosen ? 'border-lab-ink bg-lab-pink text-white' : 'border-lab-ink/30 bg-white hover:bg-lab-cream'
+                          chosen ? 'border-lab-ink bg-lab-pink text-white' : 'tile-soft border-lab-purple/25'
                         }`}
                       >
                         <span className="text-3xl" aria-hidden>
@@ -335,7 +335,7 @@ export function Creator({ initial, onLaunch }: CreatorProps) {
                       }}
                       whileTap={{ scale: 0.95 }}
                       className={`flex min-h-[96px] flex-col items-center justify-center rounded-2xl border-[3px] p-2 font-bold ${
-                        artStyle === s.id ? 'border-lab-ink bg-lab-purple text-white ring-4 ring-lab-yellow' : 'border-lab-ink/30 bg-white'
+                        artStyle === s.id ? 'border-lab-ink bg-lab-purple text-white ring-4 ring-lab-yellow' : 'tile-soft border-lab-purple/25'
                       }`}
                     >
                       <span className="text-4xl" aria-hidden>

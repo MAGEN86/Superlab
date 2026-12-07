@@ -68,7 +68,7 @@ export function MultiChipPicker({ options, selected, onChange, addPlaceholder, c
             type="button"
             onClick={() => setOpen(true)}
             disabled={full}
-            className="flex min-h-12 disabled:opacity-40 w-full items-center gap-2 rounded-2xl border-[3px] border-dashed border-lab-ink/40 bg-white px-3 text-sm font-bold hover:bg-lab-cream sm:min-h-[52px] sm:text-base"
+            className="flex min-h-12 disabled:opacity-40 w-full items-center gap-2 rounded-2xl border-[3px] border-dashed border-lab-ink/40 tile-soft px-3 text-sm font-bold sm:min-h-[52px] sm:text-base"
           >
             <Plus className="size-5" strokeWidth={3} aria-hidden />
             {t('creator.something')}

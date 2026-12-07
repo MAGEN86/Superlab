@@ -132,7 +132,7 @@ export function AnimalGrid({ value, onChange, layout, onLayoutChange, onSurprise
               whileTap={{ scale: 0.9 }}
               transition={{ type: 'spring', stiffness: 300, damping: 20 }}
               className={`relative flex min-h-[84px] flex-col items-center justify-center gap-1 rounded-2xl border-[3px] text-sm font-bold ${
-                picked ? 'border-lab-ink bg-lab-yellow' : 'border-transparent bg-white shadow-sm hover:border-lab-ink/30'
+                picked ? 'border-lab-ink bg-lab-yellow' : 'tile-soft border-transparent hover:border-lab-ink/30'
               }`}
             >
               <span className="text-4xl leading-none" aria-hidden>
@@ -157,7 +157,7 @@ export function AnimalGrid({ value, onChange, layout, onLayoutChange, onSurprise
           type="button"
           onClick={() => setCustomOpen((o) => !o)}
           aria-expanded={customOpen}
-          className="flex min-h-[84px] flex-col items-center justify-center gap-1 rounded-2xl border-[3px] border-dashed border-lab-ink/40 bg-white text-sm font-bold hover:bg-lab-cream"
+          className="flex min-h-[84px] flex-col items-center justify-center gap-1 rounded-2xl border-[3px] border-dashed border-lab-ink/40 tile-soft text-sm font-bold"
         >
           <span className="text-3xl leading-none" aria-hidden>
             ✏️
@@ -195,7 +195,7 @@ export function AnimalGrid({ value, onChange, layout, onLayoutChange, onSurprise
       */}
       <div className="sticky bottom-[calc(max(0.5rem,env(safe-area-inset-bottom))+4.75rem)] z-20 flex justify-center sm:bottom-[calc(max(0.5rem,env(safe-area-inset-bottom))+5.25rem)]">
         {/* A FIXED size: slots and the middle column have fixed widths, so no animal or name ever resizes or moves it. */}
-        <div className="flex items-center gap-3 rounded-3xl border-[3px] border-lab-ink/15 bg-white/90 px-3 pt-1.5 pb-0.5 shadow-soft backdrop-blur sm:gap-5 sm:px-5">
+        <div className="flex items-center gap-3 rounded-3xl border-[3px] border-lab-purple/30 tray-glass px-3 pt-1.5 pb-0.5 backdrop-blur sm:gap-5 sm:px-5">
           {slot(first, 0)}
           {/*
             Between the flasks: swap (head ⇄ body – works even before the animals are chosen, like the badges) and the

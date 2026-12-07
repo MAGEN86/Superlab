@@ -28,7 +28,7 @@ export function PickTile({ item, selected, onClick, hint }: { item: PickItem; se
       whileTap={{ scale: 0.95 }}
       transition={{ type: 'spring', stiffness: 300, damping: 20 }}
       className={`relative flex h-full w-full flex-col items-center gap-1.5 rounded-2xl border-[3px] p-2 text-center text-sm leading-tight font-bold break-words sm:text-base ${
-        selected ? 'border-lab-ink bg-lab-purple text-white ring-4 ring-lab-yellow' : 'border-lab-ink/20 bg-white hover:border-lab-ink/50'
+        selected ? 'border-lab-ink bg-lab-purple text-white ring-4 ring-lab-yellow' : 'tile-soft border-lab-purple/25 hover:border-lab-ink/50'
       }`}
     >
       {item.imageUrl ? (

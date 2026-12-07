@@ -32,8 +32,8 @@ export function Chip({ emoji, label, selected, onToggle, onRemove, disabled = fa
         }}
         whileTap={disabled ? undefined : { scale: 0.95 }}
         transition={{ type: 'spring', stiffness: 300, damping: 20 }}
-        className={`flex h-full disabled:opacity-40 min-h-12 w-full items-center gap-2 rounded-2xl border-[3px] px-3 py-1.5 text-start text-sm font-bold leading-tight shadow-pop-sm transition-colors max-sm:ltr:gap-1.5 max-sm:ltr:px-2 max-sm:ltr:text-[13px] sm:min-h-[52px] sm:text-base ${
-          selected ? 'border-lab-ink bg-lab-purple text-white' : 'border-lab-ink/40 bg-white text-lab-ink hover:bg-lab-cream'
+        className={`flex h-full disabled:opacity-40 min-h-12 w-full items-center gap-2 rounded-2xl border-[3px] px-3 py-1.5 text-start text-sm font-bold leading-tight transition-colors max-sm:ltr:gap-1.5 max-sm:ltr:px-2 max-sm:ltr:text-[13px] sm:min-h-[52px] sm:text-base ${
+          selected ? 'border-lab-ink bg-lab-purple text-white shadow-pop-sm' : 'tile-soft border-lab-purple/25 text-lab-ink'
         } ${onRemove ? 'pe-10' : ''}`}
       >
         <span className="shrink-0 text-2xl leading-none max-sm:ltr:text-xl" aria-hidden>
