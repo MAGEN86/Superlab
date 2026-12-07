@@ -1,7 +1,7 @@
 import { motion } from 'framer-motion';
 import { Lightbulb, Printer, Shuffle } from 'lucide-react';
 import { useId, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
-import { downloadImage } from '../../services/download';
+import { safeFileName, saveFile } from '../../services/download';
 import {
   MAZE_GOALS,
   MAZE_LEVELS,
@@ -14,7 +14,7 @@ import {
   type Maze,
   type MazeLevel,
 } from '../../services/maze';
-import { mazePageImage, mazeTask } from '../../services/mazePage';
+import { mazePageImage, mazePagePdf, mazeTask } from '../../services/mazePage';
 import { printImage } from '../../services/print';
 import { playSound } from '../../services/sound';
 import type { Hero } from '../../types/hero';
@@ -91,10 +91,10 @@ export function MazeBoard({ hero }: { hero: Hero }) {
   };
 
   /** Uses the ref, not the rendered path: a fast finger sends several moves before React re-renders. */
-  const moveTo = (cell: number) => {
+  const moveTo = (cell: number, jumpBack = false) => {
     const current = pathRef.current;
     if (current[current.length - 1] === maze.end) return;
-    const next = extendPath(maze, current, cell);
+    const next = extendPath(maze, current, cell, jumpBack);
     if (next.length === current.length && next.every((c, i) => c === current[i])) return;
     pathRef.current = next;
     setGame((g) => ({ ...g, path: next }));
@@ -119,7 +119,8 @@ export function MazeBoard({ hero }: { hero: Hero }) {
     drawing.current = true;
     e.currentTarget.setPointerCapture?.(e.pointerId);
     const cell = cellAt(e);
-    if (cell !== null) moveTo(cell);
+    // A new touch on the line = "go back to here" (on purpose); while moving, only a real walk back cuts the line.
+    if (cell !== null) moveTo(cell, true);
   };
 
   const onMove = (e: PointerEvent<SVGSVGElement>) => {
@@ -277,7 +278,10 @@ export function MazeBoard({ hero }: { hero: Hero }) {
           <Printer className="size-6" aria-hidden />
           הדפסת המבוך
         </Button3D>
-        <DownloadButton label="הורדת המבוך" onDownload={async () => downloadImage(await pageImage(), `${hero.name} - מבוך`)} />
+        <DownloadButton
+          label="שמירת המבוך (PDF)"
+          onDownload={async () => saveFile(await mazePagePdf(maze, hero, goal), `${safeFileName(`${hero.name} - מבוך`)}.pdf`)}
+        />
       </div>
     </div>
   );

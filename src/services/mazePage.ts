@@ -1,5 +1,6 @@
 import type { Hero } from '../types/hero';
 import { WALL, type Maze } from './maze';
+import { createPdf } from './pdf';
 import { loadImage } from './share';
 
 export interface MazeGoal {
@@ -40,8 +41,8 @@ function drawWalls(ctx: CanvasRenderingContext2D, maze: Maze, x: number, y: numb
   ctx.stroke();
 }
 
-/** A printable A4 page (PNG data URL): title, task line, the maze, the hero at the start and the goal at the end. */
-export async function mazePageImage(maze: Maze, hero: Hero, goal: MazeGoal): Promise<string> {
+/** The A4 page on a canvas: title, task line, the maze, the hero at the start and the goal at the end. */
+async function drawMazePage(maze: Maze, hero: Hero, goal: MazeGoal): Promise<HTMLCanvasElement> {
   const W = 1240;
   const H = 1754;
   const canvas = document.createElement('canvas');
@@ -95,5 +96,20 @@ export async function mazePageImage(maze: Maze, hero: Hero, goal: MazeGoal): Pro
   ctx.fillStyle = '#7c3aed';
   ctx.fillText('⬇️ התחלה', Math.min(sx, W - 170), y - 2 * r - 30);
   ctx.fillText('🏁 סוף', Math.max(ex + 2 * r + 40, 150), y + size + r + 28);
-  return canvas.toDataURL('image/png');
+  return canvas;
+}
+
+/** The page as a PNG data URL (for printing). */
+export async function mazePageImage(maze: Maze, hero: Hero, goal: MazeGoal): Promise<string> {
+  return (await drawMazePage(maze, hero, goal)).toDataURL('image/png');
+}
+
+/** The page as a one-page A4 PDF (for saving – opens and prints the same everywhere). */
+export async function mazePagePdf(maze: Maze, hero: Hero, goal: MazeGoal): Promise<Blob> {
+  const canvas = await drawMazePage(maze, hero, goal);
+  const blob = await new Promise<Blob>((resolve, reject) =>
+    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('toBlob failed'))), 'image/jpeg', 0.92),
+  );
+  const jpeg = new Uint8Array(await blob.arrayBuffer());
+  return createPdf([{ jpeg, width: canvas.width, height: canvas.height }], { title: `המבוך של ${hero.name}` });
 }

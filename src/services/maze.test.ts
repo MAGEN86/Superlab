@@ -77,6 +77,29 @@ describe('maze', () => {
     expect(correctPrefix(solution, [solution[0], solution[1], -1])).toBe(2);
   });
 
+  it('a moving finger never jumps back through a wall onto an older part of the line', () => {
+    // Find a maze and two cells of the solution that are neighbours on the grid but split by a wall.
+    for (let seed = 1; seed < 200; seed++) {
+      const maze = generateMaze(6, 6, createRng(seed));
+      const way = solveMaze(maze);
+      for (let j = 2; j < way.length; j++) {
+        for (let i = 0; i < j - 1; i++) {
+          const a = way[i];
+          const b = way[j];
+          const neighbours = Math.abs(a - b) === 6 || (Math.abs(a - b) === 1 && Math.floor(a / 6) === Math.floor(b / 6));
+          if (!neighbours || canMove(maze, a, b)) continue;
+          const line = way.slice(0, j + 1);
+          expect(extendPath(maze, line, a, false)).toEqual(line); // moving: no jump
+          expect(extendPath(maze, line, a, true)).toEqual(way.slice(0, i + 1)); // new touch: back to there
+          // Walking back one step along the line still works while moving.
+          expect(extendPath(maze, line, way[j - 1], false)).toEqual(way.slice(0, j));
+          return;
+        }
+      }
+    }
+    throw new Error('no maze with a wall between two parts of the way');
+  });
+
   it('maps levels to sizes', () => {
     expect(mazeSizeOf('easy')).toBe(6);
     expect(mazeSizeOf('medium')).toBe(9);

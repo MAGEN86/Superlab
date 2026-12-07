@@ -108,12 +108,16 @@ export function solveMaze(maze: Maze): number[] {
 }
 
 /**
- * The child's line after touching `cell`: back along the line → cut it there; a free neighbour of the line's end → one step
- * forward; a cell further away in a straight line (a fast finger) → the steps toward it, up to the first wall. Otherwise unchanged.
+ * The child's line after touching `cell`.
+ * - A cell on the line: with `jumpBack` (a NEW touch) the line is cut there. While the finger is moving it is cut only
+ *   when the finger really walks back along the line (straight back, through open passages) – a finger that slips
+ *   through a wall onto an older part of the line changes nothing, so the hero never jumps.
+ * - A free neighbour of the line's end → one step forward; a cell further away in a straight line (a fast finger)
+ *   → the steps toward it, up to the first wall. Otherwise unchanged.
  */
-export function extendPath(maze: Maze, path: readonly number[], cell: number): number[] {
+export function extendPath(maze: Maze, path: readonly number[], cell: number, jumpBack = true): number[] {
   const at = path.indexOf(cell);
-  if (at >= 0) return path.slice(0, at + 1);
+  if (at >= 0) return jumpBack ? path.slice(0, at + 1) : retrace(maze, path, cell);
   const last = path[path.length - 1];
   const { cols } = maze;
   const sameRow = Math.floor(cell / cols) === Math.floor(last / cols);
@@ -137,4 +141,24 @@ export function correctPrefix(solution: readonly number[], path: readonly number
   let i = 0;
   while (i < path.length && i < solution.length && path[i] === solution[i]) i++;
   return i;
+}
+
+/** Walking back along the line in a straight run: cut it there. Anything else (through a wall, off the line) → unchanged. */
+function retrace(maze: Maze, path: readonly number[], cell: number): number[] {
+  const { cols } = maze;
+  let k = path.length - 1;
+  const last = path[k];
+  if (cell === last) return [...path];
+  const sameRow = Math.floor(cell / cols) === Math.floor(last / cols);
+  const sameCol = cell % cols === last % cols;
+  if (!sameRow && !sameCol) return [...path];
+  const step = sameRow ? Math.sign(cell - last) : Math.sign(cell - last) * cols;
+  let current = last;
+  while (current !== cell) {
+    const target = current + step;
+    if (k === 0 || path[k - 1] !== target || !canMove(maze, current, target)) return [...path];
+    k--;
+    current = target;
+  }
+  return path.slice(0, k + 1);
 }

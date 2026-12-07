@@ -72,7 +72,7 @@ src/
     fill.ts              Tap-to-color bucket fill (walls from the original line art)
     puzzle.ts            Hero puzzle logic (shuffle with no piece in place, swap, solved) – free, no AI / credits
     maze.ts              Hero maze logic (perfect maze by randomized DFS, start top-right → goal bottom-left for Hebrew
-                         readers, solve, finger-line extend / cut back) – free; mazePage.ts = printable A4 PNG of the maze
+                         readers, solve, finger-line extend / cut back – a MOVING finger cuts back only by walking back along the line, never through a wall) – free; mazePage.ts = the A4 maze page (PNG to print, one-page PDF to save)
     notices.ts           notifyHeroCreated / notifyStoryCreated: after a real (non-demo) hero / book, fire-and-forget POST
                          to /api/lab?action=hero-created / story-created → Telegram photo to the owner (published site only).
                          reportContent: "🚩 דיווח" (ui/ReportButton on the hero card, book and coloring page) → action=report
