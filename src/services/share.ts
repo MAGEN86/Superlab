@@ -1,10 +1,13 @@
+import { getLang, t } from '../i18n';
+import { animalName } from '../i18n/options';
 import type { Hero, Story } from '../types/hero';
 import { coloringPage } from './activityPages';
 import { downloadBlob, extensionFor, imageToBlob, safeFileName } from './download';
+import { twoNames } from './storyService';
 
 /**
  * Sharing to WhatsApp & friends.
- * Phones: the system share sheet with the file (picture, or the book as ONE PDF) + a short Hebrew message.
+ * Phones: the system share sheet with the file (picture, or the book as ONE PDF) + a short message in the app language.
  * No file sharing (most computers): the files are downloaded and WhatsApp Web opens with the message ready.
  */
 
@@ -27,17 +30,17 @@ const siteLink = () => (typeof location !== 'undefined' ? location.origin : '');
 
 /** Short and clean (the owner's choice): name + the two animals, one line about the lab, the link. */
 export function heroShareText(hero: Hero, link = siteLink()): string {
-  const [a, b] = hero.animals;
-  return `🦸 הכירו את ${hero.name} – ${a.emoji} ${a.nameHe} + ${b.emoji} ${b.nameHe}!\nגיבור-העל שהמצאתי במעבדת גיבורי-העל 🧪${link ? `\n${link}` : ''}`;
+  const [a, b] = hero.animals.map((animal) => `${animal.emoji} ${animalName(animal, getLang())}`);
+  return `${t('share.heroText', { name: hero.name, a, b })}${link ? `\n${link}` : ''}`;
 }
 
 export function coloringShareText(hero: Hero, link = siteLink()): string {
-  return `🖍️ דף צביעה של ${hero.name} – גיבור-העל שהמצאתי במעבדת גיבורי-העל. להדפיס ולצבוע!${link ? `\n🧪 ${link}` : ''}`;
+  return `${t('share.coloringText', { name: hero.name })}${link ? `\n🧪 ${link}` : ''}`;
 }
 
 export function storyShareText(story: Story, hero: Hero, link = siteLink()): string {
-  const names = story.friend ? `${hero.name} ו${story.friend.name}` : hero.name;
-  return `📖 "${story.title}" – ספר שכתבנו עם ${names} במעבדת גיבורי-העל (${story.pages.length} עמודים).${link ? `\n🧪 ${link}` : ''}`;
+  const names = story.friend ? twoNames(hero.name, story.friend.name, getLang()) : hero.name;
+  return `${t('share.storyText', { title: story.title, names, pages: story.pages.length })}${link ? `\n🧪 ${link}` : ''}`;
 }
 
 /* ---------- the files ---------- */
@@ -50,7 +53,7 @@ export async function heroSharePack(hero: Hero): Promise<SharePack> {
 
 export async function coloringSharePack(hero: Hero): Promise<SharePack> {
   const page = await imageToBlob(await coloringPage(hero));
-  return { files: [named(page, `דף צביעה - ${hero.name}`)], title: `דף צביעה – ${hero.name}`, text: coloringShareText(hero) };
+  return { files: [named(page, t('coloring.blankTitle', { name: hero.name }))], title: t('coloring.blankTitle', { name: hero.name }), text: coloringShareText(hero) };
 }
 
 /**
@@ -60,7 +63,7 @@ export async function coloringSharePack(hero: Hero): Promise<SharePack> {
 export async function storySharePack(story: Story, hero: Hero, friend?: Hero | null): Promise<SharePack> {
   const { buildStoryPdf } = await import('./storyPdf');
   const pdf = await buildStoryPdf({ story, hero, friend });
-  return { files: [{ blob: pdf, name: `${safeFileName(story.title, 'סיפור')}.pdf` }], title: story.title, text: storyShareText(story, hero) };
+  return { files: [{ blob: pdf, name: `${safeFileName(story.title, t('share.storyFile'))}.pdf` }], title: story.title, text: storyShareText(story, hero) };
 }
 
 /* ---------- share ---------- */

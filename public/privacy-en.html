@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>Privacy Policy – Superhero Lab</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;600;800&family=Varela+Round&display=swap" rel="stylesheet" />
+    <style>
+      :root { color-scheme: light; }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        font-family: 'Rubik', system-ui, sans-serif;
+        line-height: 1.75;
+        color: #1e1b4b;
+        background:
+          linear-gradient(rgb(34 211 238 / 0.08) 1px, transparent 1px) 0 0 / 32px 32px,
+          linear-gradient(90deg, rgb(34 211 238 / 0.08) 1px, transparent 1px) 0 0 / 32px 32px,
+          #f3f0ff;
+      }
+      header {
+        background: #0b1026;
+        color: #fff;
+        padding: 28px 20px;
+        text-align: center;
+        box-shadow: 0 0 30px rgb(34 211 238 / 0.35);
+      }
+      header h1 {
+        margin: 0;
+        font-family: 'Varela Round', 'Rubik', sans-serif;
+        font-size: clamp(1.8rem, 5vw, 2.6rem);
+        text-shadow: 0 0 12px rgb(34 211 238 / 0.7);
+      }
+      header p { margin: 6px 0 0; color: #a5f3fc; }
+      main {
+        max-width: 760px;
+        margin: 28px auto 48px;
+        padding: 28px clamp(18px, 4vw, 40px);
+        background: #fff;
+        border: 3px solid #1e1b4b;
+        border-radius: 24px;
+        box-shadow: 0 8px 0 rgb(30 27 75 / 0.15);
+      }
+      h2 {
+        font-family: 'Varela Round', 'Rubik', sans-serif;
+        font-size: 1.35rem;
+        margin: 28px 0 6px;
+        color: #6d28d9;
+      }
+      h2:first-of-type { margin-top: 0; }
+      ul, ol { padding-inline-start: 1.3em; margin: 6px 0; }
+      li { margin: 4px 0; }
+      a { color: #0e7490; font-weight: 600; }
+      .back {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        min-height: 48px;
+        margin-top: 28px;
+        padding: 10px 22px;
+        border-radius: 16px;
+        background: #22d3ee;
+        color: #0b1026;
+        text-decoration: none;
+        font-weight: 800;
+        box-shadow: 0 5px 0 #0e7490;
+      }
+      .lang { float: inline-end; font-weight: 600; }
+      .muted { color: #6b7280; font-size: 0.95rem; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>🔒 Privacy Policy</h1>
+      <p>Superhero Lab · superlab-omega.vercel.app</p>
+    </header>
+    <main>
+      <a class="lang" href="/privacy.html" lang="he" dir="rtl">🌐 בעברית</a>
+      <h2>👋 Who we are</h2>
+      <p>
+        "Superhero Lab" is a non-profit family website where children invent a superhero by combining two animals, and
+        get a picture, a storybook and coloring pages of it. The site is run privately, and access is given only to
+        users the site owner has approved.
+      </p>
+
+      <h2>📋 What information is collected</h2>
+      <ul>
+        <li><strong>Google account details:</strong> name, email address and profile picture – only what Google provides at sign-in. We have no access to your password, your emails or any other information in the account.</li>
+        <li><strong>What you create in the lab:</strong> the heroes (the choices, the name and the picture), the books and the coloring pages.</li>
+        <li><strong>Basic technical information:</strong> the IP address is used temporarily, only to limit load (requests per minute and pictures per day), and is not saved in the database.</li>
+      </ul>
+
+      <h2>🎯 How the information is used</h2>
+      <ul>
+        <li>To let you sign in and keep each user's heroes and books, on any device.</li>
+        <li>To keep the lab safe: the site owner receives private messages (on Telegram) when a new user joins or signs in, and a picture of every new hero – so content can be checked to be suitable for children, and misuse can be blocked.</li>
+        <li>To handle reports: the "🚩 Report" button next to every picture, book and coloring page sends the picture and the reason for the report to the site owner.</li>
+        <li>To create pictures, stories and read-aloud with artificial intelligence.</li>
+      </ul>
+      <p>No ads, no marketing tracking, and we <strong>never sell or share</strong> information with anyone for any other purpose.</p>
+
+      <h2>🤝 Outside services the site uses</h2>
+      <ul>
+        <li><strong>Google</strong> – sign-in with a Google account, and creating pictures, text and read-aloud (Gemini). The child's choices (for example "lion + eagle, flying power") are sent to Google to create the work. Account details (name, email, picture) are not sent.</li>
+        <li><strong>Supabase</strong> – the database where the account and the creations are saved. Each user can access only their own data.</li>
+        <li><strong>Vercel</strong> – hosting of the site.</li>
+        <li><strong>Telegram</strong> – private messages to the site owner only: the name and email of a user who signs in, pictures of new heroes and reports.</li>
+      </ul>
+
+      <h2>💾 Saving on the device</h2>
+      <p>The site and the app also keep a copy of the creations and of the read-aloud recordings in the device's memory (IndexedDB / localStorage), so they load quickly. No advertising or tracking cookies are used.</p>
+
+      <h2>🧒 Children</h2>
+      <p>
+        The site is meant to be used by children <strong>together with a parent</strong>. Sign-in is done with the
+        parent's Google account (or a child account managed by the parents). Everything sent to the artificial
+        intelligence is first "softened" so the content stays child-friendly.
+      </p>
+
+      <h2 id="delete">🗑️ Deleting the account and the information</h2>
+      <p>You can delete the account at any time, in two ways:</p>
+      <ol>
+        <li><strong>Yourself, on the site or in the app:</strong> sign in, tap your picture at the top of the screen, choose "🗑️ Delete account" and confirm twice.</li>
+        <li><strong>By email:</strong> send a request from the account's email address to the address below, and the account will be deleted within 7 days.</li>
+      </ol>
+      <p>
+        Deletion immediately and permanently removes the account, all the heroes, books and coloring pages, the credits
+        and the activity log. Only a one-way "fingerprint" of the email address is kept (an encoded number that the
+        address cannot be recovered from), so that joining again does not give the welcome gift again and does not undo
+        a block. You can also delete single heroes and books from inside the site.
+      </p>
+
+      <h2>🔐 Security</h2>
+      <p>
+        Information is sent over an encrypted connection (HTTPS). Service keys are kept only on the server, and every
+        table in the database is locked so that a user sees and writes only their own rows, and only after being approved.
+      </p>
+
+      <h2>✉️ Contact</h2>
+      <p>Questions, requests or deleting information: <a href="mailto:aptdm86@gmail.com">aptdm86@gmail.com</a></p>
+
+      <p class="muted">Last updated: December 2026</p>
+
+      <a class="back" href="/">🏠 Back to the lab</a>
+    </main>
+  </body>
+</html>

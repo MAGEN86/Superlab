@@ -68,7 +68,7 @@ function SignInScreen() {
         {busy ? t('signin.opening') : t('signin.google')}
       </button>
       <ReviewerSignIn />
-      <a href="/privacy.html" className="inline-flex min-h-12 items-center gap-1 text-sm text-cyan-100/80 underline underline-offset-4">
+      <a href={t('account.privacyHref')} className="inline-flex min-h-12 items-center gap-1 text-sm text-cyan-100/80 underline underline-offset-4">
         <span aria-hidden>🔒</span> {t('account.privacy')}
       </a>
     </LabDoor>

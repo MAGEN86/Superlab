@@ -114,7 +114,7 @@ export function AccountChip({ user, onSignOut, sounds, onToggleSounds, onAdmin, 
               </button>
 
               <hr className="mx-2 my-1 border-t-2 border-dashed border-lab-ink/15" />
-              <a href="/privacy.html" role="menuitem" className={small}>
+              <a href={t('account.privacyHref')} role="menuitem" className={small}>
                 <span className="w-6 text-center" aria-hidden>
                   🔒
                 </span>

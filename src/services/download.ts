@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import type { Hero, Story } from '../types/hero';
 
 /**
@@ -100,7 +101,7 @@ export async function saveFile(blob: Blob, fileName: string, title = fileName): 
 export async function downloadStoryPdf(story: Story, hero: Hero, friend?: Hero | null): Promise<void> {
   const { buildStoryPdf } = await import('./storyPdf');
   const pdf = await buildStoryPdf({ story, hero, friend });
-  await saveFile(pdf, `${safeFileName(story.title, 'סיפור')}.pdf`, story.title);
+  await saveFile(pdf, `${safeFileName(story.title, t('share.storyFile'))}.pdf`, story.title);
 }
 
 /** Saves everything the child made to one file (restore it in the parents' panel). */

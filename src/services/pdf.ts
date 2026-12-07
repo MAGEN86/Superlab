@@ -20,6 +20,8 @@ export interface PdfOptions {
   title?: string;
   /** Right-to-left reading order for two-page views (Hebrew books). Default true. */
   rtl?: boolean;
+  /** Document language tag. Default 'he'. */
+  lang?: string;
 }
 
 export const A4_PT = { width: 595.28, height: 841.89 } as const;
@@ -34,7 +36,7 @@ export function pdfTextString(text: string): string {
 const num = (n: number) => (Math.round(n * 100) / 100).toString();
 
 export function createPdf(pages: PdfImagePage[], options: PdfOptions = {}): Blob {
-  const { pageWidth = A4_PT.width, pageHeight = A4_PT.height, title, rtl = true } = options;
+  const { pageWidth = A4_PT.width, pageHeight = A4_PT.height, title, rtl = true, lang = 'he' } = options;
   const enc = new TextEncoder();
   const parts: Uint8Array<ArrayBuffer>[] = [];
   const offsets: number[] = [];
@@ -57,7 +59,7 @@ export function createPdf(pages: PdfImagePage[], options: PdfOptions = {}): Blob
   text('%PDF-1.4\n');
   push(new Uint8Array([0x25, 0xe2, 0xe3, 0xcf, 0xd3, 0x0a])); // binary marker comment
 
-  obj(1, `<< /Type /Catalog /Pages 2 0 R /Lang (he) /PageLayout /SinglePage${rtl ? ' /ViewerPreferences << /Direction /R2L >>' : ''} >>`);
+  obj(1, `<< /Type /Catalog /Pages 2 0 R /Lang (${lang}) /PageLayout /SinglePage${rtl ? ' /ViewerPreferences << /Direction /R2L >>' : ''} >>`);
   obj(2, `<< /Type /Pages /Kids [${pages.map((_, i) => `${pageId(i)} 0 R`).join(' ')}] /Count ${pages.length} >>`);
   obj(3, `<< /Producer (Superhero Lab)${title ? ` /Title ${pdfTextString(title)}` : ''} >>`);
 

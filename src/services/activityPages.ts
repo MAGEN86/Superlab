@@ -1,3 +1,4 @@
+import { isRtl, t } from '../i18n';
 import type { Hero } from '../types/hero';
 import { getLiveProvider } from './aiService';
 import { inkRect, lineArtFromImage, type Rgba } from './lineArt';
@@ -319,11 +320,11 @@ export async function coloringPage(hero: Hero): Promise<string> {
   ctx.stroke();
 
   ctx.fillStyle = INK;
-  ctx.direction = 'rtl';
+  ctx.direction = isRtl() ? 'rtl' : 'ltr';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.font = '900 44px "Varela Round", Rubik, sans-serif';
-  const label = 'דף צביעה';
+  const label = t('coloring.pageLabel'); // printed in the app language
   const star = (x: number, y: number, r = 20) => {
     starPath(ctx, x, y, r);
     ctx.lineWidth = 3;

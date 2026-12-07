@@ -1,3 +1,4 @@
+import { LANG_DIR, translate, type Lang } from '../i18n';
 import type { Hero, Story, StoryPage } from '../types/hero';
 import { createPdf, type PdfImagePage } from './pdf';
 import { loadImage, wrap } from './share';
@@ -33,7 +34,8 @@ export type SheetRenderer = (sheet: BookSheet, book: BookContext) => Promise<Pdf
 export async function buildStoryPdf(book: BookContext, render: SheetRenderer = renderSheet): Promise<Blob> {
   const pages: PdfImagePage[] = [];
   for (const sheet of bookSheets(book.story)) pages.push(await render(sheet, book));
-  return createPdf(pages, { title: book.story.title });
+  const lang = bookLang(book);
+  return createPdf(pages, { title: book.story.title, lang, rtl: LANG_DIR[lang] === 'rtl' });
 }
 
 /* ---------------- canvas drawing (browser only) ---------------- */
@@ -63,13 +65,16 @@ async function loadFonts(): Promise<void> {
   }
 }
 
-function newCanvas(): [HTMLCanvasElement, CanvasRenderingContext2D] {
+/** The book's language (texts + direction of the printed pages). */
+const bookLang = (book: BookContext): Lang => book.story.lang ?? 'he';
+
+function newCanvas(lang: Lang = 'he'): [HTMLCanvasElement, CanvasRenderingContext2D] {
   const canvas = document.createElement('canvas');
   canvas.width = W;
   canvas.height = H;
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('canvas not available');
-  ctx.direction = 'rtl';
+  ctx.direction = LANG_DIR[lang];
   ctx.drawImage(paper(), 0, 0);
   return [canvas, ctx];
 }
@@ -245,7 +250,8 @@ function pictureRow(ctx: CanvasRenderingContext2D, imgs: HTMLImageElement[], cy:
 }
 
 async function drawCover(book: BookContext): Promise<HTMLCanvasElement> {
-  const [canvas, ctx] = newCanvas();
+  const lang = bookLang(book);
+  const [canvas, ctx] = newCanvas(lang);
   const imgs = await heroPictures(book);
   const m = mm(9);
   const bg = ctx.createLinearGradient(m, m, W - m, H - m);
@@ -265,7 +271,7 @@ async function drawCover(book: BookContext): Promise<HTMLCanvasElement> {
   ctx.fillStyle = '#ffffff';
   // badge
   ctx.font = `700 ${pt(15)}px ${BODY}`;
-  const badge = '📚 ספר מאויר';
+  const badge = translate(lang, 'book.illustrated');
   const bw = ctx.measureText(badge).width + mm(14);
   ctx.fillStyle = 'rgb(255 255 255 / 0.22)';
   roundRect(ctx, (W - bw) / 2, mm(30), bw, mm(13), mm(6.5));
@@ -302,19 +308,19 @@ async function drawCover(book: BookContext): Promise<HTMLCanvasElement> {
   const names = heroNames(book.story, book.hero);
   ctx.fillStyle = '#ffffff';
   ctx.font = `700 ${pt(20)}px ${BODY}`;
-  const label = book.story.friend ? `גיבורי הסיפור: ${names} 🤝` : `גיבור הסיפור: ${names}`;
+  const label = book.story.friend ? translate(lang, 'book.heroesOf', { names }) : translate(lang, 'book.heroOf', { name: names });
   wrap(ctx, label, W - mm(50))
     .slice(0, 2)
     .forEach((line, i) => centerText(ctx, line, picCy + r + mm(22) + i * pt(28)));
 
   ctx.font = `500 ${pt(13)}px ${BODY}`;
   ctx.fillStyle = 'rgb(255 255 255 / 0.85)';
-  centerText(ctx, '✨ נוצר במעבדת גיבורי-העל ✨', H - mm(22));
+  centerText(ctx, translate(lang, 'book.madeIn'), H - mm(22));
   return canvas;
 }
 
-async function drawStoryPage(page: StoryPage, total: number): Promise<HTMLCanvasElement> {
-  const [canvas, ctx] = newCanvas();
+async function drawStoryPage(page: StoryPage, total: number, lang: Lang = 'he'): Promise<HTMLCanvasElement> {
+  const [canvas, ctx] = newCanvas(lang);
   frame(ctx);
   const img = await loadImage(page.imageUrl);
   const side = mm(20);
@@ -342,11 +348,12 @@ async function drawStoryPage(page: StoryPage, total: number): Promise<HTMLCanvas
   const groupTop = top + Math.max(0, (avail - picH - gap - blockH) / 2);
   framedPicture(ctx, img, (W - picW) / 2, groupTop, picW, picH);
 
-  // Text: right-aligned (start in RTL), under the picture.
+  // Text: aligned to the start of the book's language (right in Hebrew, left in English), under the picture.
   const firstBaseline = groupTop + picH + gap + lineH * 0.72;
+  const rtl = LANG_DIR[lang] === 'rtl';
   ctx.fillStyle = INK;
-  ctx.textAlign = 'right';
-  lines.forEach((line, i) => ctx.fillText(line, W - side - mm(3), firstBaseline + i * lineH));
+  ctx.textAlign = rtl ? 'right' : 'left';
+  lines.forEach((line, i) => ctx.fillText(line, rtl ? W - side - mm(3) : side + mm(3), firstBaseline + i * lineH));
 
   ctx.font = `700 ${pt(12)}px ${BODY}`;
   ctx.fillStyle = 'rgb(30 27 75 / 0.45)';
@@ -355,13 +362,14 @@ async function drawStoryPage(page: StoryPage, total: number): Promise<HTMLCanvas
 }
 
 async function drawEnd(book: BookContext): Promise<HTMLCanvasElement> {
-  const [canvas, ctx] = newCanvas();
+  const lang = bookLang(book);
+  const [canvas, ctx] = newCanvas(lang);
   frame(ctx);
   const imgs = await heroPictures(book);
 
   ctx.fillStyle = PURPLE;
   ctx.font = `${pt(80)}px ${DISPLAY}`;
-  centerText(ctx, 'הסוף', H * 0.3);
+  centerText(ctx, translate(lang, 'book.end'), H * 0.3);
   ctx.font = `${pt(60)}px ${BODY}`;
   centerText(ctx, '🎉', H * 0.3 + pt(95));
 
@@ -370,19 +378,19 @@ async function drawEnd(book: BookContext): Promise<HTMLCanvasElement> {
 
   ctx.fillStyle = INK;
   ctx.font = `700 ${pt(24)}px ${BODY}`;
-  wrap(ctx, `כל הכבוד, ${heroNames(book.story, book.hero)}!`, W - mm(50))
+  wrap(ctx, translate(lang, 'book.wellDone', { names: heroNames(book.story, book.hero) }), W - mm(50))
     .slice(0, 2)
     .forEach((line, i) => centerText(ctx, line, H * 0.62 + r + mm(22) + i * pt(32)));
 
   ctx.font = `500 ${pt(13)}px ${BODY}`;
   ctx.fillStyle = 'rgb(30 27 75 / 0.55)';
-  centerText(ctx, '✨ נוצר במעבדת גיבורי-העל ✨', H - mm(22));
+  centerText(ctx, translate(lang, 'book.madeIn'), H - mm(22));
   return canvas;
 }
 
 export async function renderSheet(sheet: BookSheet, book: BookContext): Promise<PdfImagePage> {
   await loadFonts();
   const canvas =
-    sheet.kind === 'cover' ? await drawCover(book) : sheet.kind === 'page' ? await drawStoryPage(sheet.page, sheet.total) : await drawEnd(book);
+    sheet.kind === 'cover' ? await drawCover(book) : sheet.kind === 'page' ? await drawStoryPage(sheet.page, sheet.total, bookLang(book)) : await drawEnd(book);
   return toPage(canvas);
 }

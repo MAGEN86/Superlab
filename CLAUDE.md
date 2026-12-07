@@ -51,7 +51,11 @@ src/
                          book's pages, labels, reading direction (StoryBook: English books open left-to-right, page turns mirrored)
                          and read-aloud voice (speechLanguage: Hebrew letters → he-IL, else en-US; device voice of the book's
                          language). Hebrew output must stay exactly as before (tests lock it; englishContent.test.ts covers English).
-                         Still Hebrew: printables, PDF & share texts (step 5). Admin page stays Hebrew RTL (dir="rtl").
+                         Printables follow the APP language (coloring frame "Color me!", maze page, share messages, file names);
+                         the book PDF follows the BOOK's language (texts, alignment, PDF /Lang + reading direction).
+                         public/privacy-en.html = the English privacy policy (privacy.html ↔ privacy-en.html link each other;
+                         keep both in step; in-app links use `account.privacyHref`). android/store-listing-en.md = Play listing text.
+                         Admin page stays Hebrew RTL (dir="rtl").
   types/hero.ts          Core types: Hero, HeroDraft, CharacterBible, Story, StoryPage, VideoClip…
   services/
     storage.ts           Storage helper (+ read-aloud recordings: speechKey / loadSpeech / saveSpeech) (heroes, stories, settings, saved coloring pages) – the ONLY place touching

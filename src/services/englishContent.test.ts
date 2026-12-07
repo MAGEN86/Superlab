@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
+import { setLang } from '../i18n';
 import { animal, kikiDraft } from '../test/fixtures';
 import { generateHero, suggestHeroName } from './aiService';
 import { parseEnhancement } from './heroEnhancer';
@@ -7,6 +8,8 @@ import { mockStoryPlan } from './mock/storyTexts';
 import { speechLanguage } from './speechService';
 import { bookSpeechTexts, endSpeech, generateStory, parseStoryPlan, storyPlanGarbled } from './storyService';
 import { containsHebrew } from './safety';
+import { createPdf } from './pdf';
+import { coloringShareText, heroShareText, storyShareText } from './share';
 
 /** Phase 4 of the English app: heroes and books made in English get English texts; Hebrew stays as it was. */
 describe('English AI content', () => {
@@ -64,5 +67,28 @@ describe('English AI content', () => {
     expect(bookSpeechTexts('Title', ['Page'], 'Kiki', 'en')).toEqual(['Title', 'Page', 'The end. Well done, Kiki!']);
     expect(speechLanguage('Once upon a time')).toBe('en-US');
     expect(speechLanguage('היה היה')).toBe('he-IL');
+  });
+
+  describe('phase 5: share texts and PDFs', () => {
+    afterEach(() => setLang('he'));
+
+    it('writes the share messages in the app language', async () => {
+      const hero = await generateHero(kikiDraft({ name: 'Kiki' }), { mockDelayMs: 0, provider: null });
+      expect(heroShareText(hero, 'https://x')).toContain('הכירו את Kiki');
+      setLang('en');
+      const text = heroShareText(hero, 'https://x');
+      expect(text).toBe('🦸 Meet Kiki – 🦜 Parrot + 🦌 Deer!\nThe superhero I invented in the Superhero Lab 🧪\nhttps://x');
+      expect(containsHebrew(coloringShareText(hero, ''))).toBe(false);
+      const story = await generateStory(hero, { arena: 'space', tone: 'funny', pageCount: 3 }, { mockDelayMs: 0, provider: null, lang: 'en' });
+      expect(storyShareText(story, hero, '')).toContain('(3 pages)');
+    });
+
+    it('marks the PDF language', async () => {
+      const page = { jpeg: new Uint8Array([0xff, 0xd8, 0xff, 0xd9]), width: 10, height: 10 };
+      const en = await createPdf([page], { lang: 'en', rtl: false }).text();
+      expect(en).toContain('/Lang (en)');
+      expect(en).not.toContain('/Direction /R2L');
+      expect(await createPdf([page]).text()).toContain('/Lang (he)');
+    });
   });
 });

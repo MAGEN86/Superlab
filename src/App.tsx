@@ -328,7 +328,7 @@ export default function App({ account }: AppProps = {}) {
       {/* Signed in: privacy policy + account deletion live in the account menu (tap the picture). */}
       {!account && (
         <footer className="flex flex-wrap items-center justify-center gap-x-6 py-6 text-center">
-          <a href="/privacy.html" className="inline-flex min-h-12 items-center gap-1 text-sm font-semibold text-lab-ink/60 underline-offset-4 hover:underline">
+          <a href={t('account.privacyHref')} className="inline-flex min-h-12 items-center gap-1 text-sm font-semibold text-lab-ink/60 underline-offset-4 hover:underline">
             <span aria-hidden>🔒</span> {t('account.privacy')}
           </a>
         </footer>

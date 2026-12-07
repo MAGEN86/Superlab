@@ -2,7 +2,7 @@ import type { Hero } from '../types/hero';
 import { WALL, type Maze } from './maze';
 import { createPdf } from './pdf';
 import { loadImage } from './share';
-import { isRtl, t, type MessageKey } from '../i18n';
+import { getLang, isRtl, t, type MessageKey } from '../i18n';
 
 export interface MazeGoal {
   emoji: string;
@@ -112,5 +112,5 @@ export async function mazePagePdf(maze: Maze, hero: Hero, goal: MazeGoal): Promi
     canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('toBlob failed'))), 'image/jpeg', 0.92),
   );
   const jpeg = new Uint8Array(await blob.arrayBuffer());
-  return createPdf([{ jpeg, width: canvas.width, height: canvas.height }], { title: t('maze.pdfTitle', { name: hero.name }) });
+  return createPdf([{ jpeg, width: canvas.width, height: canvas.height }], { title: t('maze.pdfTitle', { name: hero.name }), lang: getLang() });
 }
