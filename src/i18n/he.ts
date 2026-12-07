@@ -5,13 +5,21 @@
 export const he = {
   'app.title': 'מעבדת גיבורי-העל',
   'app.description': 'מעבדת גיבורי-העל – משלבים שתי חיות לגיבור-על, ויוצרים כרטיס, סיפור וסרטון!',
-  'app.homeLabel': 'מעבדת גיבורי-העל – למעבדה',
+  'app.homeLabel': 'מעבדת גיבורי-העל – לעמוד הבית',
 
   'nav.main': 'ניווט ראשי',
   'nav.lab': 'מעבדה',
   'nav.gallery': 'גלריה ({count})',
   'nav.backToGallery': 'חזרה לגלריה',
   'nav.admin': 'דף ניהול',
+
+  'home.welcome': 'ברוכים הבאים למעבדה הסודית! משלבים שתי חיות – ומקבלים גיבור-על משלכם.',
+  'home.lab': 'כניסה למעבדה',
+  'home.labHint': 'ליצור גיבור-על חדש',
+  'home.heroes': 'גיבורי-העל שלי',
+  'home.heroesOne': 'גיבור אחד מחכה לכם',
+  'home.heroesCount': '{count} גיבורים מחכים לכם',
+  'home.heroesEmpty': 'בינתיים אין גיבורים – בואו ניצור!',
 
   'header.demoMode': '🎭 מצב הדגמה',
   'header.demoModeHint': 'אין מפתחות API – הכל עובד בהדגמה',

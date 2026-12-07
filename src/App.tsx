@@ -4,6 +4,7 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNod
 import { Creator } from './components/Creator/Creator';
 import { Gallery } from './components/Gallery/Gallery';
 import { HeroCard } from './components/HeroCard/HeroCard';
+import { Home } from './components/Home';
 import { FloatingDecor } from './components/ui/FloatingDecor';
 import { AccountChip } from './components/ui/AccountChip';
 import { Button3D } from './components/ui/Button3D';
@@ -38,6 +39,7 @@ const ScreenLoading = () => (
 );
 
 type View =
+  | { name: 'home' }
   | { name: 'create'; draft?: HeroDraft; heroId?: string }
   | { name: 'card'; hero: Hero }
   | { name: 'gallery' }
@@ -57,7 +59,7 @@ interface AppProps {
 
 export default function App({ account }: AppProps = {}) {
   const { heroes, save, remove } = useHeroes();
-  const [view, setView] = useState<View>({ name: 'create' });
+  const [view, setView] = useState<View>({ name: 'home' });
   // Screens go into the browser history, so the phone's back button (and the "back" arrows) return to the
   // previous screen instead of leaving the lab. The views themselves stay in memory (they hold heroes).
   const viewRef = useRef(view);
@@ -174,7 +176,7 @@ export default function App({ account }: AppProps = {}) {
     <div className="relative isolate min-h-screen pb-12">
       <FloatingDecor />
       <CreditGiftNotice />
-      {view.name === 'create' && <SecretLabBackdrop />}
+      {(view.name === 'create' || view.name === 'home') && <SecretLabBackdrop />}
       <header ref={headerRef} className="sticky top-0 z-40 border-b-[3px] pt-[env(safe-area-inset-top)] border-lab-neon/60 bg-lab-night/95 text-white shadow-[0_4px_24px_rgb(34_211_238_/_0.25)] backdrop-blur">
         {/* One row: navigation on the start side, the lab's name in the middle, the user's things on the end side. */}
         <div className="mx-auto grid max-w-7xl grid-cols-[1fr_auto_1fr] items-center gap-1 px-2 py-2 sm:gap-3 sm:px-4">
@@ -183,7 +185,7 @@ export default function App({ account }: AppProps = {}) {
             {navButton('gallery', t('nav.gallery', { count: heroes.length }), <Images className="size-5" aria-hidden />, String(heroes.length))}
           </nav>
 
-          <button type="button" onClick={() => go({ name: 'create' })} className="flex min-h-11 min-w-11 items-center justify-center gap-2" aria-label={t('app.homeLabel')}>
+          <button type="button" onClick={() => view.name !== 'home' && go({ name: 'home' })} className="flex min-h-11 min-w-11 items-center justify-center gap-2" aria-label={t('app.homeLabel')}>
             <motion.span
               aria-hidden
               animate={{ rotate: [0, -12, 12, -6, 0] }}
@@ -270,6 +272,10 @@ export default function App({ account }: AppProps = {}) {
             </motion.p>
           )}
         </AnimatePresence>
+
+        {view.name === 'home' && (
+          <Home heroes={heroes} onLab={() => go({ name: 'create' })} onGallery={() => go({ name: 'gallery' })} />
+        )}
 
         {view.name === 'create' && (
           <Creator

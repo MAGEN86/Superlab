@@ -4,13 +4,21 @@ import type { MessageKey } from './he';
 export const en: Record<MessageKey, string> = {
   'app.title': 'Superhero Lab',
   'app.description': 'Superhero Lab – fuse two animals into a superhero, then make a card, a story and a video!',
-  'app.homeLabel': 'Superhero Lab – to the lab',
+  'app.homeLabel': 'Superhero Lab – home page',
 
   'nav.main': 'Main navigation',
   'nav.lab': 'Lab',
   'nav.gallery': 'Gallery ({count})',
   'nav.backToGallery': 'Back to the gallery',
   'nav.admin': 'Admin page',
+
+  'home.welcome': 'Welcome to the secret lab! Fuse two animals – and get a superhero of your own.',
+  'home.lab': 'Enter the lab',
+  'home.labHint': 'Create a new superhero',
+  'home.heroes': 'My superheroes',
+  'home.heroesOne': 'One hero is waiting',
+  'home.heroesCount': '{count} heroes are waiting',
+  'home.heroesEmpty': "No heroes for now – let's make one!",
 
   'header.demoMode': '🎭 Demo mode',
   'header.demoModeHint': 'No API keys – everything runs as a demo',
