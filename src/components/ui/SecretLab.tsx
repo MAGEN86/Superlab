@@ -106,7 +106,8 @@ export function SecretLabSign() {
         <p className="font-display text-xl font-black tracking-wide sm:text-2xl">{t('lab.secret')}</p>
         <p className="hidden text-sm font-bold text-cyan-200/80 sm:block">{t('lab.youngOnly')}</p>
       </div>
-      <span className="absolute -top-3 -start-6 rotate-12 rounded-md border-2 border-red-500 bg-red-500/15 px-2 text-sm font-black text-red-400">
+      {/* Hebrew: on the lock (right corner). English is wider – it sits on the far (right) corner, off the lock. */}
+      <span className="absolute -top-3 -start-6 rotate-12 rounded-md border-2 border-red-500 bg-red-500/15 px-2 text-sm font-black text-red-400 ltr:start-auto ltr:-end-6">
         {t('lab.topSecret')}
       </span>
     </div>

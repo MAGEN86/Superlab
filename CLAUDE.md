@@ -37,9 +37,16 @@ Stop after **Milestone 1** and **Milestone 3**: give a short summary + 3–5 ite
 src/
   config/features.ts     Feature switches (video frozen)
   i18n/                  App languages: he.ts (source of truth for keys) + en.ts (same keys, type-checked), index.ts
-                         (t / setLang / initLang: <html lang/dir> + title follow the language, saved in settings).
-                         Components use hooks/useLang (useT, useLang); ui/LanguageButton = the 🌐 switch (header + phone
-                         account menu), shown to everyone only when FEATURES.english is on – until then owner + dev only.
+                         (t / setLang / initLang: <html lang/dir> + title follow the language). FIRST START: no saved
+                         choice → the device region decides on every start (langFromDevice: a Hebrew language, region IL or
+                         an Israeli time zone → Hebrew, anywhere else → English); once the user picks a language (setLang)
+                         it is saved in settings and always wins. English is open to everyone (FEATURES.english).
+                         Components use hooks/useLang (useT, useLang); ui/LanguageButton = the 🌐 switch: inside the account
+                         menu next to "🔒 מדיניות פרטיות" (look="menu"), and in the footer when signed out (look="link") –
+                         never in the header row.
+                         English layout: English words are longer – keep tiles even by short labels (i18n/en.ts, options.ts
+                         English names: "Bronto", "Super strong", "Legendary"…) and English-only phone sizes (`max-sm:ltr:` in
+                         ui/Chip, text-xs animal names in AnimalGrid); book page text shrinks to fit its box (BookPages FitText).
                          Translated: every kid-facing screen's UI text (creator, card, gallery, activities, story form,
                          book controls, sign-in, credits) + service messages (t() outside React).
                          i18n/options.ts = option names in the app language (animalName, optionName, heroItemName,
@@ -161,6 +168,10 @@ android/                Google Play app = TWA of the live site (Bubblewrap proje
                          the upload-key password; the keystore lives OUTSIDE the repo in C:/Users/APTDM/superlab-android-key).
                          Bump appVersionCode for every upload. Display = fullscreen-sticky (DISPLAY_MODE sticky-immersive in
                          AndroidManifest: no status / navigation bars; a swipe shows them briefly). Build output, *.aab / *.apk and keys are gitignored.
+store/ (gitignored)      Google Play assets per language: store/he + store/en – the same six 1080×1920 phone screenshots
+                         (01 card, 02 book, 03 coloring, 04 animals, 05 powers, 06 name & style – the same Lion-Eagle hero, book
+                         and pictures in both) + feature-graphic.png 1024×500. Made with headless Chrome (puppeteer-core) at
+                         360×640 ×3 from the local dev server.
 public/.well-known/assetlinks.json  Links the app to the site (full screen, no address bar): Google Play's app-signing keys
                          SHA-256 (Play Console → מוגן על ידי Play → חתימת אפליקציה: the "מפתח קלאסי" 5F:35… and the key in
                          Play's suggested Digital Asset Links JSON 39:52…, and F1:09… from "העתקת כל טביעות האצבע") + the upload key's

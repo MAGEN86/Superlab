@@ -11,8 +11,11 @@ function canChooseLanguage(): boolean {
 }
 
 interface LanguageButtonProps {
-  /** `header` = the square night-header button; `menu` = a row in the account menu. */
-  look?: 'header' | 'menu';
+  /**
+   * `header` = the square night-header button (sign-in screen); `menu` = a row in the account menu (next to the
+   * privacy policy); `link` = a quiet footer link (signed out / no accounts).
+   */
+  look?: 'header' | 'menu' | 'link';
   className?: string;
 }
 
@@ -31,6 +34,18 @@ export function LanguageButton({ look = 'header', className = '' }: LanguageButt
       <button type="button" role="menuitem" lang={other} onClick={toggle} className={className}>
         <Languages className="size-6" aria-hidden />
         {t('lang.switch')}
+      </button>
+    );
+  }
+  if (look === 'link') {
+    return (
+      <button
+        type="button"
+        lang={other}
+        onClick={toggle}
+        className={`inline-flex min-h-12 items-center gap-1 text-sm font-semibold text-lab-ink/60 underline-offset-4 hover:underline ${className}`}
+      >
+        <Languages className="size-4" aria-hidden /> {t('lang.switch')}
       </button>
     );
   }

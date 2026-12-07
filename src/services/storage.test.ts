@@ -77,7 +77,7 @@ describe('storage', () => {
   });
 
   it('stores parent settings with defaults', () => {
-    expect(loadSettings()).toEqual({ demoMode: false, sounds: true, lang: 'he' });
+    expect(loadSettings()).toEqual({ demoMode: false, sounds: true }); // no language until the user picks one
     saveSettings({ demoMode: true, sounds: true });
     expect(loadSettings().demoMode).toBe(true);
   });

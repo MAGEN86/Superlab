@@ -138,7 +138,13 @@ export function AnimalGrid({ value, onChange, layout, onLayoutChange, onSurprise
               <span className="text-4xl leading-none" aria-hidden>
                 {animal.emoji}
               </span>
-              {animalName(animal, lang)}
+              {/* English names are longer (Kangaroo, Crocodile): one smaller size for all of them on phones keeps every tile alike.
+                  A very long Hebrew name (ברונטוזאורוס) gets the same smaller size so it stays inside its tile. */}
+              <span
+                className={`max-w-full text-center leading-tight ${lang === 'en' || animalName(animal, lang).length > 10 ? 'text-xs sm:text-sm' : ''}`}
+              >
+                {animalName(animal, lang)}
+              </span>
               {picked && (
                 <span className="absolute -top-2 -end-2 rounded-full bg-lab-purple p-0.5 text-white">
                   <Check className="size-4" strokeWidth={3} aria-hidden />

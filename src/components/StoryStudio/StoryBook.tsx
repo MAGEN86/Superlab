@@ -347,7 +347,7 @@ export function StoryBook({ story, hero, friend, onNewStory, onBack }: StoryBook
         <ShareButton label={t('book.share')} getPack={() => storySharePack(story, hero, friend)} variant="pink" />
         <DownloadButton label={t('hub.downloadPdf')} variant="green" onDownload={() => downloadStoryPdf(story, hero, friend)} />
         {current.imageUrl && (
-          <DownloadButton label={t('coloring.download')} onDownload={() => downloadImage(current.imageUrl!, translate(bookLang, 'book.pageFile', { title: story.title, page: current.pageNumber ?? 0 }))} />
+          <DownloadButton label={t('book.downloadPicture')} onDownload={() => downloadImage(current.imageUrl!, translate(bookLang, 'book.pageFile', { title: story.title, page: current.pageNumber ?? 0 }))} />
         )}
         {/* Cover / end: the hero's picture (what is drawn there). */}
         <ReportButton getReport={() => ({ what: 'story', name: story.title, image: current.imageUrl ?? hero.imageUrl, page: current.pageNumber })} />

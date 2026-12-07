@@ -28,8 +28,8 @@ export interface AppSettings {
   demoMode: boolean;
   /** Lab sound effects (pops, whooshes, fanfare). */
   sounds: boolean;
-  /** App language (i18n/index.ts). */
-  lang: Lang;
+  /** App language the user CHOSE (i18n/index.ts). Missing = never chosen: the device region decides on every start. */
+  lang?: Lang;
 }
 
 /**
@@ -37,7 +37,7 @@ export interface AppSettings {
  * Israeli Hebrew together with the he-IL language code. There is no voice picker, so an old saved choice is ignored.
  */
 export const DEFAULT_TTS_VOICE = 'Erinome';
-const DEFAULT_SETTINGS: AppSettings = { demoMode: false, sounds: true, lang: 'he' };
+const DEFAULT_SETTINGS: AppSettings = { demoMode: false, sounds: true };
 
 /* ---------- per-user scope + cloud sync hooks ---------- */
 

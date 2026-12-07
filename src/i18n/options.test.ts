@@ -19,7 +19,7 @@ describe('option names in English', () => {
   });
 
   it('translates a joined personality phrase by phrase', () => {
-    expect(personalityText('אמיץ מאוד 🦁, קצת שובב 😜', 'en')).toBe('Very brave 🦁, A bit mischievous 😜');
+    expect(personalityText('אמיץ מאוד 🦁, קצת שובב 😜', 'en')).toBe('Very brave 🦁, A bit naughty 😜');
     expect(villainName('רובוט שובב 🤖', 'en')).toBe('A naughty robot 🤖');
   });
 });

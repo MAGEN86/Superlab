@@ -22,7 +22,7 @@ export const SPEECH_LANGUAGE = 'he-IL';
 export const SPEECH_LANGUAGE_EN = 'en-US';
 
 /** Hebrew letters → a Hebrew book page; anything else (books made in the English app) → English. */
-export const speechLanguage = (text: string): string => (/[֐-׿]/.test(text) ? SPEECH_LANGUAGE : SPEECH_LANGUAGE_EN);
+export const speechLanguage = (text: string): string => (/[\u0590-\u05FF]/.test(text) ? SPEECH_LANGUAGE : SPEECH_LANGUAGE_EN);
 
 const cache = new Map<string, Promise<string>>();
 const RETRY_MS = 1200;

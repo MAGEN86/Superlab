@@ -215,8 +215,6 @@ export default function App({ account }: AppProps = {}) {
             >
               {settings.sounds ? <Volume2 className="size-6" aria-hidden /> : <VolumeX className="size-6 text-white/60" aria-hidden />}
             </button>
-            {/* Signed in on a phone: the language lives in the account menu too. */}
-            <LanguageButton className={account ? 'hidden sm:flex' : 'flex'} />
             {showAdmin && (
               <button
                 type="button"
@@ -325,9 +323,10 @@ export default function App({ account }: AppProps = {}) {
         </Suspense>
       </main>
 
-      {/* Signed in: privacy policy + account deletion live in the account menu (tap the picture). */}
+      {/* Signed in: language, privacy policy + account deletion live in the account menu (tap the picture). */}
       {!account && (
         <footer className="flex flex-wrap items-center justify-center gap-x-6 py-6 text-center">
+          <LanguageButton look="link" />
           <a href={t('account.privacyHref')} className="inline-flex min-h-12 items-center gap-1 text-sm font-semibold text-lab-ink/60 underline-offset-4 hover:underline">
             <span aria-hidden>🔒</span> {t('account.privacy')}
           </a>

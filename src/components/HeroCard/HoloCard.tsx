@@ -70,10 +70,10 @@ export function HoloCard({ hero }: { hero: Hero }) {
         </div>
         {/* card footer – under the picture, never over it */}
         <div className="mt-2 flex items-center justify-between gap-2 px-1" style={{ transform: 'translateZ(30px)' }}>
-          <span className={`rounded-full bg-gradient-to-r px-3 py-1 text-sm font-black shadow-sm sm:text-base ${rarity.cls}`}>
+          <span className={`whitespace-nowrap rounded-full bg-gradient-to-r px-3 py-1 text-sm font-black shadow-sm sm:text-base ${rarity.cls}`}>
             {rarity.emoji} {t(rarity.label)}
           </span>
-          <span className="rounded-full bg-white/90 px-3 py-1 text-sm font-bold sm:text-base">
+          <span className="whitespace-nowrap rounded-full bg-white/90 px-3 py-1 text-sm font-bold sm:text-base">
             💪{hero.stats.strength} ⚡{hero.stats.speed} 🧠{hero.stats.wisdom} 😂{hero.stats.humor}
           </span>
         </div>

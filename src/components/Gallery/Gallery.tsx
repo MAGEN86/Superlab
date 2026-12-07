@@ -66,7 +66,7 @@ export function Gallery({ heroes, onOpen, onAdventure, onDelete, onCreate }: Gal
                   <img src={hero.imageUrl} alt="" className="aspect-square w-full object-cover transition-transform hover:scale-105" />
                 </span>
               </button>
-              <p className="truncate text-center text-sm font-bold sm:text-lg">
+              <p className="truncate text-center text-xs font-bold min-[400px]:text-sm sm:text-lg">
                 {hero.animals[0].emoji} {animalName(hero.animals[0], lang)} ➕ {hero.animals[1].emoji} {animalName(hero.animals[1], lang)}
               </p>
               <div className="flex flex-wrap gap-2 sm:flex-nowrap">

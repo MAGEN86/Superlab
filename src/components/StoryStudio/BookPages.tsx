@@ -1,4 +1,4 @@
-import { useState, type ReactNode, type SyntheticEvent } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode, type SyntheticEvent } from 'react';
 import { translate, type Lang } from '../../i18n';
 import { animalName } from '../../i18n/options';
 import { heroNames } from '../../services/storyService';
@@ -58,13 +58,48 @@ export function TitlePage({ hero, lang = 'he', side = 'left' }: { hero: Hero; la
   );
 }
 
+/** Smallest font for page text (px): still easy to read. */
+const MIN_TEXT_PX = 13;
+
+/**
+ * Page text in the vertical middle of its box. A long page (English is longer than Hebrew, AI pages vary) shrinks
+ * its font step by step until it fits, so a page never needs scrolling; short pages keep the big size.
+ */
+function FitText({ text, className, boxClassName = '' }: { text: string; className: string; boxClassName?: string }) {
+  const boxRef = useRef<HTMLDivElement>(null);
+  const textRef = useRef<HTMLParagraphElement>(null);
+  useLayoutEffect(() => {
+    const box = boxRef.current;
+    const p = textRef.current;
+    if (!box || !p) return;
+    const fit = () => {
+      p.style.fontSize = '';
+      let size = parseFloat(getComputedStyle(p).fontSize) || 16;
+      while (p.offsetHeight > box.clientHeight + 1 && size > MIN_TEXT_PX) {
+        size -= 1;
+        p.style.fontSize = `${size}px`;
+      }
+    };
+    fit();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(fit);
+    observer.observe(box);
+    return () => observer.disconnect();
+  }, [text]);
+  return (
+    <div ref={boxRef} className={`flex min-h-0 flex-1 flex-col justify-center overflow-y-auto ${boxClassName}`}>
+      <p ref={textRef} className={className}>
+        {text}
+      </p>
+    </div>
+  );
+}
+
 export function TextPage({ page, total, side }: { page: StoryPage; total: number; side?: 'left' | 'right' }) {
   return (
     <Paper side={side} className="p-5 sm:p-8">
       {/* Text sits in the vertical middle of the page, aligned to the right (start in RTL). */}
-      <div className="flex min-h-0 flex-1 flex-col justify-center overflow-y-auto">
-        <p className="font-display text-start text-[max(1.1rem,6.2cqw)] leading-[1.8]">{page.text}</p>
-      </div>
+      <FitText text={page.text} className="font-display text-start text-[max(1.1rem,6.2cqw)] leading-[1.8]" />
       <p className="text-center text-sm font-bold text-lab-ink/40">
         {page.pageNumber} / {total}
       </p>
@@ -107,9 +142,7 @@ export function SinglePage({ page, total, lang = 'he' }: { page: StoryPage; tota
         draggable={false}
         className="aspect-[4/3] w-full rounded-xl border-[3px] border-lab-ink/80 object-cover"
       />
-      <div className="flex min-h-0 flex-1 flex-col justify-center overflow-y-auto px-1">
-        <p className="font-display text-start text-[max(1.05rem,5.5cqw)] leading-[1.8]">{page.text}</p>
-      </div>
+      <FitText text={page.text} boxClassName="px-1" className="font-display text-start text-[max(1.05rem,5.5cqw)] leading-[1.8]" />
       <p className="text-center text-sm font-bold text-lab-ink/40">
         {page.pageNumber} / {total}
       </p>

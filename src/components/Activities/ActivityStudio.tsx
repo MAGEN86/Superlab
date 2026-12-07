@@ -25,7 +25,10 @@ export function ActivityStudio({ hero, kind, onBack }: ActivityStudioProps) {
           {t('nav.backToHero')}
         </Button3D>
         <h2 className="font-display text-3xl font-black">
-          {t(`activity.${kind}`, { name: hero.name })}
+          {/* The name never breaks at its hyphen ("אריה-" / "נשר"): it is kept on one line. */}
+          {t(`activity.${kind}`, { name: '\u0000' })
+            .split('\u0000')
+            .map((part, i) => (i === 0 ? part : [<span key={i} className="whitespace-nowrap">{hero.name}</span>, part]))}
         </h2>
       </div>
       {kind === 'puzzle' && <PuzzleBoard key={hero.id} hero={hero} />}

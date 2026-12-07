@@ -85,7 +85,6 @@ export function AccountChip({ user, onSignOut, sounds, onToggleSounds, onAdmin, 
                 {sounds ? <Volume2 className="size-6" aria-hidden /> : <VolumeX className="size-6 text-lab-ink/50" aria-hidden />}
                 {sounds ? t('sound.on') : t('sound.off')}
               </button>
-              <LanguageButton look="menu" className={`${item} sm:hidden`} />
               {onAdmin && (
                 <button
                   type="button"
@@ -114,6 +113,7 @@ export function AccountChip({ user, onSignOut, sounds, onToggleSounds, onAdmin, 
               </button>
 
               <hr className="mx-2 my-1 border-t-2 border-dashed border-lab-ink/15" />
+              <LanguageButton look="menu" className={small} />
               <a href={t('account.privacyHref')} role="menuitem" className={small}>
                 <span className="w-6 text-center" aria-hidden>
                   🔒

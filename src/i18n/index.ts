@@ -44,13 +44,39 @@ function applyToDocument(): void {
   document.querySelector('meta[name="description"]')?.setAttribute('content', t('app.description'));
 }
 
+/** What the device says about where the user is: its languages (e.g. "en-IL") and time zone. */
+export interface DeviceHints {
+  languages: readonly string[];
+  timeZone?: string;
+}
+
+function deviceHints(): DeviceHints {
+  const languages = typeof navigator === 'undefined' ? [] : navigator.languages?.length ? navigator.languages : [navigator.language ?? ''];
+  let timeZone: string | undefined;
+  try {
+    timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  } catch {
+    timeZone = undefined;
+  }
+  return { languages, timeZone };
+}
+
 /**
- * The saved language (Hebrew when none was chosen). Call once before the first render.
- * No automatic choice from the device language yet: only a few screens are translated so far.
+ * First start (no saved choice): Hebrew for a device set to Israel – a Hebrew language ("he" / old "iw"), the
+ * region IL (e.g. "en-IL") or an Israeli time zone – and English everywhere else.
  */
-export function initLang(): void {
+export function langFromDevice({ languages, timeZone }: DeviceHints = deviceHints()): Lang {
+  const israel = languages.some((tag) => /^(he|iw)\b|-IL\b/i.test(tag)) || timeZone === 'Asia/Jerusalem' || timeZone === 'Asia/Tel_Aviv';
+  return israel ? 'he' : 'en';
+}
+
+/**
+ * The language the user chose (saved by setLang), otherwise the device region's (not saved – a phone that moves
+ * to Israel still follows its region until the user picks a language). Call once before the first render.
+ */
+export function initLang(hints?: DeviceHints): void {
   const saved: unknown = loadSettings().lang;
-  current = saved === 'en' ? 'en' : 'he';
+  current = saved === 'en' || saved === 'he' ? saved : langFromDevice(hints);
   applyToDocument();
 }
 

@@ -341,6 +341,7 @@ export const he = {
   'book.share': 'שיתוף הספר',
   'book.anotherStory': '📚 עוד סיפור',
   'book.demo': '🎭 סיפור הדגמה',
+  'book.downloadPicture': 'הורדת הציור',
   'book.cover': 'כריכה',
   'book.pageOf': 'עמוד {page} מתוך {total}',
   'book.end': 'הסוף',
