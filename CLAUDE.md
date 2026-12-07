@@ -99,7 +99,7 @@ src/
                          tray at the bottom (above "הבא") while scrolling the animals, with ⇄ (swap head / body) and
                          🎲 (two random animals – the only "surprise me") between them; head / body = an always-shown light
                          round badge in the empty corner beside each flask's neck (PartIcon: the head or the body
-                         filled in the flask's color). The tray has a FIXED size (fixed slot widths, 2-line names). No "AI decides"
+                         filled with the flask's "liquid" – 3D shading, rising bubbles, the liquid flows to the other part on ⇄; masks are moved by SVG attributes, never CSS transforms – Chrome won't repaint them). The tray has a FIXED size (fixed slot widths, 2-line names). No "AI decides"
                          button any more (`free` layout is kept for old heroes only).
                          No live preview (emoji sketches looked bad) – keep it that way.
     HeroCard/            Hero reveal: Hebrew name ABOVE a holographic tilting collectible card (HoloCard: foil, glare,

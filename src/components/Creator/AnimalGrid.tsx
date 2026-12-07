@@ -1,11 +1,12 @@
 import { motion } from 'framer-motion';
 import { ArrowLeftRight, Check } from 'lucide-react';
-import { useId, useState } from 'react';
+import { useState } from 'react';
 import { visibleAnimals } from '../../data/catalog';
 import { CUSTOM_ANIMAL_EMOJI } from '../../data/options';
 import type { AnimalChoice, FusionLayout } from '../../types/hero';
 import { playSound } from '../../services/sound';
 import { Flask } from './Flask';
+import { PartIcon, type BodyPart } from './PartIcon';
 
 export type AnimalSlots = [AnimalChoice | null, AnimalChoice | null];
 
@@ -82,7 +83,7 @@ export function AnimalGrid({ value, onChange, layout, onLayoutChange, onSurprise
         */}
         {part && (
           <motion.span
-            key={`${layout}-${index}`}
+            key={`part-${index}`} // stays mounted on ⇄: the icon's liquid flows instead of the badge popping in again
             initial={{ scale: 0.4, rotate: -20, opacity: 0 }}
             animate={{ scale: 1, rotate: 0, opacity: 1 }}
             transition={{ type: 'spring', stiffness: 420, damping: 18 }}
@@ -224,70 +225,4 @@ export function AnimalGrid({ value, onChange, layout, onLayoutChange, onSurprise
   );
 }
 
-type BodyPart = 'head' | 'body';
 const PART_LABEL: Record<BodyPart, string> = { head: 'ראש', body: 'גוף' };
-/** Per flask color: the lit part's gradient (light → deep) and the badge's pale background wash. */
-const PART_TONES = {
-  cyan: { light: '#67e8f9', deep: '#0891b2', wash: '#ecfeff' },
-  pink: { light: '#f9a8d4', deep: '#db2777', wash: '#fdf2f8' },
-} as const;
-/** The part this animal does NOT give: a quiet grey silhouette. */
-const PART_OFF = '#d3dae5';
-
-/**
- * A clean icon-style badge: a side-view four-legged creature as one flat silhouette (no outlines – the shapes merge).
- * The part this animal gives (head + chest, or body + legs + tail) is filled with the flask's color gradient and a
- * soft glow; the other part stays a light grey silhouette – a child sees "this animal is the head" without reading.
- */
-function PartIcon({ part, tone }: { part: BodyPart; tone: keyof typeof PART_TONES }) {
-  const id = useId().replace(/:/g, '');
-  const t = PART_TONES[tone];
-  const lit = `url(#lit-${id})`;
-  const headFill = part === 'head' ? lit : PART_OFF;
-  const bodyFill = part === 'body' ? lit : PART_OFF;
-  const glow = { filter: `url(#glow-${id})` };
-
-  return (
-    <svg viewBox="-1.5 -3 66 66" className="block size-full" aria-hidden>
-      <defs>
-        <radialGradient id={`bg-${id}`} cx="0.5" cy="0.4" r="0.7">
-          <stop offset="0" stopColor="#ffffff" />
-          <stop offset="1" stopColor={t.wash} />
-        </radialGradient>
-        {/* userSpaceOnUse: one continuous gradient across all the shapes of the lit part */}
-        <linearGradient id={`lit-${id}`} gradientUnits="userSpaceOnUse" x1="10" y1="6" x2="54" y2="56">
-          <stop offset="0" stopColor={t.light} />
-          <stop offset="1" stopColor={t.deep} />
-        </linearGradient>
-        <filter id={`glow-${id}`} x="-30%" y="-30%" width="160%" height="160%">
-          <feDropShadow dx="0" dy="1.2" stdDeviation="1.4" floodColor={t.deep} floodOpacity="0.45" />
-        </filter>
-      </defs>
-      <rect x="-2" y="-4" width="68" height="68" fill={`url(#bg-${id})`} />
-      <ellipse cx="35" cy="55.5" rx="21" ry="2.2" fill="#0b1026" fillOpacity="0.08" />
-
-      {/* body: tail, legs, torso (drawn first – the head and chest sit on top) */}
-      <g fill={bodyFill} style={part === 'body' ? glow : undefined}>
-        <path d="M50 35 C57 34 59 28 57 20" fill="none" stroke={bodyFill} strokeWidth="4.2" strokeLinecap="round" />
-        <rect x="23.5" y="39" width="5.4" height="15" rx="2.7" />
-        <rect x="30.5" y="39" width="5.4" height="15" rx="2.7" />
-        <rect x="40" y="39" width="5.4" height="15" rx="2.7" />
-        <rect x="46.6" y="39" width="5.4" height="15" rx="2.7" />
-        <rect x="22" y="28.5" width="32" height="16" rx="8" />
-      </g>
-
-      {/* head + neck + chest: ear, skull, snout */}
-      <g fill={headFill} style={part === 'head' ? glow : undefined}>
-        <path d="M14.5 15.5 C14.5 10 16.5 6 19.5 4 C22.5 7 24.8 11 25 16 Z" />
-        <path d="M14 25 C17 22 22 21 25 24 L32 30 C34 33 33 39 29 41 C25 42.5 21.5 40 20 36 Z" />
-        <circle cx="19.5" cy="20" r="8.5" />
-        <ellipse cx="10.5" cy="23.5" rx="6.2" ry="4.6" />
-      </g>
-      {/* face details: eye, nose and the inner ear (same on both – only their color changes) */}
-      <circle cx="16.2" cy="18.3" r="1.7" fill={part === 'head' ? '#0b1026' : '#9aa5b5'} />
-      <circle cx="5.2" cy="22.4" r="1.6" fill={part === 'head' ? '#0b1026' : '#9aa5b5'} />
-      {part === 'head' && <ellipse cx="17" cy="14.5" rx="3.6" ry="1.6" transform="rotate(-25 17 14.5)" fill="white" fillOpacity="0.55" />}
-      {part === 'body' && <rect x="27" y="31" width="20" height="3" rx="1.5" fill="white" fillOpacity="0.45" />}
-    </svg>
-  );
-}

@@ -45,3 +45,14 @@ describe('AnimalGrid – which flask a tapped animal goes into', () => {
     expect(slots()).toBe('נשר,תוכי');
   });
 });
+
+describe('AnimalGrid – head / body', () => {
+  it('shows which flask is the head and which the body before any animal is chosen, and ⇄ swaps them', () => {
+    render(<Grid />);
+    expect(screen.getByRole('button', { name: 'חיה 1 – עוד לא נבחרה (ראש)' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'חיה 2 – עוד לא נבחרה (גוף)' })).toBeInTheDocument();
+    tap('להחליף בין הראש לגוף');
+    expect(screen.getByRole('button', { name: 'חיה 1 – עוד לא נבחרה (גוף)' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'חיה 2 – עוד לא נבחרה (ראש)' })).toBeInTheDocument();
+  });
+});
