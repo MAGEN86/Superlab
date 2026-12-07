@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { allowedModels, approveSignature, creditSignature, escapeHtml, handleLab, resetLabState, sanitizeConfig, type LabEnv } from '../lab.ts';
+import { allowedModels, approveSignature, creditSignature, escapeHtml, handleLab, isGoogleAccountProblem, resetLabState, sanitizeConfig, type LabEnv } from '../lab.ts';
 
 const ENV: LabEnv = {
   GEMINI_API_KEY: 'gemini-secret',
@@ -25,6 +25,8 @@ interface FakeDb {
   config: unknown;
   /** Make the next calls fail: Google returns 503 / the database is down. */
   failGoogle?: 'error' | 'db';
+  /** Google answers with this error instead (e.g. out of budget). */
+  googleReply?: { status: number; body: string };
 }
 
 /** Fake Supabase + Telegram + Google behind one fetch. */
@@ -133,6 +135,7 @@ function fakeServices(db: FakeDb) {
       expect(headers['x-goog-api-key']).toBe('gemini-secret');
       db.google.push(url);
       if (db.failGoogle === 'error') return new Response('{"error":"busy"}', { status: 503 });
+      if (db.googleReply) return new Response(db.googleReply.body, { status: db.googleReply.status });
       if (/image/.test(url)) return Response.json({ candidates: [{ content: { parts: [{ inlineData: { mimeType: 'image/png', data: 'QUJD' } }] } }] });
       return Response.json({ candidates: [] });
     }
@@ -249,6 +252,50 @@ describe('lab server – AI calls', () => {
     const pics: number[] = [];
     for (let i = 0; i < 3; i++) pics.push((await generate('kid-token', 'gemini-image-model')).status);
     expect(pics).toEqual([200, 200, 429]);
+  });
+
+  it('Google out of budget → the owner gets ONE Telegram alert an hour, and the credits come back', async () => {
+    db.profiles['kid-1'].approved = true;
+    db.googleReply = {
+      status: 429,
+      body: JSON.stringify({ error: { code: 429, status: 'RESOURCE_EXHAUSTED', message: 'Your prepayment credits are depleted (gemini-secret). Please check your plan and billing details.' } }),
+    };
+    const first = await generate('kid-token', 'gemini-image-model');
+    expect(first.status).toBe(429);
+    expect(db.profiles['kid-1'].credits).toBe(10); // refunded
+    expect(db.telegram).toHaveLength(1);
+    expect(db.telegram[0].text).toContain('🚨');
+    expect(db.telegram[0].text).toContain('prepayment credits are depleted');
+    expect(db.telegram[0].text).not.toContain('gemini-secret');
+
+    await generate('kid-token');
+    expect(db.telegram).toHaveLength(1); // not again within the hour
+    deps.now = () => 1_000_000 + 61 * 60_000;
+    await generate('kid-token');
+    expect(db.telegram).toHaveLength(2);
+  });
+
+  it('a busy moment or a per-minute rate limit is not an alert', async () => {
+    db.profiles['kid-1'].approved = true;
+    db.googleReply = { status: 429, body: '{"error":{"message":"Quota exceeded for metric: requests per minute. Please retry in 20s."}}' };
+    await generate('kid-token');
+    db.googleReply = { status: 503, body: '{"error":{"message":"The model is overloaded."}}' };
+    await generate('kid-token');
+    expect(db.telegram).toHaveLength(0);
+  });
+
+  it('isGoogleAccountProblem: budget, billing and key problems – not busy moments', () => {
+    expect(isGoogleAccountProblem(403, 'PERMISSION_DENIED')).toBe(true);
+    expect(isGoogleAccountProblem(400, 'API key not valid. Please pass a valid API key.')).toBe(true);
+    expect(isGoogleAccountProblem(400, 'FAILED_PRECONDITION: billing is not enabled')).toBe(true);
+    expect(isGoogleAccountProblem(429, 'Quota exceeded for metric generate_content_requests_per_day, limit: 0')).toBe(true);
+    expect(isGoogleAccountProblem(429, 'Your prepayment credits are depleted.')).toBe(true);
+    expect(isGoogleAccountProblem(429, 'Quota exceeded for quota metric GenerateRequestsPerDayPerProjectPerModel')).toBe(true);
+    expect(
+      isGoogleAccountProblem(429, 'You exceeded your current quota, please check your plan and billing details. Quota exceeded for metric: requests per minute, limit: 10. Please retry in 20s.'),
+    ).toBe(false);
+    expect(isGoogleAccountProblem(400, 'Invalid JSON payload')).toBe(false);
+    expect(isGoogleAccountProblem(503, 'overloaded')).toBe(false);
   });
 
   it('helpers: allowlist and HTML escaping', () => {

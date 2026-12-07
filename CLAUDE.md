@@ -232,6 +232,8 @@ Tests live next to the code they test as `*.test.ts(x)`.
   activity log), every new / redrawn hero with its picture (`hero-created`) and every new book (`story-created`:
   title, heroes, pages + its first real AI picture; demo books are not reported) – 3 a minute / 40 a day per user,
   heroes and books counted apart. The owner's own visits, heroes and books are not reported.
+  GOOGLE REFUSES (`isGoogleAccountProblem` in api/lab.ts: 401/402/403, a bad key / billing off, a 429 about prepaid
+  credits / spend cap / per-day / limit 0 – never a per-minute rate limit) → "🚨" Telegram alert, at most once an hour.
 - Read-aloud recordings are kept in IndexedDB (`saveSpeech`, newest 300 pages) – each page is paid for once per device.
   A NEW book is recorded while it is made: `generateStory` reports its words (`onText`) before drawing, StoryStudio
   records cover → pages → end (`bookSpeechTexts`, the same texts StoryBook reads) slowly while the pictures are drawn

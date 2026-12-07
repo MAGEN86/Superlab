@@ -461,8 +461,46 @@ const minuteHits = new Map<string, number[]>();
 const imagesPerDay = new Map<string, number>();
 const userImages = new Map<string, number>();
 const lastVisit = new Map<string, number>();
+/** When the owner was last told that Google refuses the key (budget / billing / key) – at most once an hour. */
+let lastGoogleAlert = 0;
+const GOOGLE_ALERT_EVERY_MS = 60 * 60_000;
+
+/**
+ * A Google refusal that is about the ACCOUNT (no budget / billing off / prepaid credits used up / bad key), not a
+ * busy moment: every child gets "the lab is busy" until the owner fixes it. Per-minute rate limits are not counted.
+ */
+export function isGoogleAccountProblem(status: number, body: string): boolean {
+  if (status === 401 || status === 402 || status === 403) return true;
+  if (status === 400) return /billing|API_KEY_INVALID|API key not valid|API key expired/i.test(body);
+  // Every Google 429 says "check your plan and billing details" – even a per-minute one – so "billing" alone is not enough.
+  if (status === 429) return /prepa(id|y)|credits|spend|budget|per ?day|limit: ?0\b/i.test(body);
+  return false;
+}
+
+/** Tells the owner on Telegram that Google refuses the AI calls (at most once an hour; failures ignored). */
+async function alertGoogleRefused(env: LabEnv, deps: LabDeps, status: number, body: string): Promise<void> {
+  const now = deps.now();
+  if (lastGoogleAlert && now - lastGoogleAlert < GOOGLE_ALERT_EVERY_MS) return;
+  lastGoogleAlert = now;
+  let said = body;
+  try {
+    said = String((JSON.parse(body) as { error?: { message?: unknown } }).error?.message ?? body);
+  } catch {
+    // not JSON – the raw text
+  }
+  if (env.GEMINI_API_KEY) said = said.split(env.GEMINI_API_KEY).join('***');
+  const text = [
+    `🚨 גוגל מסרבת לבקשות ה-AI של המעבדה (HTTP ${status})`,
+    'כנראה נגמר התקציב / הקרדיט בחשבון Google AI, החיוב כבוי או שהמפתח לא תקין.',
+    'עד שזה יתוקן הילדים רואים "המעבדה עמוסה" ולא יכולים ליצור גיבורים, ספרים ודפי צביעה (הקרדיטים שלהם מוחזרים).',
+    `מה גוגל כתבה: ${said.replace(/\s+/g, ' ').trim().slice(0, 300)}`,
+    'לבדיקה: https://aistudio.google.com/usage',
+  ].join('\n');
+  await sendTelegram(env, deps, text).catch(() => false);
+}
 
 export function resetLabState(): void {
+  lastGoogleAlert = 0;
   minuteHits.clear();
   imagesPerDay.clear();
   userImages.clear();
@@ -643,6 +681,7 @@ async function generate(request: Request, env: LabEnv, deps: LabDeps): Promise<R
     const text = await upstream.text();
     // A "successful" image response without a picture also gets its credits back.
     if (!upstream.ok || (price > 0 && !/"inlineData"|"inline_data"/.test(text))) await refund();
+    if (!upstream.ok && isGoogleAccountProblem(upstream.status, text)) await alertGoogleRefused(env, deps, upstream.status, text);
     if (upstream.ok && user) {
       const kind = image ? 'ai-image' : /tts/i.test(model) ? 'ai-speech' : 'ai-text';
       if (image) {
