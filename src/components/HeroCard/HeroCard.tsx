@@ -16,6 +16,7 @@ import { ShareButton } from '../ui/ShareButton';
 import { heroSharePack } from '../../services/share';
 import { HoloCard } from './HoloCard';
 import { StarRating } from '../ui/StarRating';
+import { useT } from '../../hooks/useLang';
 
 export type HeroActivity = 'story' | 'color' | 'puzzle' | 'maze';
 
@@ -32,11 +33,11 @@ export type KeepMode = 'replace' | 'copy';
 const emojiOf = (label: string, list: readonly { labelHe: string; emoji: string }[], fallback: string) =>
   list.find((o) => o.labelHe === label)?.emoji ?? fallback;
 
-const ACTIVITIES: readonly { id: HeroActivity; emoji: string; label: string; hint: string; cls: string }[] = [
-  { id: 'story', emoji: '📖', label: 'סיפור', hint: 'ספר מאויר עם הגיבור', cls: 'bg-lab-pink text-white' },
-  { id: 'color', emoji: '🖍️', label: 'דף צביעה', hint: 'לצבוע במסך או להדפיס', cls: 'bg-lab-yellow' },
-  { id: 'puzzle', emoji: '🧩', label: 'פאזל', hint: 'להרכיב את הגיבור מחדש', cls: 'bg-lab-sky' },
-  { id: 'maze', emoji: '🌀', label: 'מבוך', hint: 'למצוא את הדרך החוצה', cls: 'bg-lab-green text-white' },
+const ACTIVITIES: readonly { id: HeroActivity; emoji: string; cls: string }[] = [
+  { id: 'story', emoji: '📖', cls: 'bg-lab-pink text-white' },
+  { id: 'color', emoji: '🖍️', cls: 'bg-lab-yellow' },
+  { id: 'puzzle', emoji: '🧩', cls: 'bg-lab-sky' },
+  { id: 'maze', emoji: '🌀', cls: 'bg-lab-green text-white' },
 ];
 
 /**
@@ -44,6 +45,7 @@ const ACTIVITIES: readonly { id: HeroActivity; emoji: string; label: string; hin
  * Heroes are saved automatically.
  */
 export function HeroCard({ hero, onActivity, onRegenerate, onEdit }: HeroCardProps) {
+  const t = useT();
   const { features } = useAppConfig();
   const activities = ACTIVITIES.filter((a) => (a.id === 'story' ? features.story : a.id === 'color' ? features.coloring : true));
   const reduceMotion = useReducedMotion();
@@ -98,8 +100,8 @@ export function HeroCard({ hero, onActivity, onRegenerate, onEdit }: HeroCardPro
       </div>
 
       {/* What next? */}
-      <section className="flex w-full max-w-4xl flex-col gap-3" aria-label="מה עושים עם הגיבור?">
-        <h3 className="font-display text-center text-2xl font-black sm:text-3xl">🎉 מה עושים עכשיו עם {hero.name}?</h3>
+      <section className="flex w-full max-w-4xl flex-col gap-3" aria-label={t('card.whatNow')}>
+        <h3 className="font-display text-center text-2xl font-black sm:text-3xl">{t('card.whatNowTitle', { name: hero.name })}</h3>
         <div className={`grid gap-3 sm:gap-4 ${activities.length > 3 ? 'grid-cols-2 md:grid-cols-4' : activities.length > 2 ? 'grid-cols-3' : activities.length > 1 ? 'grid-cols-2' : 'grid-cols-1'}`}>
           {activities.map((act, i) => (
             <motion.button
@@ -116,65 +118,65 @@ export function HeroCard({ hero, onActivity, onRegenerate, onEdit }: HeroCardPro
               <span className="text-4xl leading-none sm:text-6xl" aria-hidden>
                 {act.emoji}
               </span>
-              <span className="font-display text-lg font-black sm:text-2xl">{act.label}</span>
-              <span className="hidden text-sm font-bold opacity-80 sm:block">{act.hint}</span>
+              <span className="font-display text-lg font-black sm:text-2xl">{t(`card.tile.${act.id}`)}</span>
+              <span className="hidden text-sm font-bold opacity-80 sm:block">{t(`card.tile.${act.id}Hint`)}</span>
             </motion.button>
           ))}
         </div>
         <div className="flex flex-wrap justify-center gap-2">
-          <ShareButton label="שיתוף" getPack={() => heroSharePack(hero)} variant="green" className="text-base" />
-          <DownloadButton label="הורדת התמונה" onDownload={() => downloadHeroImage(hero)} className="text-base" />
+          <ShareButton label={t('card.share')} getPack={() => heroSharePack(hero)} variant="green" className="text-base" />
+          <DownloadButton label={t('card.downloadPicture')} onDownload={() => downloadHeroImage(hero)} className="text-base" />
           <Button3D variant="white" onClick={() => setAsk('redraw')} className="text-base">
             <RefreshCw className="size-6" aria-hidden />
-            ציור חדש
+            {t('card.redraw')}
             <CreditCost pictures={1} />
           </Button3D>
           <Button3D variant="white" onClick={() => setAsk('edit')} className="text-base">
             <Pencil className="size-6" aria-hidden />
-            לשנות
+            {t('card.edit')}
           </Button3D>
           <ReportButton getReport={() => ({ what: 'hero', name: hero.name, image: hero.imageUrl })} />
         </div>
       </section>
 
       {/* About the hero */}
-      <section className="card-comic grid w-full max-w-4xl gap-4 bg-gradient-to-br from-white via-lab-cream to-lab-yellow/30 p-4 sm:p-6 md:grid-cols-2" aria-label="על הגיבור">
+      <section className="card-comic grid w-full max-w-4xl gap-4 bg-gradient-to-br from-white via-lab-cream to-lab-yellow/30 p-4 sm:p-6 md:grid-cols-2" aria-label={t('card.about')}>
         <div className="flex flex-col gap-3">
-          <h3 className="font-display text-2xl font-black">🦸 הכירו את {hero.name}</h3>
+          <h3 className="font-display text-2xl font-black">{t('card.meet', { name: hero.name })}</h3>
           <p className="text-lg leading-relaxed sm:text-xl">{hero.description}</p>
           <p className="w-fit rounded-2xl border-[3px] border-lab-pink bg-lab-pink/10 px-3 py-1 text-lg font-bold">
-            😄 האופי: {hero.personality?.trim() || 'עליז, אמיץ וקצת שובב'}
+            {t('card.personality', { text: hero.personality?.trim() || t('card.defaultPersonality') })}
           </p>
           {tags.length > 0 && (
-            <ul className="flex flex-wrap gap-2" aria-label="כוחות ואביזרים">
-              {tags.map((t) => (
-                <li key={t.key} className={`rounded-full px-3 py-1 text-base font-bold ${t.cls}`}>
-                  {t.text}
+            <ul className="flex flex-wrap gap-2" aria-label={t('card.tags')}>
+              {tags.map((tag) => (
+                <li key={tag.key} className={`rounded-full px-3 py-1 text-base font-bold ${tag.cls}`}>
+                  {tag.text}
                 </li>
               ))}
             </ul>
           )}
         </div>
         <div className="flex flex-col justify-center gap-2 rounded-2xl border-[3px] border-lab-ink/15 bg-white p-4">
-          <StarRating emoji="💪" label="חוזק" value={hero.stats.strength} />
-          <StarRating emoji="⚡" label="מהירות" value={hero.stats.speed} />
-          <StarRating emoji="🧠" label="חוכמה" value={hero.stats.wisdom} />
-          <StarRating emoji="😂" label="הומור" value={hero.stats.humor} />
+          <StarRating emoji="💪" label={t('card.strength')} value={hero.stats.strength} />
+          <StarRating emoji="⚡" label={t('card.speed')} value={hero.stats.speed} />
+          <StarRating emoji="🧠" label={t('card.wisdom')} value={hero.stats.wisdom} />
+          <StarRating emoji="😂" label={t('card.humor')} value={hero.stats.humor} />
         </div>
       </section>
       <AnimatePresence>
         {ask === 'redraw' && (
           <ConfirmDialog
             emoji="🎨"
-            title="ציור חדש?"
-            text={`הציור הנוכחי של ${hero.name} יוחלף בציור חדש. מה עושים?`}
+            title={t('card.redrawTitle')}
+            text={t('card.redrawText', { name: hero.name })}
             onCancel={() => setAsk(null)}
             options={[
-              { label: '➕ ציור חדש – ולשמור גם את הישן', variant: 'green', onClick: () => {
+              { label: t('card.redrawCopy'), variant: 'green', onClick: () => {
                   setAsk(null);
                   onRegenerate('copy');
                 } },
-              { label: '🔄 להחליף את הציור הישן', variant: 'orange', onClick: () => {
+              { label: t('card.redrawReplace'), variant: 'orange', onClick: () => {
                   setAsk(null);
                   onRegenerate('replace');
                 } },
@@ -184,15 +186,15 @@ export function HeroCard({ hero, onActivity, onRegenerate, onEdit }: HeroCardPro
         {ask === 'edit' && (
           <ConfirmDialog
             emoji="✏️"
-            title="לשנות את הגיבור?"
-            text={`אם משנים ושומרים, ${hero.name} הנוכחי יוחלף. מה עושים?`}
+            title={t('card.editTitle')}
+            text={t('card.editText', { name: hero.name })}
             onCancel={() => setAsk(null)}
             options={[
-              { label: '➕ ליצור עותק חדש לשינויים', variant: 'green', onClick: () => {
+              { label: t('card.editCopy'), variant: 'green', onClick: () => {
                   setAsk(null);
                   onEdit('copy');
                 } },
-              { label: '✏️ לשנות את הגיבור הזה', variant: 'orange', onClick: () => {
+              { label: t('card.editReplace'), variant: 'orange', onClick: () => {
                   setAsk(null);
                   onEdit('replace');
                 } },

@@ -16,6 +16,7 @@ import { CreditCost, NoCreditsNotice } from '../ui/CreditCost';
 import { LabLoader } from '../ui/LabLoader';
 import { StoryBook } from './StoryBook';
 import { FoldPick, IdeaNote, PickTile, type PickItem } from './StoryExtras';
+import { useT } from '../../hooks/useLang';
 
 /**
  * The read-aloud is recorded WHILE the pictures are drawn, slowly (one page every 10 s, so the voice never takes the
@@ -74,6 +75,7 @@ const VILLAIN_ITEMS: PickItem[] = VILLAIN_IDEAS.map((idea) => {
 
 /** Story builder: three quick picture questions → a picture book with page turns. */
 export function StoryStudio({ hero, initialStory, onBack, onSaved }: StoryStudioProps) {
+  const t = useT();
   const [arena, setArena] = useState<StoryArenaId>('future-city');
   const [customArena, setCustomArena] = useState('');
   const [villain, setVillain] = useState('');
@@ -112,14 +114,14 @@ export function StoryStudio({ hero, initialStory, onBack, onSaved }: StoryStudio
     let bookOpen = false; // then the book's own queue (StoryBook) records what is still missing
     const voice = { done: 0, needed: 0, openBook: () => {} };
     const voiceReady = new Promise<void>((resolve) => (voice.openBook = resolve));
-    const voiceProgress = () => setProgress(`🎙️ מכינים את ההקראה ${Math.min(voice.done, voice.needed)} מתוך ${voice.needed}`);
+    const voiceProgress = () => setProgress(t('story.voiceProgress', { done: Math.min(voice.done, voice.needed), needed: voice.needed }));
     try {
       const result = await generateStory(
         hero,
         { arena, customArena: arena === 'custom' ? customArena.trim() : undefined, villain: villain.trim() || undefined, plot: plot.trim() || undefined, tone, pageCount },
         {
           friend,
-          onProgress: (done, total) => setProgress(`🖍️ איור ${done} מתוך ${total}`),
+          onProgress: (done, total) => setProgress(t('story.drawProgress', { done, total })),
           onText: ({ title, pages }) => {
             if (!readAloud || !liveSpeechAvailable()) return; // the device voice needs no recording
             const texts = bookSpeechTexts(title, pages, friend ? `${hero.name} ו${friend.name}` : hero.name).map(speakableText);
@@ -142,7 +144,7 @@ export function StoryStudio({ hero, initialStory, onBack, onSaved }: StoryStudio
         voiceProgress();
         await Promise.race([voiceReady, new Promise((r) => setTimeout(r, VOICE_MAX_WAIT_MS))]);
       }
-      if (!saveStory(result)) setNotice('😬 אין מקום לשמור את הסיפור, אבל אפשר לקרוא אותו עכשיו.');
+      if (!saveStory(result)) setNotice(t('story.noRoom'));
       notifyStoryCreated(result, hero.name); // the owner's Telegram (real books only)
       onSaved?.(result);
       setStory(result);
@@ -150,7 +152,7 @@ export function StoryStudio({ hero, initialStory, onBack, onSaved }: StoryStudio
     } catch (err) {
       // A picture that could not be drawn: an error, never a book of demo (emoji) pages. Failed pictures cost nothing.
       if (isOutOfCredits(err)) setMissing(1);
-      else setNotice(err instanceof PictureFailedError ? pictureFailMessage(err) : '😅 אופס! הסיפור התבלבל. נסו שוב.');
+      else setNotice(err instanceof PictureFailedError ? pictureFailMessage(err) : t('story.failed'));
     } finally {
       bookOpen = true;
       void refreshCredits();
@@ -161,7 +163,7 @@ export function StoryStudio({ hero, initialStory, onBack, onSaved }: StoryStudio
   const backButton = (
     <Button3D variant="white" onClick={onBack} className="self-start">
       <ArrowRight className="size-6 ltr:-scale-x-100" aria-hidden />
-      חזרה
+      {t('common.back')}
     </Button3D>
   );
 
@@ -179,40 +181,40 @@ export function StoryStudio({ hero, initialStory, onBack, onSaved }: StoryStudio
       {backButton}
       <div className="card-comic flex flex-col gap-7 p-4 sm:p-6">
         <h2 className="font-display text-center text-3xl font-black sm:text-4xl">
-          📖 סיפור חדש על {hero.name}
-          {friend && ` ו${friend.name} 🤝`}
+          {t('story.newAbout', { name: hero.name })}
+          {friend && t('story.andFriend', { name: friend.name })}
         </h2>
         {notice && <p className="rounded-2xl bg-lab-orange/30 p-3 text-center font-bold">{notice}</p>}
 
-        <Question title="🌍 איפה זה קורה?">
+        <Question title={t('story.where')}>
           <div className="grid grid-cols-3 gap-2 sm:gap-3">
             {ARENAS.map((a) => (
               <BigChoice key={a.id} selected={arena === a.id} onClick={() => setArena(a.id)} emoji={a.emoji} label={a.labelHe} />
             ))}
-            <BigChoice selected={arena === 'custom'} onClick={() => setArena('custom')} emoji={CUSTOM_ARENA.emoji} label="מקום אחר" />
+            <BigChoice selected={arena === 'custom'} onClick={() => setArena('custom')} emoji={CUSTOM_ARENA.emoji} label={t('story.otherPlace')} />
           </div>
           {arena === 'custom' && (
             <input
               className="input-kid"
-              placeholder="למשל: בית ספר של קוסמים, יער השוקולד..."
+              placeholder={t('story.otherPlaceHint')}
               value={customArena}
               maxLength={40}
               onChange={(e) => setCustomArena(e.target.value)}
-              aria-label="מקום אחר"
+              aria-label={t('story.otherPlace')}
               autoFocus
             />
           )}
         </Question>
 
-        <Question title="🎭 איזה סיפור?">
+        <Question title={t('story.kind')}>
           <div className="grid grid-cols-3 gap-2 sm:gap-3">
-            {STORY_TONES.map((t) => (
-              <BigChoice key={t.id} selected={tone === t.id} onClick={() => setTone(t.id)} emoji={t.emoji} label={t.labelHe} />
+            {STORY_TONES.map((option) => (
+              <BigChoice key={option.id} selected={tone === option.id} onClick={() => setTone(option.id)} emoji={option.emoji} label={option.labelHe} />
             ))}
           </div>
         </Question>
 
-        <Question title="📄 כמה ארוך?">
+        <Question title={t('story.length')}>
           <div className="flex justify-center gap-3">
             {PAGE_COUNTS.map((n) => (
               <button
@@ -225,7 +227,7 @@ export function StoryStudio({ hero, initialStory, onBack, onSaved }: StoryStudio
                 }`}
               >
                 {n}
-                <span className="text-xs font-bold">עמודים</span>
+                <span className="text-xs font-bold">{t('story.pages')}</span>
               </button>
             ))}
           </div>
@@ -233,8 +235,8 @@ export function StoryStudio({ hero, initialStory, onBack, onSaved }: StoryStudio
 
         {friends.length > 0 && (
           <FoldPick
-            addLabel="🤝 להביא חבר לסיפור"
-            title="🤝 מי מצטרף להרפתקה?"
+            addLabel={t('story.addFriend')}
+            title={t('story.whoJoins')}
             items={friends.map((f) => ({ id: f.id, label: f.name, imageUrl: f.imageUrl }))}
             selectedId={friendId}
             onSelect={setFriendId}
@@ -243,8 +245,8 @@ export function StoryStudio({ hero, initialStory, onBack, onSaved }: StoryStudio
         )}
 
         <FoldPick
-          addLabel="😜 להוסיף נבל"
-          title="😜 מי עושה בלגן?"
+          addLabel={t('story.addVillain')}
+          title={t('story.whoMesses')}
           items={VILLAIN_ITEMS}
           selectedId={villain && !customVillain ? villain : null}
           chosen={customVillain ? { id: 'custom', label: villain, emoji: '✏️' } : undefined}
@@ -260,7 +262,7 @@ export function StoryStudio({ hero, initialStory, onBack, onSaved }: StoryStudio
           }}
           extraTile={
             <PickTile
-              item={{ id: 'custom', label: customVillain ? villain : 'נבל אחר', emoji: '✏️' }}
+              item={{ id: 'custom', label: customVillain ? villain : t('story.otherVillain'), emoji: '✏️' }}
               selected={customVillain}
               onClick={() => {
                 setVillainDraft(customVillain ? villain : '');
@@ -281,17 +283,17 @@ export function StoryStudio({ hero, initialStory, onBack, onSaved }: StoryStudio
               >
                 <input
                   className="input-kid"
-                  placeholder="איזה נבל? למשל: ענן שמזמזם כל הזמן"
+                  placeholder={t('story.villainHint')}
                   value={villainDraft}
                   maxLength={40}
                   onChange={(e) => setVillainDraft(e.target.value)}
-                  aria-label="נבל אחר"
+                  aria-label={t('story.otherVillain')}
                   autoFocus
                 />
                 <button
                   type="submit"
                   disabled={!villainDraft.trim()}
-                  aria-label="שמירת הנבל"
+                  aria-label={t('story.saveVillain')}
                   className="btn-3d flex size-12 shrink-0 items-center justify-center bg-lab-green p-0 text-white"
                 >
                   <Check className="size-7" strokeWidth={3} aria-hidden />
@@ -311,7 +313,7 @@ export function StoryStudio({ hero, initialStory, onBack, onSaved }: StoryStudio
       <div className="mt-2 pb-[env(safe-area-inset-bottom)]">
         <Button3D variant="pink" size="lg" onClick={create} disabled={!canCreate} className="w-full">
           <BookOpen className="size-6" aria-hidden />
-          צרו את הספר! 📖
+          {t('story.create')}
           <CreditCost pictures={pageCount} />
         </Button3D>
       </div>

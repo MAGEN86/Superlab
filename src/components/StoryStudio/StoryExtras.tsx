@@ -3,6 +3,7 @@ import { Check, Pencil, Trash2 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { playSound } from '../../services/sound';
 import { Button3D } from '../ui/Button3D';
+import { useT } from '../../hooks/useLang';
 
 /** The optional extras of the story form (friend, villain, the child's own idea): a button first, then a fold-out pick. */
 
@@ -73,6 +74,7 @@ interface FoldPickProps {
  * in the grid, tapping the chosen one again removes it.
  */
 export function FoldPick({ addLabel, title, items, selectedId, chosen: chosenProp, onSelect, columns, extraTile, below, open: openProp, onOpenChange }: FoldPickProps) {
+  const t = useT();
   const [openState, setOpenState] = useState(false);
   const open = openProp ?? openState;
   const setOpen = (next: boolean) => (onOpenChange ? onOpenChange(next) : setOpenState(next));
@@ -82,7 +84,7 @@ export function FoldPick({ addLabel, title, items, selectedId, chosen: chosenPro
     return (
       <Button3D variant="white" onClick={() => setOpen(true)} className="mx-auto w-full max-w-md">
         {addLabel}
-        <span className="text-sm font-bold text-lab-ink/60">(לא חובה)</span>
+        <span className="text-sm font-bold text-lab-ink/60">{t('extras.optional')}</span>
       </Button3D>
     );
   }
@@ -107,15 +109,15 @@ export function FoldPick({ addLabel, title, items, selectedId, chosen: chosenPro
             {extraTile}
           </div>
           {below}
-          <p className="text-center text-sm text-lab-ink/60">{chosen ? 'נגיעה בבחירה שוב – מבטלת אותה' : 'בוחרים אחד, וזהו!'}</p>
+          <p className="text-center text-sm text-lab-ink/60">{chosen ? t('extras.tapAgainRemoves') : t('extras.pickOne')}</p>
         </>
       ) : (
         chosen && (
           <>
             <div className="mx-auto w-36 sm:w-40">
-              <PickTile item={chosen} selected onClick={() => setOpen(true)} hint="לחצו כדי להחליף" />
+              <PickTile item={chosen} selected onClick={() => setOpen(true)} hint={t('extras.tapToChange')} />
             </div>
-            <p className="text-center text-sm text-lab-ink/60">רוצים להחליף? לוחצים עליו 👆</p>
+            <p className="text-center text-sm text-lab-ink/60">{t('extras.wantChange')}</p>
           </>
         )
       )}
@@ -125,6 +127,7 @@ export function FoldPick({ addLabel, title, items, selectedId, chosen: chosenPro
 
 /** The child's own idea for the story: a button → a text box with a small ✓ → a saved note that can be edited or removed. */
 export function IdeaNote({ value, onChange }: { value: string; onChange: (text: string) => void }) {
+  const t = useT();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(value);
 
@@ -143,15 +146,15 @@ export function IdeaNote({ value, onChange }: { value: string; onChange: (text: 
         }}
         className="mx-auto w-full max-w-md"
       >
-        ✍️ לספר מה קורה בסיפור
-        <span className="text-sm font-bold text-lab-ink/60">(לא חובה)</span>
+        {t('extras.ideaButton')}
+        <span className="text-sm font-bold text-lab-ink/60">{t('extras.optional')}</span>
       </Button3D>
     );
   }
 
   return (
     <section className="flex flex-col gap-3">
-      <h3 className="font-display text-center text-2xl font-black">✍️ מה קורה בסיפור?</h3>
+      <h3 className="font-display text-center text-2xl font-black">{t('extras.ideaTitle')}</h3>
       {editing ? (
         <form
           className="flex flex-col gap-2"
@@ -162,20 +165,20 @@ export function IdeaNote({ value, onChange }: { value: string; onChange: (text: 
         >
           <textarea
             className="input-kid min-h-28 py-3 leading-relaxed"
-            placeholder="למשל: הגיבור מוצא ביצה זוהרת ביער ועוזר לה לבקוע…"
+            placeholder={t('extras.ideaHint')}
             value={draft}
             maxLength={300}
             onChange={(e) => setDraft(e.target.value)}
-            aria-label="מה קורה בסיפור"
+            aria-label={t('extras.ideaLabel')}
             autoFocus
           />
           <div className="flex items-center justify-between gap-2">
             <span className="text-sm text-lab-ink/60">
-              הסיפור ייכתב לפי הרעיון שלכם ✨ ({draft.length}/300)
+              {t('extras.ideaCount', { count: draft.length })}
             </span>
             <button
               type="submit"
-              aria-label="שמירת הרעיון"
+              aria-label={t('extras.saveIdea')}
               className="btn-3d flex size-12 shrink-0 items-center justify-center bg-lab-green p-0 text-white"
             >
               <Check className="size-7" strokeWidth={3} aria-hidden />
@@ -196,7 +199,7 @@ export function IdeaNote({ value, onChange }: { value: string; onChange: (text: 
               className="flex min-h-12 items-center justify-center gap-2 rounded-xl border-2 border-lab-ink/20 bg-white font-bold shadow-pop-sm hover:bg-lab-yellow"
             >
               <Pencil className="size-5" aria-hidden />
-              לשנות
+              {t('extras.change')}
             </button>
             <button
               type="button"
@@ -204,7 +207,7 @@ export function IdeaNote({ value, onChange }: { value: string; onChange: (text: 
               className="flex min-h-12 items-center justify-center gap-2 rounded-xl border-2 border-lab-ink/20 bg-white font-bold shadow-pop-sm hover:bg-lab-pink hover:text-white"
             >
               <Trash2 className="size-5" aria-hidden />
-              למחוק
+              {t('extras.delete')}
             </button>
           </div>
         </div>

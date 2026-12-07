@@ -5,12 +5,14 @@ import { closeGiftNotice, giftTitle } from '../../services/appConfig';
 import { playSound } from '../../services/sound';
 import { Button3D } from './Button3D';
 import { Confetti } from './Confetti';
+import { useT } from '../../hooks/useLang';
 
 /**
  * "🎉 קיבלתם 14 קרדיטים!" – a big celebration pop-up, once per gift from the owner (admin page / Telegram buttons).
  * Never for the welcome gift or a refunded picture: the server only reports the owner's gifts.
  */
 export function CreditGiftNotice() {
+  const t = useT();
   const amount = useGiftNotice();
   const credits = useCredits();
 
@@ -57,16 +59,16 @@ export function CreditGiftNotice() {
               {giftTitle(amount)}
             </h2>
             <p id="credit-gift-text" className="text-lg font-bold text-lab-ink/80 sm:text-xl">
-              מנהל המעבדה שלח לכם מתנה 🦉
+              {t('gift.from')}
               {credits !== null && (
                 <>
                   <br />
-                  עכשיו יש לכם <span className="whitespace-nowrap font-black text-lab-ink">🪙 {credits}</span> קרדיטים – אפשר לצייר עוד!
+                  {t('gift.nowBefore')} <span className="whitespace-nowrap font-black text-lab-ink">🪙 {credits}</span> {t('gift.nowAfter')}
                 </>
               )}
             </p>
             <Button3D variant="green" size="lg" onClick={closeGiftNotice} className="w-full" autoFocus>
-              🚀 יש! בואו נמציא
+              {t('gift.go')}
             </Button3D>
           </motion.div>
         </motion.div>

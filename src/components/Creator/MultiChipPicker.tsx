@@ -2,6 +2,7 @@ import { Plus } from 'lucide-react';
 import { useState } from 'react';
 import type { LabeledOption } from '../../data/options';
 import { Chip } from '../ui/Chip';
+import { useT } from '../../hooks/useLang';
 
 interface MultiChipPickerProps {
   options: readonly LabeledOption[];
@@ -19,6 +20,7 @@ interface MultiChipPickerProps {
 
 /** Multi-select chips (values are Hebrew labels). Free text is tucked behind a "משהו אחר" chip. */
 export function MultiChipPicker({ options, selected, onChange, addPlaceholder, customEmoji, knownLabels = [], allowCustom = true, max = Infinity }: MultiChipPickerProps) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState('');
   const presetLabels = options.map((o) => o.labelHe);
@@ -41,7 +43,7 @@ export function MultiChipPicker({ options, selected, onChange, addPlaceholder, c
     <div className="flex flex-col gap-4">
       {max !== Infinity && (
         <p className="text-center text-lg text-lab-ink/70" aria-live="polite">
-          {full ? `✋ בחרתם ${max} – כדי להחליף, מורידים אחד` : `אפשר לבחור עד ${max} 😄`}
+          {full ? t('creator.pickedMax', { max }) : t('creator.pickUpTo', { max })}
         </p>
       )}
       {/* A fixed grid: every chip keeps its cell, so picking never moves or wraps anything. */}
@@ -67,7 +69,7 @@ export function MultiChipPicker({ options, selected, onChange, addPlaceholder, c
             className="flex min-h-12 disabled:opacity-40 w-full items-center gap-2 rounded-2xl border-[3px] border-dashed border-lab-ink/40 bg-white px-3 text-sm font-bold hover:bg-lab-cream sm:min-h-[52px] sm:text-base"
           >
             <Plus className="size-5" strokeWidth={3} aria-hidden />
-            משהו אחר
+            {t('creator.something')}
           </button>
         )}
       </div>
@@ -89,7 +91,7 @@ export function MultiChipPicker({ options, selected, onChange, addPlaceholder, c
             autoFocus
           />
           <button type="submit" disabled={!draft.trim()} className="btn-3d shrink-0 bg-lab-green text-white">
-            הוסף
+            {t('creator.add')}
           </button>
         </form>
       )}

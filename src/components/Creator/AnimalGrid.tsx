@@ -7,6 +7,7 @@ import type { AnimalChoice, FusionLayout } from '../../types/hero';
 import { playSound } from '../../services/sound';
 import { Flask } from './Flask';
 import { PartIcon, type BodyPart } from './PartIcon';
+import { useT } from '../../hooks/useLang';
 
 export type AnimalSlots = [AnimalChoice | null, AnimalChoice | null];
 
@@ -26,6 +27,7 @@ interface AnimalGridProps {
  * The active flask glows, so the child sees where the next animal goes.
  */
 export function AnimalGrid({ value, onChange, layout, onLayoutChange, onSurprise }: AnimalGridProps) {
+  const t = useT();
   const [first, second] = value;
   const [customOpen, setCustomOpen] = useState(false);
   const [customText, setCustomText] = useState('');
@@ -72,7 +74,7 @@ export function AnimalGrid({ value, onChange, layout, onLayoutChange, onSurprise
         type="button"
         onClick={() => animal && onChange(index === 0 ? [null, second] : [first, null])}
         aria-label={
-          (animal ? `הסר את ${animal.nameHe}` : `חיה ${index + 1} – עוד לא נבחרה`) + (part ? ` (${PART_LABEL[part]})` : '')
+          (animal ? t('common.remove', { label: animal.nameHe }) : t('animal.slotEmpty', { n: index + 1 })) + (part ? ` (${t(`animal.${part}`)})` : '')
         }
         className="relative flex w-28 shrink-0 flex-col items-center gap-0.5 sm:w-32"
       >
@@ -100,7 +102,7 @@ export function AnimalGrid({ value, onChange, layout, onLayoutChange, onSurprise
           className={`line-clamp-2 flex h-6 w-full items-center justify-center text-center text-[11px] leading-3 font-black break-words sm:h-8 sm:text-[13px] sm:leading-4 ${animal ? '' : 'text-lab-ink/50'}`}
           dir="auto"
         >
-          {animal?.nameHe ?? `חיה ${index + 1}`}
+          {animal?.nameHe ?? t('animal.slot', { n: index + 1 })}
         </span>
       </button>
     );
@@ -152,7 +154,7 @@ export function AnimalGrid({ value, onChange, layout, onLayoutChange, onSurprise
           <span className="text-3xl leading-none" aria-hidden>
             ✏️
           </span>
-          חיה אחרת
+          {t('animal.other')}
         </button>
       </div>
 
@@ -166,15 +168,15 @@ export function AnimalGrid({ value, onChange, layout, onLayoutChange, onSurprise
         >
           <input
             className="input-kid"
-            placeholder="איזו חיה? (למשל: חילזון)"
+            placeholder={t('animal.otherPlaceholder')}
             value={customText}
             maxLength={20}
             onChange={(e) => setCustomText(e.target.value)}
-            aria-label="חיה אחרת"
+            aria-label={t('animal.other')}
             autoFocus
           />
           <button type="submit" disabled={!customText.trim()} className="btn-3d shrink-0 bg-lab-green text-white">
-            הוסף
+            {t('creator.add')}
           </button>
         </form>
       )}
@@ -196,8 +198,8 @@ export function AnimalGrid({ value, onChange, layout, onLayoutChange, onSurprise
               type="button"
               onClick={swap}
               whileTap={{ rotate: 180, scale: 0.9 }}
-              aria-label="להחליף בין הראש לגוף"
-              title="להחליף בין הראש לגוף"
+              aria-label={t('animal.swap')}
+              title={t('animal.swap')}
               className="flex size-11 items-center justify-center rounded-full border-[3px] border-lab-ink bg-lab-purple text-white shadow-pop-sm"
             >
               <ArrowLeftRight className="size-6" strokeWidth={3} aria-hidden />
@@ -211,8 +213,8 @@ export function AnimalGrid({ value, onChange, layout, onLayoutChange, onSurprise
               }}
               whileTap={{ rotate: 360, scale: 0.85 }}
               transition={{ type: 'spring', stiffness: 260, damping: 14 }}
-              aria-label="תפתיע אותי – שתי חיות בהגרלה"
-              title="תפתיע אותי!"
+              aria-label={t('animal.surprise')}
+              title={t('animal.surpriseShort')}
               className="flex size-10 items-center justify-center rounded-full text-2xl opacity-80 hover:opacity-100"
             >
               <span aria-hidden>🎲</span>
@@ -225,4 +227,3 @@ export function AnimalGrid({ value, onChange, layout, onLayoutChange, onSurprise
   );
 }
 
-const PART_LABEL: Record<BodyPart, string> = { head: 'ראש', body: 'גוף' };

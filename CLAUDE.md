@@ -40,7 +40,10 @@ src/
                          (t / setLang / initLang: <html lang/dir> + title follow the language, saved in settings).
                          Components use hooks/useLang (useT, useLang); ui/LanguageButton = the 🌐 switch (header + phone
                          account menu), shown to everyone only when FEATURES.english is on – until then owner + dev only.
-                         Translated so far: header + account menu. Admin page and story books stay Hebrew RTL (dir="rtl").
+                         Translated: every kid-facing screen's UI text (creator, card, gallery, activities, story form,
+                         book controls, sign-in, credits) + service messages (t() outside React). Still Hebrew: option
+                         lists in data/ (step 3), AI texts / mock texts / book pages (step 4), printables & share texts
+                         (step 5). Admin page and story books stay Hebrew RTL (dir="rtl").
   types/hero.ts          Core types: Hero, HeroDraft, CharacterBible, Story, StoryPage, VideoClip…
   services/
     storage.ts           Storage helper (+ read-aloud recordings: speechKey / loadSpeech / saveSpeech) (heroes, stories, settings, saved coloring pages) – the ONLY place touching

@@ -22,6 +22,7 @@ import { loadSettings, saveSettings, type AppSettings } from './services/storage
 import { useT } from './hooks/useLang';
 import { LanguageButton } from './components/ui/LanguageButton';
 import type { Hero, HeroDraft } from './types/hero';
+import { t as textNow } from './i18n';
 
 // Heavier screens load on demand (keeps the first load small).
 const ActivityStudio = lazy(() => import('./components/Activities/ActivityStudio').then((m) => ({ default: m.ActivityStudio })));
@@ -29,7 +30,7 @@ const AdventureHub = lazy(() => import('./components/AdventureHub').then((m) => 
 const AdminPage = lazy(() => import('./components/Admin/AdminPage').then((m) => ({ default: m.AdminPage })));
 
 const ScreenLoading = () => (
-  <p className="py-20 text-center text-5xl" aria-label="טוען">
+  <p className="py-20 text-center text-5xl" aria-label={textNow('common.loading')}>
     <span className="inline-block animate-bounce" aria-hidden>
       🧪
     </span>
@@ -130,7 +131,7 @@ export default function App({ account }: AppProps = {}) {
     try {
       const hero = await generateHero(draft, options);
       // Heroes are saved automatically – no "save" button needed.
-      if (!save(hero)) setError('😬 אין מקום בגלריה. מחקו גיבור ישן ונסו שוב.');
+      if (!save(hero)) setError(t('error.galleryFull'));
       else if (!hero.isMock) notifyHeroCreated(hero, options !== undefined);
       if (viewRef.current.name === 'card') setView({ name: 'card', hero });
       else go({ name: 'card', hero });
@@ -138,7 +139,7 @@ export default function App({ account }: AppProps = {}) {
     } catch (err) {
       if (isOutOfCredits(err)) setMissingCredits(1);
       // The AI picture failed: an error, never a demo drawing (its credits were given back by the server).
-      else setError(err instanceof PictureFailedError ? pictureFailMessage(err) : '😅 אופס! משהו השתבש במעבדה. נסו שוב.');
+      else setError(err instanceof PictureFailedError ? pictureFailMessage(err) : t('error.general'));
     } finally {
       setLoadingEmojis(null);
       void refreshCredits();
@@ -328,7 +329,7 @@ export default function App({ account }: AppProps = {}) {
       {!account && (
         <footer className="flex flex-wrap items-center justify-center gap-x-6 py-6 text-center">
           <a href="/privacy.html" className="inline-flex min-h-12 items-center gap-1 text-sm font-semibold text-lab-ink/60 underline-offset-4 hover:underline">
-            <span aria-hidden>🔒</span> מדיניות פרטיות
+            <span aria-hidden>🔒</span> {t('account.privacy')}
           </a>
         </footer>
       )}

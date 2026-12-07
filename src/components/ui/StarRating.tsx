@@ -1,5 +1,6 @@
 import { motion } from 'framer-motion';
 import { Star } from 'lucide-react';
+import { useT } from '../../hooks/useLang';
 
 interface StarRatingProps {
   emoji: string;
@@ -9,8 +10,9 @@ interface StarRatingProps {
 
 /** Read-only 1–5 star meter with emoji label (stars fill from the start side = right in RTL). */
 export function StarRating({ emoji, label, value }: StarRatingProps) {
+  const t = useT();
   return (
-    <div className="flex items-center justify-between gap-3" aria-label={`${label}: ${value} מתוך 5`}>
+    <div className="flex items-center justify-between gap-3" aria-label={t('common.stars', { label, value })}>
       <span className="flex items-center gap-2 text-lg font-bold">
         <span className="text-2xl" aria-hidden>
           {emoji}

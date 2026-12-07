@@ -1,6 +1,7 @@
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { useState } from 'react';
 import { playSound } from '../../services/sound';
+import { useT } from '../../hooks/useLang';
 
 interface LabGuideProps {
   /** Tips for the current screen; tapping the professor shows the next one. */
@@ -9,6 +10,7 @@ interface LabGuideProps {
 
 /** "פרופסור ינשופי" – the lab's friendly guide with a speech bubble (tap him for another tip). */
 export function LabGuide({ tips }: LabGuideProps) {
+  const t = useT();
   const reduceMotion = useReducedMotion();
   const [state, setState] = useState({ tips, index: 0 });
   // New screen → start again from its first tip (state reset during render, no effect needed).
@@ -23,7 +25,7 @@ export function LabGuide({ tips }: LabGuideProps) {
           playSound('hoot');
           setState((s) => ({ ...s, index: s.index + 1 }));
         }}
-        aria-label="פרופסור ינשופי – עוד טיפ"
+        aria-label={t('guide.moreTip')}
         className="relative shrink-0 text-5xl leading-none sm:text-7xl"
         animate={reduceMotion ? undefined : { y: [0, -6, 0], rotate: [0, -4, 4, 0] }}
         transition={{ duration: 2.6, repeat: Infinity, ease: 'easeInOut' }}
@@ -41,7 +43,7 @@ export function LabGuide({ tips }: LabGuideProps) {
           aria-live="polite"
           className="relative mb-2 rounded-3xl rounded-es-none border-[3px] border-lab-ink bg-white px-3 py-1.5 text-sm font-bold shadow-pop-sm sm:mb-3 sm:px-4 sm:py-2 sm:text-lg"
         >
-          <span className="text-lab-purple">פרופסור ינשופי: </span>
+          <span className="text-lab-purple">{t('guide.name')}: </span>
           {tip}
         </motion.p>
       </AnimatePresence>

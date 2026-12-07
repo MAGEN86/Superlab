@@ -9,6 +9,7 @@ import { StoryStudio } from './StoryStudio/StoryStudio';
 import { Button3D } from './ui/Button3D';
 import { DownloadButton } from './ui/DownloadButton';
 import { VideoStudio } from './VideoStudio/VideoStudio';
+import { useT } from '../hooks/useLang';
 
 interface AdventureHubProps {
   hero: Hero;
@@ -19,6 +20,7 @@ type Mode = { name: 'menu' } | { name: 'story'; story?: Story } | { name: 'video
 
 /** The hero's stories: start a new picture book or reopen a saved one. (Video is frozen – see FEATURES.) */
 export function AdventureHub({ hero, onBack }: AdventureHubProps) {
+  const t = useT();
   const [stories, setStories] = useState<Story[]>(() => loadStories(hero.id));
   // No saved stories yet → go straight to "new story" (one less screen).
   const [mode, setMode] = useState<Mode>(() => (stories.length === 0 ? { name: 'story' } : { name: 'menu' }));
@@ -47,13 +49,13 @@ export function AdventureHub({ hero, onBack }: AdventureHubProps) {
     <div className="mx-auto flex max-w-3xl flex-col gap-5">
       <Button3D variant="white" onClick={onBack} className="self-start">
         <ArrowRight className="size-6 ltr:-scale-x-100" aria-hidden />
-        חזרה לגיבור
+        {t('nav.backToHero')}
       </Button3D>
 
       <div className="card-comic flex flex-col items-center gap-4 p-5 text-center sm:flex-row sm:text-start">
         <img src={hero.imageUrl} alt="" className="size-24 rounded-2xl border-[3px] border-lab-ink object-cover sm:size-28" />
         <div className="flex-1">
-          <h2 className="font-display text-3xl font-black">📚 הספרים של {hero.name}</h2>
+          <h2 className="font-display text-3xl font-black">{t('hub.books', { name: hero.name })}</h2>
         </div>
       </div>
 
@@ -69,7 +71,7 @@ export function AdventureHub({ hero, onBack }: AdventureHubProps) {
           <span className="text-5xl sm:text-6xl" aria-hidden>
             📖
           </span>
-          <span className="font-display text-2xl font-black sm:text-3xl">ספר חדש!</span>
+          <span className="font-display text-2xl font-black sm:text-3xl">{t('hub.newBook')}</span>
         </motion.button>
         {FEATURES.video && (
           <motion.button
@@ -81,7 +83,7 @@ export function AdventureHub({ hero, onBack }: AdventureHubProps) {
             <span className="text-5xl sm:text-6xl" aria-hidden>
               🎬
             </span>
-            <span className="font-display text-2xl font-black sm:text-3xl">סרטון קצר</span>
+            <span className="font-display text-2xl font-black sm:text-3xl">{t('hub.video')}</span>
           </motion.button>
         )}
       </div>
@@ -94,20 +96,20 @@ export function AdventureHub({ hero, onBack }: AdventureHubProps) {
                 type="button"
                 onClick={() => setMode({ name: 'story', story: s })}
                 className="group flex flex-col gap-2 text-start"
-                aria-label={`לפתוח את הספר ${s.title}`}
+                aria-label={t('hub.openBook', { title: s.title })}
               >
                 <img src={s.pages[0]?.imageUrl} alt="" className="aspect-video w-full rounded-xl border-2 border-lab-ink/30 object-cover transition-transform group-hover:scale-[1.02]" />
                 <span className="font-display text-xl font-black">📖 {s.title}</span>
                 {s.friend && (
-                  <span className="text-sm font-bold text-lab-purple">🤝 עם {s.heroId === hero.id ? s.friend.name : ownerOf(s).name}</span>
+                  <span className="text-sm font-bold text-lab-purple">{t('hub.withFriend', { name: s.heroId === hero.id ? s.friend.name : ownerOf(s).name })}</span>
                 )}
-                <span className="text-sm text-lab-ink/60">{s.pages.length} עמודים</span>
+                <span className="text-sm text-lab-ink/60">{t('hub.pages', { count: s.pages.length })}</span>
               </button>
               <div className="flex gap-2">
                 <Button3D variant="yellow" onClick={() => setMode({ name: 'story', story: s })} className="flex-1">
-                  לקרוא
+                  {t('hub.read')}
                 </Button3D>
-                <DownloadButton label="הורדת הספר (PDF)" compact onDownload={() => downloadStoryPdf(s, ownerOf(s), friendOf(s))} />
+                <DownloadButton label={t('hub.downloadPdf')} compact onDownload={() => downloadStoryPdf(s, ownerOf(s), friendOf(s))} />
                 {confirmId === s.id ? (
                   <Button3D
                     variant="orange"
@@ -118,10 +120,10 @@ export function AdventureHub({ hero, onBack }: AdventureHubProps) {
                     }}
                     onBlur={() => setConfirmId(null)}
                   >
-                    בטוח? 🗑️
+                    {t('common.sure')}
                   </Button3D>
                 ) : (
-                  <Button3D variant="white" onClick={() => setConfirmId(s.id)} aria-label={`מחק את הספר ${s.title}`}>
+                  <Button3D variant="white" onClick={() => setConfirmId(s.id)} aria-label={t('hub.deleteBook', { title: s.title })}>
                     <Trash2 className="size-6" aria-hidden />
                   </Button3D>
                 )}

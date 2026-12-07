@@ -2,6 +2,7 @@ import { AnimatePresence } from 'framer-motion';
 import { useState } from 'react';
 import { deleteMyAccount } from '../../services/cloud';
 import { ConfirmDialog } from './ConfirmDialog';
+import { useT } from '../../hooks/useLang';
 
 type Step = 'ask' | 'sure' | 'busy' | 'failed';
 
@@ -11,6 +12,7 @@ type Step = 'ask' | 'sure' | 'busy' | 'failed';
  * gone and the user is signed out. Mount it to start at the first question; `onClose` = the user stepped back.
  */
 export function DeleteAccountDialogs({ onClose }: { onClose: () => void }) {
+  const t = useT();
   const [step, setStep] = useState<Step>('ask');
 
   const run = async () => {
@@ -24,9 +26,9 @@ export function DeleteAccountDialogs({ onClose }: { onClose: () => void }) {
         <ConfirmDialog
           key="ask"
           emoji="🧑‍🤝‍🧑"
-          title="למחוק את החשבון?"
-          text="זה החלטה של מבוגר. יימחקו כל הגיבורים, הספרים, דפי הצביעה והקרדיטים – ואי אפשר להחזיר אותם."
-          options={[{ label: '➡️ המשך', variant: 'orange', onClick: () => setStep('sure') }]}
+          title={t('delete.title')}
+          text={t('delete.text')}
+          options={[{ label: t('delete.continue'), variant: 'orange', onClick: () => setStep('sure') }]}
           onCancel={onClose}
         />
       )}
@@ -34,22 +36,22 @@ export function DeleteAccountDialogs({ onClose }: { onClose: () => void }) {
         <ConfirmDialog
           key="sure"
           emoji="⚠️"
-          title="בטוחים לגמרי?"
-          text="החשבון וכל מה שיצרתם יימחקו לתמיד."
-          options={[{ label: '🗑️ כן, למחוק הכול', variant: 'orange', onClick: () => void run() }]}
+          title={t('delete.sureTitle')}
+          text={t('delete.sureText')}
+          options={[{ label: t('delete.confirm'), variant: 'orange', onClick: () => void run() }]}
           onCancel={onClose}
         />
       )}
       {step === 'busy' && (
-        <ConfirmDialog key="busy" emoji="⏳" title="מוחקים את החשבון..." text="רק רגע." options={[]} onCancel={onClose} />
+        <ConfirmDialog key="busy" emoji="⏳" title={t('delete.busy')} text={t('delete.busyText')} options={[]} onCancel={onClose} />
       )}
       {step === 'failed' && (
         <ConfirmDialog
           key="failed"
           emoji="😕"
-          title="לא הצלחנו למחוק"
-          text="משהו השתבש. אפשר לנסות שוב עוד רגע."
-          options={[{ label: '🔁 לנסות שוב', variant: 'orange', onClick: () => void run() }]}
+          title={t('delete.failedTitle')}
+          text={t('delete.failedText')}
+          options={[{ label: t('delete.retry'), variant: 'orange', onClick: () => void run() }]}
           onCancel={onClose}
         />
       )}

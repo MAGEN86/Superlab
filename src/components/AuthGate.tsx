@@ -6,12 +6,15 @@ import { loadAppConfig } from '../services/appConfig';
 import { closeUserData, openUserData } from '../services/cloud';
 import { hydrateStorage } from '../services/storage';
 import { SecretLabBackdrop } from './ui/SecretLab';
+import { useT } from '../hooks/useLang';
+import { LanguageButton } from './ui/LanguageButton';
 
 // The lab itself loads after the door (keeps the first download small).
 const App = lazy(() => import('../App'));
 
 /** Dark "secret lab" door around the sign-in / waiting screens. */
 function LabDoor({ children }: { children: ReactNode }) {
+  const t = useT();
   return (
     <div className="relative isolate flex min-h-screen items-center justify-center p-4">
       <SecretLabBackdrop />
@@ -22,7 +25,7 @@ function LabDoor({ children }: { children: ReactNode }) {
         className="relative flex w-full max-w-md flex-col items-center gap-5 rounded-3xl border-[3px] border-cyan-300/70 bg-[#0b1026]/85 p-6 sm:p-8 text-center text-white shadow-[0_0_40px_rgb(34_211_238_/_0.35)]"
       >
         <span className="absolute -top-3 -start-4 rotate-12 rounded-md border-2 border-red-500 bg-red-500/15 px-2 text-sm font-black text-red-400">
-          סודי ביותר
+          {t('lab.topSecret')}
         </span>
         {children}
       </motion.div>
@@ -42,14 +45,16 @@ function GoogleIcon() {
 }
 
 function SignInScreen() {
+  const t = useT();
   const [busy, setBusy] = useState(false);
   return (
     <LabDoor>
+      <LanguageButton className="flex self-end" />
       <span className="text-7xl" aria-hidden>
         🔐
       </span>
-      <h1 className="font-display text-4xl font-black drop-shadow-[0_0_10px_rgb(168_85_247_/_0.7)]">מעבדת גיבורי-העל</h1>
-      <p className="text-lg text-cyan-100/90">כניסה למדענים צעירים בלבד. מתחברים עם חשבון Google, ואחרי אישור – נכנסים למעבדה!</p>
+      <h1 className="font-display text-4xl font-black drop-shadow-[0_0_10px_rgb(168_85_247_/_0.7)]">{t('app.title')}</h1>
+      <p className="text-lg text-cyan-100/90">{t('signin.intro')}</p>
       <button
         type="button"
         disabled={busy}
@@ -60,11 +65,11 @@ function SignInScreen() {
         className="btn-3d w-full bg-white text-lab-ink"
       >
         <GoogleIcon />
-        {busy ? 'פותחים את Google...' : 'התחברות עם Google'}
+        {busy ? t('signin.opening') : t('signin.google')}
       </button>
       <ReviewerSignIn />
       <a href="/privacy.html" className="inline-flex min-h-12 items-center gap-1 text-sm text-cyan-100/80 underline underline-offset-4">
-        <span aria-hidden>🔒</span> מדיניות פרטיות
+        <span aria-hidden>🔒</span> {t('account.privacy')}
       </a>
     </LabDoor>
   );
@@ -72,6 +77,7 @@ function SignInScreen() {
 
 /** Small, folded: email + password for the app-store reviewers' test account (approved by the owner). */
 export function ReviewerSignIn() {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -80,7 +86,7 @@ export function ReviewerSignIn() {
   if (!open) {
     return (
       <button type="button" onClick={() => setOpen(true)} className="min-h-12 text-sm text-cyan-100/70 underline underline-offset-4">
-        <span aria-hidden>🧪</span> כניסה לבודקים (Reviewer sign-in)
+        {t('signin.reviewers')}
       </button>
     );
   }
@@ -98,9 +104,9 @@ export function ReviewerSignIn() {
         });
       }}
     >
-      <label className="sr-only" htmlFor="review-email">מייל</label>
+      <label className="sr-only" htmlFor="review-email">{t('signin.email')}</label>
       <input id="review-email" type="email" dir="ltr" autoComplete="username" required placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} className={field} />
-      <label className="sr-only" htmlFor="review-password">סיסמה</label>
+      <label className="sr-only" htmlFor="review-password">{t('signin.password')}</label>
       <input id="review-password" type="password" dir="ltr" autoComplete="current-password" required placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)} className={field} />
       {error && (
         <p role="alert" className="text-sm font-bold text-red-300">
@@ -108,22 +114,23 @@ export function ReviewerSignIn() {
         </p>
       )}
       <button type="submit" disabled={busy} className="btn-3d w-full bg-cyan-300 text-lab-ink">
-        {busy ? 'נכנסים...' : '🔑 כניסה (Sign in)'}
+        {busy ? t('signin.busy') : t('signin.submit')}
       </button>
     </form>
   );
 }
 
 function PendingScreen({ user, onChecked }: { user: LabUser; onChecked: (state: AccessState) => void }) {
+  const t = useT();
   const [checking, setChecking] = useState(false);
   return (
     <LabDoor>
       <motion.span className="text-7xl" animate={{ rotate: [0, -10, 10, 0] }} transition={{ duration: 2, repeat: Infinity }} aria-hidden>
         🔒
       </motion.span>
-      <h1 className="font-display text-3xl font-black">שלום {user.name}!</h1>
+      <h1 className="font-display text-3xl font-black">{t('signin.hello', { name: user.name })}</h1>
       <p className="text-lg text-cyan-100/90">
-        הכניסה למעבדה סגורה כרגע בשבילכם. אם זו טעות – פנו למנהל המעבדה, ואחרי שיפתח לכם אפשר לבדוק שוב. 🦉
+        {t('signin.closed')}
       </p>
       <div className="flex w-full flex-col gap-2">
         <button
@@ -138,11 +145,11 @@ function PendingScreen({ user, onChecked }: { user: LabUser; onChecked: (state: 
           className="btn-3d w-full bg-lab-yellow text-lab-ink"
         >
           <RefreshCw className={`size-6 ${checking ? 'animate-spin' : ''}`} aria-hidden />
-          לבדוק שוב
+          {t('signin.checkAgain')}
         </button>
         <button type="button" onClick={() => void signOut()} className="btn-3d w-full bg-white/10 text-white">
           <LogOut className="size-6" aria-hidden />
-          התנתקות
+          {t('account.signOut')}
         </button>
       </div>
     </LabDoor>
@@ -167,6 +174,7 @@ function Loading({ text }: { text: string }) {
  * When accounts are not configured (local development) the app opens directly.
  */
 export function AuthGate() {
+  const t = useT();
   const [access, setAccess] = useState<AccessState>({ status: 'loading' });
   const [readyUser, setReadyUser] = useState<string | null>(null);
   const [localReady, setLocalReady] = useState(false);
@@ -198,14 +206,14 @@ export function AuthGate() {
     };
   }, [approvedId]);
 
-  if (access.status === 'off' && !localReady) return <Loading text="פותחים את המעבדה..." />;
-  if (access.status === 'off') return <Suspense fallback={<Loading text="פותחים את המעבדה..." />}><App /></Suspense>;
-  if (access.status === 'loading') return <Loading text="פותחים את דלת המעבדה..." />;
+  if (access.status === 'off' && !localReady) return <Loading text={t('loading.lab')} />;
+  if (access.status === 'off') return <Suspense fallback={<Loading text={t('loading.lab')} />}><App /></Suspense>;
+  if (access.status === 'loading') return <Loading text={t('loading.door')} />;
   if (access.status === 'signed-out') return <SignInScreen />;
   if (access.status === 'pending') return <PendingScreen user={access.user} onChecked={setAccess} />;
-  if (readyUser !== access.user.id) return <Loading text="מביאים את הגיבורים שלכם..." />;
+  if (readyUser !== access.user.id) return <Loading text={t('loading.heroes')} />;
   return (
-    <Suspense fallback={<Loading text="פותחים את המעבדה..." />}>
+    <Suspense fallback={<Loading text={t('loading.lab')} />}>
       <App key={access.user.id} account={{ user: access.user, onSignOut: () => void signOut() }} />
     </Suspense>
   );

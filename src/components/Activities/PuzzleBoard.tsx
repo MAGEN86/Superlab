@@ -17,6 +17,7 @@ import type { Hero } from '../../types/hero';
 import { Button3D } from '../ui/Button3D';
 import { Chip } from '../ui/Chip';
 import { Confetti } from '../ui/Confetti';
+import { useT } from '../../hooks/useLang';
 
 interface Game {
   level: PuzzleLevel;
@@ -34,6 +35,7 @@ const newGame = (level: PuzzleLevel): Game => {
  * A piece in its right place locks (and sparkles). Free – no AI, no credits.
  */
 export function PuzzleBoard({ hero }: { hero: Hero }) {
+  const t = useT();
   const reduceMotion = useReducedMotion();
   const [game, setGame] = useState<Game>(() => newGame('easy'));
   const [selected, setSelected] = useState<number | null>(null);
@@ -109,12 +111,12 @@ export function PuzzleBoard({ hero }: { hero: Hero }) {
   return (
     <div className="flex flex-col items-center gap-4">
       {/* Level */}
-      <div className="grid w-full max-w-xl grid-cols-3 gap-2" role="group" aria-label="רמת קושי">
+      <div className="grid w-full max-w-xl grid-cols-3 gap-2" role="group" aria-label={t('puzzle.levelGroup')}>
         {PUZZLE_LEVELS.map((l) => (
           <Chip
             key={l.id}
             emoji={l.emoji}
-            label={`${l.label} ${l.size}×${l.size}`}
+            label={`${t(l.label)} ${l.size}×${l.size}`}
             selected={game.level === l.id}
             onToggle={() => game.level !== l.id && start(l.id)}
           />
@@ -122,7 +124,7 @@ export function PuzzleBoard({ hero }: { hero: Hero }) {
       </div>
 
       <p className="text-center text-base font-bold text-lab-ink/70 sm:text-lg">
-        <span aria-hidden>👆</span> נוגעים בשני חלקים כדי להחליף ביניהם – או גוררים חלק למקום שלו
+        <span aria-hidden>👆</span> {t('puzzle.howTo')}
       </p>
 
       {/* Board – always left-to-right, like the picture itself */}
@@ -139,7 +141,7 @@ export function PuzzleBoard({ hero }: { hero: Hero }) {
             setOver(null);
           }}
           role="group"
-          aria-label={`פאזל של ${hero.name}`}
+          aria-label={t('puzzle.boardLabel', { name: hero.name })}
         >
           {game.tiles.map((piece, pos) => {
             const inPlace = isInPlace(game.tiles, pos);
@@ -154,7 +156,7 @@ export function PuzzleBoard({ hero }: { hero: Hero }) {
                 onPointerDown={onDown(pos)}
                 // Keyboard only (detail 0) – pointer taps are handled by onUp.
                 onClick={(e) => e.detail === 0 && tap(pos)}
-                aria-label={`חלק ${piece + 1}${inPlace ? ' – במקום' : ''}`}
+                aria-label={t(inPlace ? 'puzzle.pieceInPlace' : 'puzzle.piece', { n: piece + 1 })}
                 aria-pressed={isSelected}
                 aria-disabled={locked(pos)}
                 className={`relative aspect-square w-full outline-none focus-visible:z-10 focus-visible:ring-4 focus-visible:ring-lab-neon ${
@@ -197,15 +199,15 @@ export function PuzzleBoard({ hero }: { hero: Hero }) {
           className="card-comic flex flex-col items-center gap-3 bg-lab-yellow/40 px-6 py-4 text-center"
           role="status"
         >
-          <p className="font-display text-2xl font-black sm:text-3xl">🎉 כל הכבוד! הרכבת את {hero.name}!</p>
-          <p className="text-lg font-bold">🔄 ב־{game.moves} מהלכים</p>
+          <p className="font-display text-2xl font-black sm:text-3xl">{t('puzzle.solved', { name: hero.name })}</p>
+          <p className="text-lg font-bold">{t('puzzle.inMoves', { moves: game.moves })}</p>
           <div className="flex flex-wrap justify-center gap-2">
             <Button3D variant="green" onClick={() => start(game.level)}>
-              <span aria-hidden>🧩</span> עוד פעם
+              <span aria-hidden>🧩</span> {t('puzzle.again')}
             </Button3D>
             {nextLevel && (
               <Button3D variant="purple" onClick={() => start(nextLevel.id)}>
-                <span aria-hidden>{nextLevel.emoji}</span> לנסות פאזל {nextLevel.label} {nextLevel.size}×{nextLevel.size}
+                <span aria-hidden>{nextLevel.emoji}</span> {t('puzzle.tryNext', { level: t(nextLevel.label), size: nextLevel.size })}
               </Button3D>
             )}
           </div>
@@ -213,18 +215,18 @@ export function PuzzleBoard({ hero }: { hero: Hero }) {
       ) : (
         <div className="flex flex-wrap items-center justify-center gap-2">
           <span className="rounded-2xl border-[3px] border-lab-ink bg-white px-3 py-2 text-base font-bold sm:text-lg">
-            <span aria-hidden>⭐</span> {placed} מתוך {total} במקום
+            <span aria-hidden>⭐</span> {t('puzzle.placed', { placed, total })}
           </span>
           <span className="rounded-2xl border-[3px] border-lab-ink bg-white px-3 py-2 text-base font-bold sm:text-lg">
-            <span aria-hidden>🔄</span> {game.moves} מהלכים
+            <span aria-hidden>🔄</span> {t('puzzle.moves', { moves: game.moves })}
           </span>
           <Button3D variant="sky" onClick={() => setPeek((p) => !p)} aria-pressed={peek}>
             {peek ? <EyeOff className="size-6" aria-hidden /> : <Eye className="size-6" aria-hidden />}
-            {peek ? 'להסתיר' : 'להציץ בתמונה'}
+            {peek ? t('puzzle.hide') : t('puzzle.peek')}
           </Button3D>
           <Button3D variant="white" onClick={() => start(game.level)}>
             <Shuffle className="size-6" aria-hidden />
-            לערבב מחדש
+            {t('puzzle.shuffle')}
           </Button3D>
         </div>
       )}

@@ -2,6 +2,7 @@ import { applyCatalog } from '../data/catalog';
 import { DEFAULT_APP_CONFIG, type AppConfig } from '../types/appConfig';
 import type { Hero, Story } from '../types/hero';
 import { currentAccessToken, LAB_API } from './auth';
+import { t } from '../i18n';
 
 /**
  * The owner's settings + content (admin page), loaded once at start-up from the lab server, plus the admin
@@ -103,12 +104,12 @@ export function creditsMissing(pictures: number): number {
 /** The friendly "not enough credits" message for the child. */
 export function noCreditsMessage(missing: number): string {
   return missing === 1
-    ? '🪙 חסר עוד קרדיט אחד בשביל זה. בקשו ממנהל המעבדה להוסיף קרדיטים.'
-    : `🪙 חסרים עוד ${missing} קרדיטים בשביל זה. בקשו ממנהל המעבדה להוסיף קרדיטים, או בחרו ספר קצר יותר.`;
+    ? t('credits.noneOne')
+    : t('credits.noneMany', { missing });
 }
 
 /** The title of the owner's-gift notice: "קיבלתם 14 קרדיטים!" / "קיבלתם קרדיט אחד!" */
-export const giftTitle = (amount: number): string => (amount === 1 ? 'קיבלתם קרדיט אחד!' : `קיבלתם ${amount} קרדיטים!`);
+export const giftTitle = (amount: number): string => (amount === 1 ? t('gift.titleOne') : t('gift.titleMany', { amount }));
 
 export type CreditRequestResult = 'sent' | 'already' | 'failed';
 

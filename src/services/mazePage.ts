@@ -2,14 +2,15 @@ import type { Hero } from '../types/hero';
 import { WALL, type Maze } from './maze';
 import { createPdf } from './pdf';
 import { loadImage } from './share';
+import { isRtl, t, type MessageKey } from '../i18n';
 
 export interface MazeGoal {
   emoji: string;
-  he: string;
+  name: MessageKey;
 }
 
 /** "עזרו לאריה-נשר להגיע אל היהלום 💎" */
-export const mazeTask = (hero: Hero, goal: MazeGoal): string => `עזרו ל${hero.name} להגיע אל ${goal.he} ${goal.emoji}`;
+export const mazeTask = (hero: Hero, goal: MazeGoal): string => t('maze.task', { name: hero.name, goal: t(goal.name), emoji: goal.emoji });
 
 /**
  * Draws the maze walls on a canvas inside the square (x, y, size). The entrance (top of the start cell) and the exit
@@ -52,11 +53,11 @@ async function drawMazePage(maze: Maze, hero: Hero, goal: MazeGoal): Promise<HTM
   if (!ctx) throw new Error('canvas not supported');
   ctx.fillStyle = '#ffffff';
   ctx.fillRect(0, 0, W, H);
-  ctx.direction = 'rtl';
+  ctx.direction = isRtl() ? 'rtl' : 'ltr';
   ctx.textAlign = 'center';
   ctx.fillStyle = '#1e1b4b';
   ctx.font = 'bold 76px "Varela Round", "Rubik", sans-serif';
-  ctx.fillText(`🌀 המבוך של ${hero.name}`, W / 2, 110);
+  ctx.fillText(t('maze.pageTitle', { name: hero.name }), W / 2, 110);
   ctx.font = 'bold 44px "Rubik", sans-serif';
   ctx.fillText(mazeTask(hero, goal), W / 2, 185);
 
@@ -94,8 +95,8 @@ async function drawMazePage(maze: Maze, hero: Hero, goal: MazeGoal): Promise<HTM
   ctx.textBaseline = 'alphabetic';
   ctx.font = 'bold 36px "Rubik", sans-serif';
   ctx.fillStyle = '#7c3aed';
-  ctx.fillText('⬇️ התחלה', Math.min(sx, W - 170), y - 2 * r - 30);
-  ctx.fillText('🏁 סוף', Math.max(ex + 2 * r + 40, 150), y + size + r + 28);
+  ctx.fillText(t('maze.start'), Math.min(sx, W - 170), y - 2 * r - 30);
+  ctx.fillText(t('maze.end'), Math.max(ex + 2 * r + 40, 150), y + size + r + 28);
   return canvas;
 }
 
@@ -111,5 +112,5 @@ export async function mazePagePdf(maze: Maze, hero: Hero, goal: MazeGoal): Promi
     canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('toBlob failed'))), 'image/jpeg', 0.92),
   );
   const jpeg = new Uint8Array(await blob.arrayBuffer());
-  return createPdf([{ jpeg, width: canvas.width, height: canvas.height }], { title: `המבוך של ${hero.name}` });
+  return createPdf([{ jpeg, width: canvas.width, height: canvas.height }], { title: t('maze.pdfTitle', { name: hero.name }) });
 }

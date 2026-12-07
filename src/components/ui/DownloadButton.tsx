@@ -1,6 +1,7 @@
 import { Check, Download, LoaderCircle } from 'lucide-react';
 import { useState } from 'react';
 import { Button3D, type ButtonVariant } from './Button3D';
+import { useT } from '../../hooks/useLang';
 
 interface DownloadButtonProps {
   label: string;
@@ -14,6 +15,7 @@ interface DownloadButtonProps {
 
 /** Download button with "preparing…" / "done ✅" feedback. */
 export function DownloadButton({ label, onDownload, variant = 'white', className = '', compact = false, disabled = false }: DownloadButtonProps) {
+  const t = useT();
   const [state, setState] = useState<'idle' | 'busy' | 'done' | 'error'>('idle');
 
   const run = async () => {
@@ -36,7 +38,7 @@ export function DownloadButton({ label, onDownload, variant = 'white', className
     ) : (
       <Download className="size-6" aria-hidden />
     );
-  const text = state === 'busy' ? 'מכין...' : state === 'done' ? 'הורד!' : state === 'error' ? 'אופס, נסו שוב' : label;
+  const text = state === 'busy' ? t('download.busy') : state === 'done' ? t('download.done') : state === 'error' ? t('download.error') : label;
 
   return (
     <Button3D variant={variant} onClick={run} disabled={disabled || state === 'busy'} className={className} aria-label={compact ? label : undefined}>

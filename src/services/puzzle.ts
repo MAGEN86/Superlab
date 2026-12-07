@@ -1,3 +1,4 @@
+import type { MessageKey } from '../i18n';
 /**
  * Hero jigsaw ("swap puzzle"): the hero picture cut into a size × size grid.
  * `tiles[position] = piece` – the board is solved when every piece sits at its own position.
@@ -6,10 +7,10 @@
 
 export type PuzzleLevel = 'easy' | 'medium' | 'hard';
 
-export const PUZZLE_LEVELS: readonly { id: PuzzleLevel; size: number; emoji: string; label: string }[] = [
-  { id: 'easy', size: 3, emoji: '🐣', label: 'קל' },
-  { id: 'medium', size: 4, emoji: '🦊', label: 'בינוני' },
-  { id: 'hard', size: 5, emoji: '🦁', label: 'קשה' },
+export const PUZZLE_LEVELS: readonly { id: PuzzleLevel; size: number; emoji: string; label: MessageKey }[] = [
+  { id: 'easy', size: 3, emoji: '🐣', label: 'level.easy' },
+  { id: 'medium', size: 4, emoji: '🦊', label: 'level.medium' },
+  { id: 'hard', size: 5, emoji: '🦁', label: 'level.hard' },
 ];
 
 export const sizeOf = (level: PuzzleLevel): number => PUZZLE_LEVELS.find((l) => l.id === level)?.size ?? 3;

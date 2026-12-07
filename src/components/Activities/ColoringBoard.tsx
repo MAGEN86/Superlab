@@ -14,39 +14,41 @@ import { ReportButton } from '../ui/ReportButton';
 import { ShareButton } from '../ui/ShareButton';
 import { coloringSharePack } from '../../services/share';
 import { playSound } from '../../services/sound';
+import { useT } from '../../hooks/useLang';
 
 /** 24 colors in rainbow order (light and dark shades) – 6 per row on phones, 4 per row beside the page on big screens. */
 const PALETTE = [
-  { hex: '#ef4444', he: 'אדום' },
-  { hex: '#b91c1c', he: 'אדום כהה' },
-  { hex: '#f9a8d4', he: 'ורוד בהיר' },
-  { hex: '#ec4899', he: 'ורוד' },
-  { hex: '#fdba74', he: 'אפרסק' },
-  { hex: '#fb923c', he: 'כתום' },
-  { hex: '#fef08a', he: 'צהוב בהיר' },
-  { hex: '#facc15', he: 'צהוב' },
-  { hex: '#ca8a04', he: 'זהב' },
-  { hex: '#86efac', he: 'ירוק בהיר' },
-  { hex: '#22c55e', he: 'ירוק' },
-  { hex: '#15803d', he: 'ירוק כהה' },
-  { hex: '#14b8a6', he: 'טורקיז' },
-  { hex: '#38bdf8', he: 'תכלת' },
-  { hex: '#2563eb', he: 'כחול' },
-  { hex: '#1e3a8a', he: 'כחול כהה' },
-  { hex: '#c4b5fd', he: 'סגול בהיר' },
-  { hex: '#7c3aed', he: 'סגול' },
-  { hex: '#fcd9b6', he: 'בז׳' },
-  { hex: '#a16207', he: 'חום' },
-  { hex: '#78350f', he: 'חום כהה' },
-  { hex: '#d1d5db', he: 'אפור בהיר' },
-  { hex: '#6b7280', he: 'אפור' },
-  { hex: '#111827', he: 'שחור' },
+  { hex: '#ef4444', name: 'color.red' },
+  { hex: '#b91c1c', name: 'color.darkRed' },
+  { hex: '#f9a8d4', name: 'color.lightPink' },
+  { hex: '#ec4899', name: 'color.pink' },
+  { hex: '#fdba74', name: 'color.peach' },
+  { hex: '#fb923c', name: 'color.orange' },
+  { hex: '#fef08a', name: 'color.lightYellow' },
+  { hex: '#facc15', name: 'color.yellow' },
+  { hex: '#ca8a04', name: 'color.gold' },
+  { hex: '#86efac', name: 'color.lightGreen' },
+  { hex: '#22c55e', name: 'color.green' },
+  { hex: '#15803d', name: 'color.darkGreen' },
+  { hex: '#14b8a6', name: 'color.turquoise' },
+  { hex: '#38bdf8', name: 'color.skyBlue' },
+  { hex: '#2563eb', name: 'color.blue' },
+  { hex: '#1e3a8a', name: 'color.darkBlue' },
+  { hex: '#c4b5fd', name: 'color.lightPurple' },
+  { hex: '#7c3aed', name: 'color.purple' },
+  { hex: '#fcd9b6', name: 'color.beige' },
+  { hex: '#a16207', name: 'color.brown' },
+  { hex: '#78350f', name: 'color.darkBrown' },
+  { hex: '#d1d5db', name: 'color.lightGray' },
+  { hex: '#6b7280', name: 'color.gray' },
+  { hex: '#111827', name: 'color.black' },
 ] as const;
 const ERASER = '#ffffff';
 const MAX_UNDO = 20;
 
 /** Tap-to-color on screen ("דלי צבע") + print / download of the empty or the colored page. */
 export function ColoringBoard({ hero }: { hero: Hero }) {
+  const t = useT();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const wallsRef = useRef<Uint8Array | null>(null);
   const cleanRef = useRef<ImageData | null>(null);
@@ -138,21 +140,21 @@ export function ColoringBoard({ hero }: { hero: Hero }) {
     <>
       {simpleForLackOfCredits && (
         <p role="status" className="mb-3 rounded-2xl bg-lab-yellow/30 p-3 text-center font-bold">
-          🪙 נגמרו הקרדיטים, אז הכנו דף צביעה פשוט. עם קרדיט נוסף נכין דף צביעה מהציור עצמו.
+          {t('coloring.simpleNoCredits')}
         </p>
       )}
     <div className="flex flex-col gap-4 lg:flex-row-reverse lg:items-start">
       {/* Palette (to the side on big screens, below the picture on phones) */}
       <div className="card-comic order-last flex flex-col gap-3 p-3 lg:order-none lg:w-64">
-        <p className="text-center text-lg font-black">🎨 בחרו צבע וגעו בציור</p>
-        <div className="grid grid-cols-6 gap-2 lg:grid-cols-4" role="radiogroup" aria-label="צבעים">
+        <p className="text-center text-lg font-black">{t('coloring.pick')}</p>
+        <div className="grid grid-cols-6 gap-2 lg:grid-cols-4" role="radiogroup" aria-label={t('coloring.colors')}>
           {PALETTE.map((p) => (
             <motion.button
               key={p.hex}
               type="button"
               role="radio"
               aria-checked={color === p.hex}
-              aria-label={p.he}
+              aria-label={t(p.name)}
               onClick={() => setColor(p.hex)}
               whileTap={{ scale: 0.85 }}
               animate={{ scale: color === p.hex ? 1.15 : 1 }}
@@ -162,27 +164,27 @@ export function ColoringBoard({ hero }: { hero: Hero }) {
           ))}
         </div>
         <div className="grid grid-cols-3 gap-2">
-          <Button3D variant={color === ERASER ? 'purple' : 'white'} onClick={() => setColor(ERASER)} aria-label="מחק" className="px-2">
+          <Button3D variant={color === ERASER ? 'purple' : 'white'} onClick={() => setColor(ERASER)} aria-label={t('coloring.eraser')} className="px-2">
             <Eraser className="size-6" aria-hidden />
           </Button3D>
-          <Button3D variant="white" onClick={undo} disabled={undoCount === 0} aria-label="בטל צעד" className="px-2">
+          <Button3D variant="white" onClick={undo} disabled={undoCount === 0} aria-label={t('coloring.undo')} className="px-2">
             <Undo2 className="size-6" aria-hidden />
           </Button3D>
-          <Button3D variant="white" onClick={restart} disabled={!ready} aria-label="להתחיל מחדש" className="px-2">
+          <Button3D variant="white" onClick={restart} disabled={!ready} aria-label={t('coloring.restart')} className="px-2">
             <RotateCcw className="size-6" aria-hidden />
           </Button3D>
         </div>
         <div className="flex flex-col gap-2 border-t-2 border-dashed border-lab-ink/20 pt-3">
-          <Button3D variant="green" disabled={!ready} onClick={() => printImage(colored(), `${hero.name} – הציור שלי`)}>
+          <Button3D variant="green" disabled={!ready} onClick={() => printImage(colored(), t('coloring.myDrawing', { name: hero.name }))}>
             <Printer className="size-6" aria-hidden />
-            להדפיס את הציור שלי
+            {t('coloring.printMine')}
           </Button3D>
-          <Button3D variant="yellow" disabled={!ready} onClick={async () => printImage(await coloringPage(hero), `דף צביעה – ${hero.name}`)}>
+          <Button3D variant="yellow" disabled={!ready} onClick={async () => printImage(await coloringPage(hero), t('coloring.blankTitle', { name: hero.name }))}>
             <Printer className="size-6" aria-hidden />
-            להדפיס דף ריק לצביעה
+            {t('coloring.printBlank')}
           </Button3D>
-          <DownloadButton label="הורדת הציור" disabled={!ready} onDownload={() => downloadImage(colored(), `${hero.name} - הציור שלי`)} />
-          <ShareButton label="שיתוף דף הצביעה" getPack={() => coloringSharePack(hero)} className="w-full" />
+          <DownloadButton label={t('coloring.download')} disabled={!ready} onDownload={() => downloadImage(colored(), t('coloring.myDrawing', { name: hero.name }))} />
+          <ShareButton label={t('coloring.share')} getPack={() => coloringSharePack(hero)} className="w-full" />
           <ReportButton getReport={() => ({ what: 'coloring', name: hero.name, image: sheet?.url })} className="w-full" />
         </div>
       </div>
@@ -194,7 +196,7 @@ export function ColoringBoard({ hero }: { hero: Hero }) {
           width={W}
           height={H}
           onPointerDown={onTap}
-          aria-label={`דף צביעה של ${hero.name}. בחרו צבע וגעו באזור כדי לצבוע אותו`}
+          aria-label={t('coloring.boardLabel', { name: hero.name })}
           className="h-auto w-full cursor-crosshair touch-none rounded-3xl border-4 border-lab-ink bg-white shadow-soft"
         />
         {splash && (
@@ -211,13 +213,13 @@ export function ColoringBoard({ hero }: { hero: Hero }) {
         {!ready && (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 rounded-3xl bg-white/90 text-xl font-black">
             {failed ? (
-              <span>😅 לא הצלחנו להכין את הדף. נסו שוב.</span>
+              <span>{t('coloring.failed')}</span>
             ) : (
               <>
                 <motion.span className="text-6xl" animate={{ rotate: [0, -15, 15, 0] }} transition={{ repeat: Infinity, duration: 1.2 }} aria-hidden>
                   🖍️
                 </motion.span>
-                מכינים את דף הצביעה...
+                {t('coloring.preparing')}
               </>
             )}
           </div>

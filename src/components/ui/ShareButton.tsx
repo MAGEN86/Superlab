@@ -2,6 +2,7 @@ import { Share2 } from 'lucide-react';
 import { useState } from 'react';
 import { shareFiles, type SharePack } from '../../services/share';
 import { Button3D, type ButtonVariant } from './Button3D';
+import { useT } from '../../hooks/useLang';
 
 interface ShareButtonProps {
   label: string;
@@ -13,6 +14,7 @@ interface ShareButtonProps {
 
 /** "📤 שיתוף" – the phone's share sheet (WhatsApp…) with the picture(s) and a short message. */
 export function ShareButton({ label, getPack, variant = 'white', className = '' }: ShareButtonProps) {
+  const t = useT();
   const [state, setState] = useState<'idle' | 'busy' | 'downloaded' | 'failed'>('idle');
   return (
     <span className="flex flex-col items-center gap-1">
@@ -31,12 +33,12 @@ export function ShareButton({ label, getPack, variant = 'white', className = '' 
         }}
       >
         <Share2 className="size-6" aria-hidden />
-        {state === 'busy' ? 'מכינים...' : label}
+        {state === 'busy' ? t('share.busy') : label}
       </Button3D>
-      {state === 'downloaded' && <span className="text-xs font-bold text-lab-ink/60">⬇️ התמונה ירדה – צרפו אותה בוואטסאפ</span>}
+      {state === 'downloaded' && <span className="text-xs font-bold text-lab-ink/60">{t('share.downloaded')}</span>}
       {state === 'failed' && (
         <span role="alert" className="text-xs font-bold text-red-700">
-          😕 לא הצלחנו לשתף. נסו שוב.
+          {t('share.failed')}
         </span>
       )}
     </span>

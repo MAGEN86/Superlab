@@ -22,6 +22,7 @@ import { Button3D } from '../ui/Button3D';
 import { Chip } from '../ui/Chip';
 import { Confetti } from '../ui/Confetti';
 import { DownloadButton } from '../ui/DownloadButton';
+import { useT } from '../../hooks/useLang';
 
 /** One cell = 10 SVG units; a small margin keeps the outer walls fully visible. */
 const CELL = 10;
@@ -64,6 +65,7 @@ const center = (maze: Maze, cell: number) => ({
  * Print / download an A4 page to solve with a pencil. Free – no AI, no credits.
  */
 export function MazeBoard({ hero }: { hero: Hero }) {
+  const t = useT();
   const [game, setGame] = useState<Game>(() => newGame('easy'));
   const [hint, setHint] = useState<number[]>([]);
   const drawing = useRef(false);
@@ -156,12 +158,12 @@ export function MazeBoard({ hero }: { hero: Hero }) {
 
   return (
     <div className="flex flex-col items-center gap-4">
-      <div className="grid w-full max-w-xl grid-cols-3 gap-2" role="group" aria-label="גודל המבוך">
+      <div className="grid w-full max-w-xl grid-cols-3 gap-2" role="group" aria-label={t('maze.sizeGroup')}>
         {MAZE_LEVELS.map((l) => (
           <Chip
             key={l.id}
             emoji={l.emoji}
-            label={`${l.label} ${l.size}×${l.size}`}
+            label={`${t(l.label)} ${l.size}×${l.size}`}
             selected={game.level === l.id}
             onToggle={() => game.level !== l.id && start(l.id)}
           />
@@ -170,7 +172,7 @@ export function MazeBoard({ hero }: { hero: Hero }) {
 
       <p className="text-center text-lg font-black sm:text-xl">{mazeTask(hero, goal)}</p>
       <p className="-mt-3 text-center text-base font-bold text-lab-ink/70 sm:text-lg">
-        <span aria-hidden>👆</span> מציירים עם האצבע את הדרך – בלי לעבור דרך הקירות
+        <span aria-hidden>👆</span> {t('maze.howTo')}
       </p>
 
       <div className="relative" style={{ width: 'min(100%, calc(100svh - 300px), 620px)', minWidth: 'min(100%, 280px)' }}>
@@ -186,7 +188,7 @@ export function MazeBoard({ hero }: { hero: Hero }) {
           onKeyDown={onKey}
           tabIndex={0}
           role="application"
-          aria-label={`מבוך של ${hero.name}. אפשר לזוז גם עם מקשי החצים`}
+          aria-label={t('maze.boardLabel', { name: hero.name })}
         >
           <defs>
             <clipPath id={clipId}>
@@ -247,15 +249,15 @@ export function MazeBoard({ hero }: { hero: Hero }) {
           role="status"
         >
           <p className="font-display text-2xl font-black sm:text-3xl">
-            🎉 כל הכבוד! עזרתם ל{hero.name} להגיע אל {goal.he} {goal.emoji}
+            {t('maze.solved', { name: hero.name, goal: t(goal.name), emoji: goal.emoji })}
           </p>
           <div className="flex flex-wrap justify-center gap-2">
             <Button3D variant="green" onClick={() => start(game.level)}>
-              <span aria-hidden>🌀</span> מבוך חדש
+              <span aria-hidden>🌀</span> {t('maze.new')}
             </Button3D>
             {nextLevel && (
               <Button3D variant="purple" onClick={() => start(nextLevel.id)}>
-                <span aria-hidden>{nextLevel.emoji}</span> לנסות מבוך {nextLevel.label} {nextLevel.size}×{nextLevel.size}
+                <span aria-hidden>{nextLevel.emoji}</span> {t('maze.tryNext', { level: t(nextLevel.label), size: nextLevel.size })}
               </Button3D>
             )}
           </div>
@@ -264,23 +266,23 @@ export function MazeBoard({ hero }: { hero: Hero }) {
         <div className="flex flex-wrap items-center justify-center gap-2">
           <Button3D variant="sky" onClick={showHint}>
             <Lightbulb className="size-6" aria-hidden />
-            רמז
+            {t('maze.hint')}
           </Button3D>
           <Button3D variant="white" onClick={() => start(game.level)}>
             <Shuffle className="size-6" aria-hidden />
-            מבוך חדש
+            {t('maze.new')}
           </Button3D>
         </div>
       )}
 
       <div className="flex flex-wrap items-center justify-center gap-2">
-        <Button3D variant="yellow" onClick={async () => printImage(await pageImage(), `מבוך – ${hero.name}`)}>
+        <Button3D variant="yellow" onClick={async () => printImage(await pageImage(), t('maze.printTitle', { name: hero.name }))}>
           <Printer className="size-6" aria-hidden />
-          הדפסת המבוך
+          {t('maze.print')}
         </Button3D>
         <DownloadButton
-          label="שמירת המבוך (PDF)"
-          onDownload={async () => saveFile(await mazePagePdf(maze, hero, goal), `${safeFileName(`${hero.name} - מבוך`)}.pdf`)}
+          label={t('maze.savePdf')}
+          onDownload={async () => saveFile(await mazePagePdf(maze, hero, goal), `${safeFileName(t('maze.fileName', { name: hero.name }))}.pdf`)}
         />
       </div>
     </div>

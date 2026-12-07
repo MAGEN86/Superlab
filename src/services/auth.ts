@@ -1,4 +1,5 @@
 import { createClient, type Session, type SupabaseClient } from '@supabase/supabase-js';
+import { t } from '../i18n';
 
 /**
  * Google sign-in + approval (Supabase). The ONLY module that talks to Supabase Auth / the lab server's
@@ -65,9 +66,9 @@ export async function signInWithGoogle(): Promise<void> {
  */
 export async function signInWithEmail(email: string, password: string): Promise<string> {
   const sb = supabase();
-  if (!sb) return 'הכניסה לא זמינה כאן.';
+  if (!sb) return t('signin.unavailable');
   const { error } = await sb.auth.signInWithPassword({ email: email.trim(), password });
-  return error ? 'המייל או הסיסמה לא נכונים.' : '';
+  return error ? t('signin.wrong') : '';
 }
 
 export async function signOut(): Promise<void> {

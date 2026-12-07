@@ -2,6 +2,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { useEffect, useRef, useState } from 'react';
 import { useAppConfig, useCredits } from '../../hooks/useAppConfig';
 import { requestMoreCredits, type CreditRequestResult } from '../../services/appConfig';
+import { useT } from '../../hooks/useLang';
 
 /**
  * "🪙 5" next to a button that draws AI pictures. Red with "חסרים 2" when the balance is not enough
@@ -9,6 +10,7 @@ import { requestMoreCredits, type CreditRequestResult } from '../../services/app
  * Nothing when credits are not used here or pictures are free.
  */
 export function CreditCost({ pictures, compact = false }: { pictures: number; compact?: boolean }) {
+  const t = useT();
   const credits = useCredits();
   const perImage = useAppConfig().credits.perImage;
   const price = pictures * perImage;
@@ -19,7 +21,7 @@ export function CreditCost({ pictures, compact = false }: { pictures: number; co
     return (
       <span
         className={`flex items-center gap-0.5 whitespace-nowrap rounded-full px-1.5 py-0.5 text-sm font-black ${missing > 0 ? 'bg-red-100 text-red-700' : 'bg-white/85 text-lab-ink'}`}
-        aria-label={missing > 0 ? `עולה ${price} קרדיטים – חסרים ${missing}` : `עולה ${price} קרדיטים`}
+        aria-label={missing > 0 ? t('credits.costsMissing', { price, missing }) : t('credits.costs', { price })}
       >
         <span aria-hidden>🪙</span>
         {price}
@@ -27,11 +29,11 @@ export function CreditCost({ pictures, compact = false }: { pictures: number; co
     );
   }
   return missing > 0 ? (
-    <span className="whitespace-nowrap rounded-full bg-red-100 px-2 py-0.5 text-sm font-black text-red-700" aria-label={`עולה ${price} קרדיטים – חסרים ${missing}`}>
-      🪙 {price} · חסרים {missing}
+    <span className="whitespace-nowrap rounded-full bg-red-100 px-2 py-0.5 text-sm font-black text-red-700" aria-label={t('credits.costsMissing', { price, missing })}>
+      🪙 {price} · {t('credits.missingShort', { missing })}
     </span>
   ) : (
-    <span className="whitespace-nowrap rounded-full bg-white/85 px-2 py-0.5 text-base font-black text-lab-ink" aria-label={`עולה ${price} קרדיטים`}>
+    <span className="whitespace-nowrap rounded-full bg-white/85 px-2 py-0.5 text-base font-black text-lab-ink" aria-label={t('credits.costs', { price })}>
       🪙 {price}
     </span>
   );
@@ -39,6 +41,7 @@ export function CreditCost({ pictures, compact = false }: { pictures: number; co
 
 /** "🙋 לבקש עוד קרדיטים" – one tap sends the owner a Telegram message (at most once an hour). */
 export function RequestCreditsButton({ className = '' }: { className?: string }) {
+  const t = useT();
   const [state, setState] = useState<'idle' | 'busy' | CreditRequestResult>('idle');
   const done = state === 'sent' || state === 'already';
   return (
@@ -52,13 +55,13 @@ export function RequestCreditsButton({ className = '' }: { className?: string })
         }}
         className="btn-3d bg-lab-yellow text-lab-ink"
       >
-        {state === 'busy' ? '⏳ שולחים...' : done ? '✉️ הבקשה נשלחה' : '🙋 לבקש עוד קרדיטים'}
+        {state === 'busy' ? t('credits.askBusy') : done ? t('credits.askSent') : t('credits.ask')}
       </button>
-      {state === 'sent' && <span className="text-sm font-bold">מנהל המעבדה קיבל את הבקשה ויוסיף קרדיטים בקרוב 🦉</span>}
-      {state === 'already' && <span className="text-sm font-bold">כבר ביקשנו – מנהל המעבדה יוסיף קרדיטים בקרוב 🦉</span>}
+      {state === 'sent' && <span className="text-sm font-bold">{t('credits.askSentText')}</span>}
+      {state === 'already' && <span className="text-sm font-bold">{t('credits.askAlready')}</span>}
       {state === 'failed' && (
         <span role="alert" className="text-sm font-bold text-red-700">
-          😕 הבקשה לא נשלחה. נסו שוב בעוד רגע.
+          {t('credits.askFailed')}
         </span>
       )}
     </div>
@@ -67,6 +70,7 @@ export function RequestCreditsButton({ className = '' }: { className?: string })
 
 /** Shown instead of starting an action that needs more credits than the child has. */
 export function NoCreditsNotice({ missing, onClose }: { missing: number; onClose?: () => void }) {
+  const t = useT();
   return (
     <motion.div
       role="alert"
@@ -74,12 +78,12 @@ export function NoCreditsNotice({ missing, onClose }: { missing: number; onClose
       animate={{ y: 0, opacity: 1 }}
       className="card-comic flex flex-col items-center gap-3 border-lab-orange bg-lab-cream p-4 text-center"
     >
-      <p className="text-lg font-black">🪙 {missing === 1 ? 'חסר עוד קרדיט אחד' : `חסרים עוד ${missing} קרדיטים`} בשביל זה</p>
-      <p className="text-sm text-lab-ink/70">כל ציור של ה-AI עולה קרדיט. אפשר לבקש עוד ממנהל המעבדה:</p>
+      <p className="text-lg font-black">{missing === 1 ? t('credits.missingOne') : t('credits.missingMany', { missing })}</p>
+      <p className="text-sm text-lab-ink/70">{t('credits.whyAsk')}</p>
       <RequestCreditsButton />
       {onClose && (
         <button type="button" onClick={onClose} className="min-h-11 text-sm font-bold text-lab-ink/60 underline">
-          סגירה
+          {t('common.close')}
         </button>
       )}
     </motion.div>
@@ -88,6 +92,7 @@ export function NoCreditsNotice({ missing, onClose }: { missing: number; onClose
 
 /** The balance chip in the header – tap it to see what credits are for and to ask for more. */
 export function CreditBalance() {
+  const t = useT();
   const credits = useCredits();
   const [open, setOpen] = useState(false);
   const boxRef = useRef<HTMLDivElement>(null);
@@ -111,7 +116,7 @@ export function CreditBalance() {
         type="button"
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
-        aria-label={`יש לך ${credits} קרדיטים`}
+        aria-label={t('credits.youHave', { credits })}
         className={`flex min-h-11 items-center gap-1 rounded-2xl border-[3px] px-2 text-base font-black sm:min-h-[52px] sm:px-3 sm:text-lg ${
           credits > 0 ? 'border-lab-yellow/80 bg-lab-yellow/15 text-lab-yellow' : 'border-lab-orange bg-lab-orange/20 text-orange-200'
         }`}
@@ -128,8 +133,8 @@ export function CreditBalance() {
             transition={{ duration: 0.15 }}
             className="absolute top-full end-0 z-50 mt-2 flex w-64 flex-col items-center gap-2 rounded-3xl border-[3px] border-lab-ink bg-white p-4 text-center text-lab-ink shadow-soft"
           >
-            <p className="font-display text-2xl font-black">🪙 {credits} קרדיטים</p>
-            <p className="text-sm text-lab-ink/70">גיבור = 1 · דף צביעה = 1 · ספר = 1 לכל עמוד. הקראה – בחינם.</p>
+            <p className="font-display text-2xl font-black">{t('credits.balance', { credits })}</p>
+            <p className="text-sm text-lab-ink/70">{t('credits.prices')}</p>
             <RequestCreditsButton />
           </motion.div>
         )}

@@ -6,6 +6,7 @@ import { downloadHeroImage } from '../../services/download';
 import type { Hero } from '../../types/hero';
 import { DownloadButton } from '../ui/DownloadButton';
 import { Button3D } from '../ui/Button3D';
+import { useT } from '../../hooks/useLang';
 
 interface GalleryProps {
   heroes: Hero[];
@@ -17,6 +18,7 @@ interface GalleryProps {
 
 /** Grid of saved heroes with open / adventure / two-step delete. */
 export function Gallery({ heroes, onOpen, onAdventure, onDelete, onCreate }: GalleryProps) {
+  const t = useT();
   const { features } = useAppConfig();
   const [confirmId, setConfirmId] = useState<string | null>(null);
 
@@ -26,10 +28,10 @@ export function Gallery({ heroes, onOpen, onAdventure, onDelete, onCreate }: Gal
         <span className="text-7xl" aria-hidden>
           🖼️
         </span>
-        <h2 className="font-display text-3xl font-black">הגלריה עוד ריקה</h2>
-        <p className="text-lg">בואו ניצור את הגיבור הראשון!</p>
+        <h2 className="font-display text-3xl font-black">{t('gallery.emptyTitle')}</h2>
+        <p className="text-lg">{t('gallery.emptyText')}</p>
         <Button3D variant="pink" size="lg" onClick={onCreate}>
-          🧪 למעבדה
+          {t('gallery.toLab')}
         </Button3D>
       </div>
     );
@@ -37,7 +39,7 @@ export function Gallery({ heroes, onOpen, onAdventure, onDelete, onCreate }: Gal
 
   return (
     <div className="flex flex-col gap-5">
-      <h2 className="font-display text-2xl font-black sm:text-3xl">🖼️ הגיבורים שלי ({heroes.length})</h2>
+      <h2 className="font-display text-2xl font-black sm:text-3xl">{t('gallery.title', { count: heroes.length })}</h2>
       {/* Two per row already on phones – more heroes on one screen */}
       <ul className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-3">
         <AnimatePresence>
@@ -55,7 +57,7 @@ export function Gallery({ heroes, onOpen, onAdventure, onDelete, onCreate }: Gal
                 type="button"
                 onClick={() => onOpen(hero)}
                 className="flex flex-col gap-2"
-                aria-label={`פתח את הכרטיס של ${hero.name}`}
+                aria-label={t('gallery.open', { name: hero.name })}
               >
                 <span className="font-display truncate rounded-xl border-2 border-lab-ink bg-lab-yellow px-2 py-1 text-base font-black sm:text-xl">{hero.name}</span>
                 <span className="overflow-hidden rounded-2xl">
@@ -68,10 +70,10 @@ export function Gallery({ heroes, onOpen, onAdventure, onDelete, onCreate }: Gal
               <div className="flex flex-wrap gap-2 sm:flex-nowrap">
                 {features.story && (
                   <Button3D variant="pink" onClick={() => onAdventure(hero)} className="basis-full px-2 sm:flex-1 sm:basis-auto">
-                    📖 סיפור
+                    {t('gallery.story')}
                   </Button3D>
                 )}
-                <DownloadButton label="הורדה" compact className="flex-1 px-2 sm:flex-none sm:px-5" onDownload={() => downloadHeroImage(hero)} />
+                <DownloadButton label={t('common.download')} compact className="flex-1 px-2 sm:flex-none sm:px-5" onDownload={() => downloadHeroImage(hero)} />
                 {confirmId === hero.id ? (
                   <Button3D
                     variant="orange"
@@ -80,13 +82,13 @@ export function Gallery({ heroes, onOpen, onAdventure, onDelete, onCreate }: Gal
                       setConfirmId(null);
                     }}
                     onBlur={() => setConfirmId(null)}
-                    aria-label={`בטוח? למחוק את ${hero.name}`}
+                    aria-label={t('gallery.sureDelete', { name: hero.name })}
                     className="flex-1 px-2 sm:flex-none sm:px-5"
                   >
-                    בטוח? 🗑️
+                    {t('common.sure')}
                   </Button3D>
                 ) : (
-                  <Button3D variant="white" onClick={() => setConfirmId(hero.id)} aria-label={`מחק את ${hero.name}`} className="flex-1 px-2 sm:flex-none sm:px-5">
+                  <Button3D variant="white" onClick={() => setConfirmId(hero.id)} aria-label={t('gallery.delete', { name: hero.name })} className="flex-1 px-2 sm:flex-none sm:px-5">
                     <Trash2 className="size-6" aria-hidden />
                   </Button3D>
                 )}

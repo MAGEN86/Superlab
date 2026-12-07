@@ -1,6 +1,7 @@
 import { motion } from 'framer-motion';
 import { useEffect } from 'react';
 import { Button3D, type ButtonVariant } from './Button3D';
+import { useT } from '../../hooks/useLang';
 
 export interface ConfirmOption {
   label: string;
@@ -18,6 +19,7 @@ interface ConfirmDialogProps {
 
 /** Kid-friendly "are you sure?" pop-up with big choices. Escape / tapping outside = cancel. */
 export function ConfirmDialog({ emoji, title, text, options, onCancel }: ConfirmDialogProps) {
+  const t = useT();
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onCancel();
     window.addEventListener('keydown', onKey);
@@ -59,7 +61,7 @@ export function ConfirmDialog({ emoji, title, text, options, onCancel }: Confirm
             </Button3D>
           ))}
           <Button3D variant="white" onClick={onCancel} className="w-full" autoFocus>
-            ✋ ביטול
+            {t('common.cancel')}
           </Button3D>
         </div>
       </motion.div>

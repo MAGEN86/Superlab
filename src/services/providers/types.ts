@@ -1,3 +1,4 @@
+import { t } from '../../i18n';
 export type AspectRatio = '1:1' | '16:9';
 
 export interface ImageRequest {
@@ -83,12 +84,12 @@ export function pictureFailReason(err: unknown): PictureFailReason {
   return 'busy';
 }
 
-/** The Hebrew message for a picture that could not be drawn (credits are never charged for it). */
+/** The message (in the app language) for a picture that could not be drawn (credits are never charged for it). */
 export function pictureFailMessage(err: unknown): string {
   const reason = err instanceof PictureFailedError ? err.reason : pictureFailReason(err);
-  if (reason === 'daily-limit') return '🌙 הגעתם למספר הציורים המקסימלי להיום. נסו שוב מחר! (לא ירדו קרדיטים)';
-  if (reason === 'no-image') return '🎨 ה-AI לא הצליח לצייר את זה הפעם. נסו שוב, אולי עם בחירות קצת אחרות. (לא ירדו קרדיטים)';
-  return '😅 המעבדה עמוסה עכשיו והציור לא הצליח. נסו שוב בעוד דקה. (לא ירדו קרדיטים)';
+  if (reason === 'daily-limit') return t('picture.dailyLimit');
+  if (reason === 'no-image') return t('picture.noImage');
+  return t('picture.busy');
 }
 
 export class AiError extends Error {

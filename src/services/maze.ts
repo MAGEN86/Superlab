@@ -1,3 +1,4 @@
+import type { MessageKey } from '../i18n';
 /**
  * Hero maze: a "perfect" maze (exactly one way between any two cells) made by a randomized depth-first search.
  * Pure logic, unit tested. Cells are numbered row by row: index = row * cols + col (physical layout, col 0 = left).
@@ -6,20 +7,20 @@
 
 export type MazeLevel = 'easy' | 'medium' | 'hard';
 
-export const MAZE_LEVELS: readonly { id: MazeLevel; size: number; emoji: string; label: string }[] = [
-  { id: 'easy', size: 6, emoji: '🐣', label: 'קטן' },
-  { id: 'medium', size: 9, emoji: '🦊', label: 'בינוני' },
-  { id: 'hard', size: 12, emoji: '🦁', label: 'גדול' },
+export const MAZE_LEVELS: readonly { id: MazeLevel; size: number; emoji: string; label: MessageKey }[] = [
+  { id: 'easy', size: 6, emoji: '🐣', label: 'level.small' },
+  { id: 'medium', size: 9, emoji: '🦊', label: 'level.medium' },
+  { id: 'hard', size: 12, emoji: '🦁', label: 'level.big' },
 ];
 
-/** What waits at the end of the maze (Hebrew with the definite article, for "להגיע אל …"). */
-export const MAZE_GOALS: readonly { emoji: string; he: string }[] = [
-  { emoji: '💎', he: 'היהלום' },
-  { emoji: '🏆', he: 'הגביע' },
-  { emoji: '🎁', he: 'המתנה' },
-  { emoji: '🍦', he: 'הגלידה' },
-  { emoji: '⭐', he: 'הכוכב' },
-  { emoji: '🍩', he: 'הסופגנייה' },
+/** What waits at the end of the maze (the name has the definite article: "להגיע אל היהלום" / "get to the diamond"). */
+export const MAZE_GOALS: readonly { emoji: string; name: MessageKey }[] = [
+  { emoji: '💎', name: 'goal.diamond' },
+  { emoji: '🏆', name: 'goal.cup' },
+  { emoji: '🎁', name: 'goal.gift' },
+  { emoji: '🍦', name: 'goal.iceCream' },
+  { emoji: '⭐', name: 'goal.star' },
+  { emoji: '🍩', name: 'goal.donut' },
 ];
 
 /** Wall bits per cell (set = there is a wall on that side). */

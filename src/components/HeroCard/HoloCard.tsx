@@ -1,13 +1,15 @@
 import { motion, useMotionTemplate, useMotionValue, useReducedMotion, useSpring, useTransform } from 'framer-motion';
 import type { PointerEvent } from 'react';
 import type { Hero } from '../../types/hero';
+import type { MessageKey } from '../../i18n';
+import { useT } from '../../hooks/useLang';
 
 /** Rarity from the hero's stats – just for fun on the card. */
-function rarityOf(hero: Hero): { label: string; emoji: string; cls: string } {
+function rarityOf(hero: Hero): { label: MessageKey; emoji: string; cls: string } {
   const total = hero.stats.strength + hero.stats.speed + hero.stats.wisdom + hero.stats.humor;
-  if (total >= 17) return { label: 'קלף אגדי', emoji: '🌈', cls: 'from-fuchsia-500 via-amber-300 to-sky-400 text-lab-ink' };
-  if (total >= 14) return { label: 'קלף נדיר', emoji: '💎', cls: 'from-sky-400 to-violet-500 text-white' };
-  return { label: 'קלף מיוחד', emoji: '⭐', cls: 'from-amber-300 to-orange-400 text-lab-ink' };
+  if (total >= 17) return { label: 'card.rarity.legendary', emoji: '🌈', cls: 'from-fuchsia-500 via-amber-300 to-sky-400 text-lab-ink' };
+  if (total >= 14) return { label: 'card.rarity.rare', emoji: '💎', cls: 'from-sky-400 to-violet-500 text-white' };
+  return { label: 'card.rarity.special', emoji: '⭐', cls: 'from-amber-300 to-orange-400 text-lab-ink' };
 }
 
 /**
@@ -15,6 +17,7 @@ function rarityOf(hero: Hero): { label: string; emoji: string; cls: string } {
  * and a glare spot. The Hebrew name is NOT drawn here (it sits above the card, never over the picture).
  */
 export function HoloCard({ hero }: { hero: Hero }) {
+  const t = useT();
   const reduceMotion = useReducedMotion();
   const px = useMotionValue(0.5);
   const py = useMotionValue(0.5);
@@ -51,7 +54,7 @@ export function HoloCard({ hero }: { hero: Hero }) {
         className="relative rounded-[2rem] bg-gradient-to-br from-amber-300 via-fuchsia-400 to-sky-400 p-2.5 shadow-soft sm:p-3"
       >
         <div className="relative overflow-hidden rounded-[1.5rem] border-4 border-lab-ink bg-white">
-          <img src={hero.imageUrl} alt={`ציור של ${hero.name}`} className="aspect-square w-full object-cover" draggable={false} />
+          <img src={hero.imageUrl} alt={t('card.pictureOf', { name: hero.name })} className="aspect-square w-full object-cover" draggable={false} />
           {/* rainbow foil that slides with the tilt */}
           <motion.div
             aria-hidden
@@ -68,7 +71,7 @@ export function HoloCard({ hero }: { hero: Hero }) {
         {/* card footer – under the picture, never over it */}
         <div className="mt-2 flex items-center justify-between gap-2 px-1" style={{ transform: 'translateZ(30px)' }}>
           <span className={`rounded-full bg-gradient-to-r px-3 py-1 text-sm font-black shadow-sm sm:text-base ${rarity.cls}`}>
-            {rarity.emoji} {rarity.label}
+            {rarity.emoji} {t(rarity.label)}
           </span>
           <span className="rounded-full bg-white/90 px-3 py-1 text-sm font-bold sm:text-base">
             💪{hero.stats.strength} ⚡{hero.stats.speed} 🧠{hero.stats.wisdom} 😂{hero.stats.humor}

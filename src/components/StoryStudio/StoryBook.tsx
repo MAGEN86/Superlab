@@ -16,6 +16,7 @@ import { storySharePack } from '../../services/share';
 import { endSpeech, heroNames } from '../../services/storyService';
 import { BackPage, CoverPage, EndPage, ImagePage, SinglePage, TextPage, TitlePage } from './BookPages';
 import { playSound } from '../../services/sound';
+import { useT } from '../../hooks/useLang';
 
 interface StoryBookProps {
   story: Story;
@@ -53,6 +54,7 @@ const FLIP_SECONDS = 0.85;
  * Left/right are intentionally physical here – they are the pages of a book.
  */
 export function StoryBook({ story, hero, friend, onNewStory, onBack }: StoryBookProps) {
+  const t = useT();
   const wide = useMediaQuery('(min-width: 768px)');
   const reduceMotion = useReducedMotion();
   const [index, setIndex] = useState(0);
@@ -202,10 +204,10 @@ export function StoryBook({ story, hero, friend, onNewStory, onBack }: StoryBook
         style={{ perspective: 2800, width: `min(100%, calc((100svh - ${reserved}px) * 2))` }}
       >
         <div className="relative h-full w-full">
-          <button type="button" onClick={() => turn(-1)} disabled={index === 0} aria-label="לעמוד הקודם" className="absolute inset-y-0 right-0 w-1/2 overflow-hidden rounded-e-lg">
+          <button type="button" onClick={() => turn(-1)} disabled={index === 0} aria-label={t('book.prev')} className="absolute inset-y-0 right-0 w-1/2 overflow-hidden rounded-e-lg">
             {right}
           </button>
-          <button type="button" onClick={() => turn(1)} disabled={index === last} aria-label="לעמוד הבא" className="absolute inset-y-0 left-0 w-1/2 overflow-hidden rounded-s-lg">
+          <button type="button" onClick={() => turn(1)} disabled={index === last} aria-label={t('book.next')} className="absolute inset-y-0 left-0 w-1/2 overflow-hidden rounded-s-lg">
             {left}
           </button>
           {leafNode}
@@ -243,7 +245,7 @@ export function StoryBook({ story, hero, friend, onNewStory, onBack }: StoryBook
       variant={dir === 1 ? 'yellow' : 'white'}
       onClick={() => turn(dir)}
       disabled={(dir === 1 ? index === last : index === 0) || Boolean(flip)}
-      aria-label={dir === 1 ? 'לעמוד הבא' : 'לעמוד הקודם'}
+      aria-label={dir === 1 ? t('book.next') : t('book.prev')}
       className="size-14 shrink-0 rounded-full !p-0 sm:size-16"
     >
       {dir === 1 ? <ArrowLeft className="size-8" aria-hidden /> : <ArrowRight className="size-8" aria-hidden />}
@@ -257,9 +259,9 @@ export function StoryBook({ story, hero, friend, onNewStory, onBack }: StoryBook
         {/* Toolbar: back · read aloud · page label · fullscreen */}
         {/* One row on phones too: compact buttons, the page label shrinks. */}
         <div className="flex items-center justify-between gap-2">
-          <Button3D variant="white" onClick={onBack} aria-label="חזרה" className="px-3 sm:px-5">
+          <Button3D variant="white" onClick={onBack} aria-label={t('common.back')} className="px-3 sm:px-5">
             <ArrowRight className="size-6" aria-hidden />
-            <span className="hidden sm:inline">חזרה</span>
+            <span className="hidden sm:inline">{t('common.back')}</span>
           </Button3D>
           <div className="flex min-w-0 items-center gap-2 sm:gap-3">
             {readAloud && (
@@ -269,7 +271,7 @@ export function StoryBook({ story, hero, friend, onNewStory, onBack }: StoryBook
               onClick={() => (speaking || loading ? stop() : speak(current.speak))}
               disabled={!supported}
               aria-busy={loading}
-              title={supported ? undefined : 'אין קול עברי במכשיר הזה'}
+              title={supported ? undefined : t('book.noVoice')}
             >
               {loading ? (
                 <LoaderCircle className="size-6 animate-spin" aria-hidden />
@@ -278,7 +280,7 @@ export function StoryBook({ story, hero, friend, onNewStory, onBack }: StoryBook
               ) : (
                 <Volume2 className="size-6" aria-hidden />
               )}
-              {loading ? 'מכין קול...' : speaking ? 'עצור' : 'הקרא לי'}
+              {loading ? t('book.voiceLoading') : speaking ? t('book.stop') : t('book.readToMe')}
             </Button3D>
             )}
             {/* Phones show the page number on the page itself (1 / 3). */}
@@ -287,9 +289,9 @@ export function StoryBook({ story, hero, friend, onNewStory, onBack }: StoryBook
             </span>
           </div>
           {fullscreen.supported ? (
-            <Button3D variant="white" onClick={fullscreen.toggle} aria-label={fullscreen.active ? 'יציאה ממסך מלא' : 'מסך מלא'} className="px-3 sm:px-5">
+            <Button3D variant="white" onClick={fullscreen.toggle} aria-label={fullscreen.active ? t('book.exitFullscreen') : t('book.fullscreen')} className="px-3 sm:px-5">
               {fullscreen.active ? <Minimize2 className="size-6" aria-hidden /> : <Maximize2 className="size-6" aria-hidden />}
-              <span className="hidden sm:inline">{fullscreen.active ? 'יציאה' : 'מסך מלא'}</span>
+              <span className="hidden sm:inline">{fullscreen.active ? t('book.exit') : t('book.fullscreen')}</span>
             </Button3D>
           ) : (
             <span />
@@ -297,7 +299,7 @@ export function StoryBook({ story, hero, friend, onNewStory, onBack }: StoryBook
         </div>
         {failed && (
           <p role="status" className="rounded-2xl bg-lab-orange/30 p-2 text-center font-bold">
-            😕 הקול העברי לא זמין כרגע. נסו שוב בעוד רגע.
+            {t('book.voiceFailed')}
           </p>
         )}
 
@@ -312,17 +314,17 @@ export function StoryBook({ story, hero, friend, onNewStory, onBack }: StoryBook
         {!wide && (
           <div className="flex items-center justify-between gap-2">
             {arrow(-1)}
-            <span className="text-sm font-bold text-lab-ink/60">👆 החליקו כדי לדפדף</span>
+            <span className="text-sm font-bold text-lab-ink/60">{t('book.swipe')}</span>
             {arrow(1)}
           </div>
         )}
       </div>
 
       <div className="flex flex-wrap items-center justify-center gap-2">
-        <ShareButton label="שיתוף הספר" getPack={() => storySharePack(story, hero, friend)} variant="pink" />
-        <DownloadButton label="הורדת הספר (PDF)" variant="green" onDownload={() => downloadStoryPdf(story, hero, friend)} />
+        <ShareButton label={t('book.share')} getPack={() => storySharePack(story, hero, friend)} variant="pink" />
+        <DownloadButton label={t('hub.downloadPdf')} variant="green" onDownload={() => downloadStoryPdf(story, hero, friend)} />
         {current.imageUrl && (
-          <DownloadButton label="הורדת הציור" onDownload={() => downloadImage(current.imageUrl!, `${story.title} - עמוד ${current.pageNumber}`)} />
+          <DownloadButton label={t('coloring.download')} onDownload={() => downloadImage(current.imageUrl!, `${story.title} - עמוד ${current.pageNumber}`)} />
         )}
         {/* Cover / end: the hero's picture (what is drawn there). */}
         <ReportButton getReport={() => ({ what: 'story', name: story.title, image: current.imageUrl ?? hero.imageUrl, page: current.pageNumber })} />
@@ -330,16 +332,16 @@ export function StoryBook({ story, hero, friend, onNewStory, onBack }: StoryBook
           <>
             {onNewStory && (
               <Button3D variant="pink" onClick={onNewStory}>
-                📚 עוד סיפור
+                {t('book.anotherStory')}
               </Button3D>
             )}
             <Button3D variant="white" onClick={onBack}>
-              חזרה לגיבור
+              {t('nav.backToHero')}
             </Button3D>
           </>
         )}
       </div>
-      {story.isMock && <p className="text-center text-sm text-lab-ink/50">🎭 סיפור הדגמה</p>}
+      {story.isMock && <p className="text-center text-sm text-lab-ink/50">{t('book.demo')}</p>}
     </div>
   );
 }

@@ -1,6 +1,7 @@
 import { motion } from 'framer-motion';
 import { Check, X } from 'lucide-react';
 import { playSound } from '../../services/sound';
+import { useT } from '../../hooks/useLang';
 
 interface ChipProps {
   emoji: string;
@@ -18,6 +19,7 @@ interface ChipProps {
  * Its size NEVER changes when picked (no scale, no extra icon in the row), so nothing jumps or wraps.
  */
 export function Chip({ emoji, label, selected, onToggle, onRemove, disabled = false }: ChipProps) {
+  const t = useT();
   return (
     <div className="relative h-full">
       <motion.button
@@ -48,7 +50,7 @@ export function Chip({ emoji, label, selected, onToggle, onRemove, disabled = fa
         <button
           type="button"
           onClick={onRemove}
-          aria-label={`הסר את ${label}`}
+          aria-label={t('common.remove', { label })}
           className="absolute end-1 top-1/2 flex size-8 -translate-y-1/2 items-center justify-center rounded-full bg-lab-ink/10 text-current hover:bg-lab-pink hover:text-white"
         >
           <X className="size-4" strokeWidth={3} aria-hidden />

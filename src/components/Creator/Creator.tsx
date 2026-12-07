@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowLeft, ArrowRight, Rocket, Wand2 } from 'lucide-react';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { visibleAnimals, visibleGear, visiblePersonality, visiblePowers, visibleWear } from '../../data/catalog';
 import { ART_STYLES, GEAR, PERSONALITY_IDEAS, WEAR } from '../../data/options';
 import { suggestHeroName } from '../../services/aiService';
@@ -13,6 +13,8 @@ import { SecretLabSign } from '../ui/SecretLab';
 import { AnimalGrid, type AnimalSlots } from './AnimalGrid';
 import { ColorPicker } from './ColorPicker';
 import { MultiChipPicker } from './MultiChipPicker';
+import type { MessageKey } from '../../i18n';
+import { useT } from '../../hooks/useLang';
 
 interface CreatorProps {
   /** Pre-fill when coming back from the card to edit. */
@@ -20,14 +22,15 @@ interface CreatorProps {
   onLaunch: (draft: HeroDraft) => void;
 }
 
+/** Each step: its title key and the guide's tips (texts in i18n). */
 const STEPS = [
-  { emoji: '🧬', title: 'בחרו שתי חיות', tips: ['בחרו שתי חיות, ואני אערבב אותן במבחנה! 🧪', 'לא מחליטים? לחצו על הקובייה 🎲 ואני אבחר בשבילכם!', 'לחצו על ⇄ בין המבחנות כדי להחליף מי הראש ומי הגוף!'] },
-  { emoji: '⚡', title: 'איזה כוחות-על?', tips: ['איזה כוחות יהיו לגיבור? אפשר לבחור עד 3!', 'יש לכם רעיון משלכם? לחצו על "משהו אחר" ✨'] },
-  { emoji: '🦸', title: 'מה הגיבור לובש?', tips: ['גלימה? כתר? חליפת חלל? אתם המעצבים! 👗', 'בחרו עד 3 צבעים לתלבושת 🎨'] },
-  { emoji: '⚔️', title: "נשקים וגאדג'טים", tips: ['כל נשק אצלנו הוא צעצוע קסום וזוהר ✨', "לא חייבים נשק – גם גאדג'ט מגניב מספיק! ⌚"] },
-  { emoji: '😄', title: 'איזה אופי יש לגיבור?', tips: ['איך הגיבור מתנהג? בחרו אופי אחד או כתבו בעצמכם!', 'האופי ישפיע על הסיפורים שלו 📖'] },
-  { emoji: '🏷️', title: 'שם וסגנון', tips: ['איך קוראים לגיבור? אפשר לבקש ממני רעיון 🪄', 'בחרו סגנון ציור – ואז שגרו! 🚀'] },
-] as const;
+  { emoji: '🧬', title: 'step.animals', tips: ['tip.animals1', 'tip.animals2', 'tip.animals3'] },
+  { emoji: '⚡', title: 'step.powers', tips: ['tip.powers1', 'tip.powers2'] },
+  { emoji: '🦸', title: 'step.wear', tips: ['tip.wear1', 'tip.wear2'] },
+  { emoji: '⚔️', title: 'step.gear', tips: ['tip.gear1', 'tip.gear2'] },
+  { emoji: '😄', title: 'step.personality', tips: ['tip.personality1', 'tip.personality2'] },
+  { emoji: '🏷️', title: 'step.name', tips: ['tip.name1', 'tip.name2'] },
+] as const satisfies readonly { emoji: string; title: MessageKey; tips: readonly MessageKey[] }[];
 
 /** Step-by-step hero builder: one simple question per screen, big next / back buttons. */
 /** Personality traits a hero can have at once (kept short so the AI uses all of them). */
@@ -36,6 +39,7 @@ const MAX_TRAITS = 3;
 const MAX_PICKS = 3;
 
 export function Creator({ initial, onLaunch }: CreatorProps) {
+  const t = useT();
   const [step, setStep] = useState(0);
   const [direction, setDirection] = useState(1);
   const [animals, setAnimals] = useState<AnimalSlots>(initial?.animals ?? [null, null]);
@@ -52,15 +56,16 @@ export function Creator({ initial, onLaunch }: CreatorProps) {
   const customWear = outfit.filter((o) => !wearLabels.includes(o) && !gearLabels.includes(o) && !customGear.includes(o));
   const [colors, setColors] = useState<string[]>(initial?.colors ?? ['#ef4444', '#2563eb', '#facc15']);
   // Several traits are kept in the same `personality` text, joined with ", " (older heroes have just one).
-  const [traits, setTraits] = useState<string[]>(() => (initial?.personality ?? '').split(', ').map((t) => t.trim()).filter(Boolean));
+  const [traits, setTraits] = useState<string[]>(() => (initial?.personality ?? '').split(', ').map((trait) => trait.trim()).filter(Boolean));
   const [traitDraft, setTraitDraft] = useState('');
-  const customTraits = traits.filter((t) => !PERSONALITY_IDEAS.includes(t));
+  const customTraits = traits.filter((trait) => !PERSONALITY_IDEAS.includes(trait));
   const personality = traits.join(', ');
   const [nameAttempt, setNameAttempt] = useState(0);
 
   const [first, second] = animals;
   const ready = first !== null && second !== null;
   const isLast = step === STEPS.length - 1;
+  const tips = useMemo(() => STEPS[step].tips.map((key) => t(key)), [step, t]);
 
   const goTo = (next: number) => {
     playSound('whoosh');
@@ -113,7 +118,7 @@ export function Creator({ initial, onLaunch }: CreatorProps) {
     <div className="mx-auto flex max-w-4xl flex-col gap-3 sm:gap-5">
       <SecretLabSign />
       {/* Progress: tap a done step to go back */}
-      <ol className="flex items-center justify-center gap-1 sm:gap-4" aria-label="שלבי היצירה">
+      <ol className="flex items-center justify-center gap-1 sm:gap-4" aria-label={t('creator.steps')}>
         {STEPS.map((s, i) => {
           const done = i < step;
           const current = i === step;
@@ -124,7 +129,7 @@ export function Creator({ initial, onLaunch }: CreatorProps) {
                 onClick={() => (done || (i > step && ready) ? goTo(i) : undefined)}
                 disabled={!done && !(i > step && ready)}
                 aria-current={current ? 'step' : undefined}
-                aria-label={`שלב ${i + 1}: ${s.title}`}
+                aria-label={t('creator.stepLabel', { n: i + 1, title: t(s.title) })}
                 className={`flex size-10 items-center justify-center rounded-full border-[3px] text-lg transition-all max-[359px]:size-9 max-[359px]:text-base sm:size-14 sm:text-2xl ${
                   current ? 'scale-110 border-lab-ink bg-lab-yellow shadow-pop-sm' : done ? 'border-lab-ink bg-lab-green' : 'border-lab-ink/20 bg-white opacity-60'
                 }`}
@@ -137,15 +142,15 @@ export function Creator({ initial, onLaunch }: CreatorProps) {
         })}
       </ol>
 
-      <LabGuide tips={STEPS[step].tips} />
+      <LabGuide tips={tips} />
 
       {/* overflow-x-clip (not hidden): the slide animation is clipped but sticky parts inside still stick. */}
       <section className="card-comic overflow-x-clip p-4 sm:p-6">
         <h2 className="font-display mb-3 text-center text-2xl font-black sm:mb-5 sm:text-4xl">
-          <span aria-hidden>{STEPS[step].emoji}</span> {STEPS[step].title}
+          <span aria-hidden>{STEPS[step].emoji}</span> {t(STEPS[step].title)}
         </h2>
         {step > 0 && first && second && (
-          <p className="-mt-1 mb-4 flex items-center justify-center gap-2 text-base font-bold text-lab-ink/80 sm:mb-5 sm:text-lg" aria-label={`הגיבור שלכם: ${first.nameHe} ו${second.nameHe}`}>
+          <p className="-mt-1 mb-4 flex items-center justify-center gap-2 text-base font-bold text-lab-ink/80 sm:mb-5 sm:text-lg" aria-label={t('creator.yourHero', { a: first.nameHe, b: second.nameHe })}>
             <span className="flex items-center gap-1 rounded-full bg-lab-mist px-3 py-1" aria-hidden>
               <span className="text-xl leading-none">{first.emoji}</span> {first.nameHe}
             </span>
@@ -180,7 +185,7 @@ export function Creator({ initial, onLaunch }: CreatorProps) {
                   options={visiblePowers()}
                   selected={powers}
                   onChange={setPowers}
-                  addPlaceholder="איזה כוח המצאתם?"
+                  addPlaceholder={t('creator.addPower')}
                   customEmoji="🌟"
                   max={MAX_PICKS}
                 />
@@ -193,13 +198,13 @@ export function Creator({ initial, onLaunch }: CreatorProps) {
                   options={visibleWear()}
                   selected={outfit}
                   onChange={setOutfit}
-                  addPlaceholder="מה עוד הוא לובש?"
+                  addPlaceholder={t('creator.addWear')}
                   customEmoji="🎁"
                   knownLabels={[...gearLabels, ...customGear]}
                   max={MAX_PICKS}
                 />
                 <div className="flex flex-col items-center gap-3 border-t-2 border-dashed border-lab-ink/15 pt-5">
-                  <p className="text-lg font-bold">🎨 צבעי התלבושת (עד 3)</p>
+                  <p className="text-lg font-bold">{t('creator.colors')}</p>
                   <ColorPicker selected={colors} onChange={setColors} />
                 </div>
               </>
@@ -214,7 +219,7 @@ export function Creator({ initial, onLaunch }: CreatorProps) {
                   if (added.length) setCustomGear((g) => [...g, ...added]);
                   setOutfit(next);
                 }}
-                addPlaceholder="איזה נשק או גאדג'ט המצאתם?"
+                addPlaceholder={t('creator.addGear')}
                 customEmoji="✨"
                 knownLabels={[...wearLabels, ...customWear]}
                 max={MAX_PICKS}
@@ -223,7 +228,7 @@ export function Creator({ initial, onLaunch }: CreatorProps) {
 
             {step === 4 && (
               <div className="flex flex-col items-center gap-4">
-                <p className="text-center text-lg text-lab-ink/70">אפשר לבחור עד {MAX_TRAITS} 😄</p>
+                <p className="text-center text-lg text-lab-ink/70">{t('creator.pickUpTo', { max: MAX_TRAITS })}</p>
                 <div className="grid w-full grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3">
                   {visiblePersonality().map((idea) => {
                     const chosen = traits.includes(idea);
@@ -238,7 +243,7 @@ export function Creator({ initial, onLaunch }: CreatorProps) {
                         disabled={full}
                         onClick={() => {
                           playSound(chosen ? 'unpop' : 'pop');
-                          setTraits(chosen ? traits.filter((t) => t !== idea) : [...traits, idea]);
+                          setTraits(chosen ? traits.filter((trait) => trait !== idea) : [...traits, idea]);
                         }}
                         whileTap={full ? undefined : { scale: 0.94 }}
                         className={`relative flex min-h-[64px] items-center gap-2 rounded-2xl border-[3px] px-3 text-start text-base font-bold transition-colors disabled:opacity-40 sm:text-lg ${
@@ -260,15 +265,15 @@ export function Creator({ initial, onLaunch }: CreatorProps) {
                 </div>
                 {customTraits.length > 0 && (
                   <div className="flex flex-wrap justify-center gap-2">
-                    {customTraits.map((t) => (
+                    {customTraits.map((trait) => (
                       <button
-                        key={t}
+                        key={trait}
                         type="button"
-                        onClick={() => setTraits(traits.filter((x) => x !== t))}
-                        aria-label={`להסיר את ${t}`}
+                        onClick={() => setTraits(traits.filter((x) => x !== trait))}
+                        aria-label={t('creator.removeItem', { label: trait })}
                         className="flex min-h-11 items-center gap-2 rounded-full border-[3px] border-lab-ink bg-lab-pink px-3 font-bold text-white"
                       >
-                        ✏️ {t} <span aria-hidden>✕</span>
+                        ✏️ {trait} <span aria-hidden>✕</span>
                       </button>
                     ))}
                   </div>
@@ -284,15 +289,15 @@ export function Creator({ initial, onLaunch }: CreatorProps) {
                 >
                   <input
                     className="input-kid text-center"
-                    placeholder="✏️ או כתבו אופי משלכם..."
+                    placeholder={t('creator.ownTrait')}
                     value={traitDraft}
                     maxLength={40}
                     onChange={(e) => setTraitDraft(e.target.value)}
-                    aria-label="אופי מיוחד משלכם"
+                    aria-label={t('creator.ownTraitLabel')}
                     disabled={traits.length >= MAX_TRAITS}
                   />
                   <button type="submit" disabled={!traitDraft.trim() || traits.length >= MAX_TRAITS} className="btn-3d shrink-0 bg-lab-green text-white">
-                    הוסף
+                    {t('creator.add')}
                   </button>
                 </form>
               </div>
@@ -303,15 +308,15 @@ export function Creator({ initial, onLaunch }: CreatorProps) {
                 <div className="mx-auto flex w-full max-w-xl flex-col gap-3 sm:flex-row">
                   <input
                     className="input-kid text-center text-xl"
-                    placeholder="איך קוראים לגיבור?"
+                    placeholder={t('creator.namePlaceholder')}
                     value={name}
                     maxLength={24}
                     onChange={(e) => setName(e.target.value)}
-                    aria-label="שם הגיבור"
+                    aria-label={t('creator.nameLabel')}
                   />
                   <Button3D variant="purple" onClick={suggest} className="shrink-0">
                     <Wand2 className="size-6" aria-hidden />
-                    הצע לי שם
+                    {t('creator.suggestName')}
                   </Button3D>
                 </div>
 
@@ -348,9 +353,9 @@ export function Creator({ initial, onLaunch }: CreatorProps) {
       {/* Navigation (RTL): "back" on the right, "next" on the left. Sticky: always reachable on phones too. */}
       <div className="sticky bottom-[max(0.5rem,env(safe-area-inset-bottom))] z-30 flex items-center justify-between gap-2 rounded-3xl bg-lab-night/85 p-2 shadow-soft backdrop-blur">
         {step > 0 ? (
-          <Button3D variant="white" onClick={() => goTo(step - 1)} aria-label="הקודם" className="px-3 sm:px-5">
+          <Button3D variant="white" onClick={() => goTo(step - 1)} aria-label={t('creator.back')} className="px-3 sm:px-5">
             <ArrowRight className="size-6 ltr:-scale-x-100" aria-hidden />
-            <span className="hidden sm:inline">הקודם</span>
+            <span className="hidden sm:inline">{t('creator.back')}</span>
           </Button3D>
         ) : (
           <span />
@@ -358,9 +363,9 @@ export function Creator({ initial, onLaunch }: CreatorProps) {
 
         {isLast ? (
           // Phones: the rocket + a small coin price; the label shows from sm up.
-          <Button3D variant="pink" size="lg" onClick={launch} disabled={!ready} aria-label="שגרו את הגיבור!" className="px-4 sm:px-6">
+          <Button3D variant="pink" size="lg" onClick={launch} disabled={!ready} aria-label={t('creator.launch')} className="px-4 sm:px-6">
             <Rocket className="size-6" aria-hidden />
-            <span className="hidden sm:inline">שגרו את הגיבור!</span>
+            <span className="hidden sm:inline">{t('creator.launch')}</span>
             {/* The price: a small coin on phones, "🪙 1" with text from sm up */}
             <span className="sm:hidden">
               <CreditCost pictures={1} compact />
@@ -375,10 +380,10 @@ export function Creator({ initial, onLaunch }: CreatorProps) {
             size="lg"
             onClick={() => goTo(step + 1)}
             disabled={step === 0 && !ready}
-            aria-label={step === 0 && !ready ? 'הבא – קודם בוחרים שתי חיות' : 'הבא'}
+            aria-label={step === 0 && !ready ? t('creator.nextNeedsAnimals') : t('creator.next')}
             className="gap-1.5 px-4 sm:gap-2 sm:px-6"
           >
-            הבא
+            {t('creator.next')}
             <ArrowLeft className="size-5 ltr:-scale-x-100 sm:size-6" aria-hidden />
           </Button3D>
         )}
