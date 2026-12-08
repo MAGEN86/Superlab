@@ -120,6 +120,7 @@ src/
     heroIntro.ts         🎬 a NEW hero's intro movie (5 s, no words in it, square canvas + synthesized music, obeys `sounds`): plays full
                          screen right after a hero is made / redrawn (HeroCard/HeroIntro, "דלגו ⏭️" to skip), THEN the card.
                          Play-only – no save / share / tile (the owner's decision). Skipped with prefers-reduced-motion.
+                         Local dev only: "🎬 פתיח (בדיקה מקומית)" on the card replays it for free (import.meta.env.DEV).
                          No AI, no credits.
     pwa.ts               registerServiceWorker (production build only) → public/sw.js: pages network-first with a Hebrew
                          offline screen, /assets + /icons cache-first, /api and other sites never touched

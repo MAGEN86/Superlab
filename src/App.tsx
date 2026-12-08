@@ -318,6 +318,8 @@ export default function App({ account }: AppProps = {}) {
               runGeneration(toDraft(view.hero), { id: mode === 'replace' ? view.hero.id : undefined, variant: view.hero.variant + 1 })
             }
             onEdit={(mode) => go({ name: 'create', draft: toDraft(view.hero), heroId: mode === 'replace' ? view.hero.id : undefined })}
+            // Local development only: watch the new-hero intro again without making (and paying for) a hero.
+            onPreviewIntro={import.meta.env.DEV ? () => setIntro(view.hero) : undefined}
           />
         )}
 

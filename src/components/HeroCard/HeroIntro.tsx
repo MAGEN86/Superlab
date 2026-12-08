@@ -48,7 +48,13 @@ export function HeroIntro({ hero, onDone }: { hero: Hero; onDone: () => void }) 
       aria-modal="true"
       aria-label={t('intro.label', { name: hero.name })}
     >
-      <canvas ref={canvasRef} className="aspect-square max-h-full w-auto max-w-full rounded-3xl" style={{ height: 'min(100%, 100vw - 1.5rem)' }} aria-hidden />
+      {/* Square, as big as fits the screen (width or height, whichever is smaller). */}
+      <canvas
+        ref={canvasRef}
+        className="rounded-3xl"
+        style={{ width: 'min(calc(100vw - 1.5rem), calc(100svh - 1.5rem))', height: 'min(calc(100vw - 1.5rem), calc(100svh - 1.5rem))' }}
+        aria-hidden
+      />
       <button
         type="button"
         onClick={() => skipRef.current?.abort()}

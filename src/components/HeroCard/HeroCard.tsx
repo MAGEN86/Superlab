@@ -27,6 +27,8 @@ interface HeroCardProps {
   /** 'replace' = new picture instead of the old one, 'copy' = keep the old hero and add a new one. */
   onRegenerate: (mode: KeepMode) => void;
   onEdit: (mode: KeepMode) => void;
+  /** Local development only: replay the new-hero intro movie on this hero (no AI, no cost). */
+  onPreviewIntro?: () => void;
 }
 
 export type KeepMode = 'replace' | 'copy';
@@ -45,7 +47,7 @@ const ACTIVITIES: readonly { id: HeroActivity; emoji: string; cls: string }[] = 
  * Hero reveal: the Hebrew name on top (never over the picture), a huge picture, then what to do next.
  * Heroes are saved automatically.
  */
-export function HeroCard({ hero, onActivity, onRegenerate, onEdit }: HeroCardProps) {
+export function HeroCard({ hero, onActivity, onRegenerate, onEdit, onPreviewIntro }: HeroCardProps) {
   const t = useT();
   const lang = useLang();
   const { features } = useAppConfig();
@@ -138,6 +140,12 @@ export function HeroCard({ hero, onActivity, onRegenerate, onEdit }: HeroCardPro
             {t('card.edit')}
           </Button3D>
           <ReportButton getReport={() => ({ what: 'hero', name: hero.name, image: hero.imageUrl })} />
+          {onPreviewIntro && (
+            // Developer tool – never on the published site, so not translated.
+            <Button3D variant="white" onClick={onPreviewIntro} className="border-dashed text-base">
+              🎬 פתיח (בדיקה מקומית)
+            </Button3D>
+          )}
         </div>
       </section>
 

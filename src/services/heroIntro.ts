@@ -1,7 +1,6 @@
 import { getLang, t } from '../i18n';
 import { animalName } from '../i18n/options';
 import type { Hero } from '../types/hero';
-import { loadImage } from './share';
 
 /**
  * 🎬 The hero's intro: a free 8-second square "movie" (no AI, no credits) that plays right after a hero is made,
@@ -248,13 +247,24 @@ function playMusic(ac: AudioContext, out: AudioNode) {
 
 /* ---------- playing ---------- */
 
+/**
+ * The hero picture, loaded straight from its data URL (JPEG or a demo SVG). Not via loadImage (share.ts): that turns
+ * it into a PNG file first, which took ~2 s of dark screen – the intro is only drawn, never exported.
+ */
+async function loadPicture(url: string): Promise<HTMLImageElement> {
+  const img = new Image();
+  img.src = url;
+  await img.decode();
+  return img;
+}
+
 /** Loads what the intro needs (the picture, the fonts). Rejects when the picture can't be loaded. */
 async function introAssets(hero: Hero): Promise<MovieAssets> {
   const lang = getLang();
   await Promise.all([document.fonts?.load('900 64px "Varela Round"'), document.fonts?.load('700 34px "Rubik"')]).catch(() => {});
   return {
     hero,
-    picture: await loadImage(hero.imageUrl),
+    picture: await loadPicture(hero.imageUrl),
     emojis: [hero.animals[0].emoji, hero.animals[1].emoji],
     name: hero.name,
     animalsLine: `${hero.animals[0].emoji} ${animalName(hero.animals[0], lang)}  ➕  ${hero.animals[1].emoji} ${animalName(hero.animals[1], lang)}`,
