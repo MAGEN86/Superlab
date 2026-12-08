@@ -74,6 +74,28 @@ Vercel → הפרויקט → **Settings → Environment Variables**. **מוחק
 
 אחרי השמירה: **Deployments → … → Redeploy**.
 
+## שלב 4ב – קניית קרדיטים ב-Google Play (גרסה 4 של האפליקציה)
+בלי השלב הזה כפתור "🛒 לקנות קרדיטים" פשוט לא מופיע (והשרת מחזיר 503 לקנייה).
+1. **Play Console → מונטיזציה → מוצרים → מוצרים מתוך האפליקציה** – יוצרים ארבעה מוצרים, מזהים **בדיוק** כך:
+   `credits_5` (₪4.90), `credits_12` (₪9.90), `credits_25` (₪17.90), `credits_50` (₪29.90) – ומפעילים אותם.
+   (המזהים והכמויות נעולים בקוד: `src/data/creditPacks.ts` ו-`CREDIT_PACKS` ב-`api/lab.ts` – בדיקה מוודאת שהם זהים.)
+2. **Google Cloud Console** (אותו פרויקט של Play) → IAM → Service Accounts → **Create** (שם לדוגמה `play-billing`) →
+   Keys → Add key → **JSON** – נשמר קובץ. ⚠️ לא להכניס אותו לריפו.
+3. מפעילים בפרויקט את **Google Play Android Developer API**.
+4. **Play Console → משתמשים והרשאות → הזמנת משתמשים** – כתובת ה-service account, הרשאות לאפליקציה:
+   "צפייה בנתונים פיננסיים" + "ניהול הזמנות ומינויים".
+5. ב-PowerShell הופכים את קובץ ה-JSON ל-base64 ומעתיקים:
+   ```powershell
+   [Convert]::ToBase64String([IO.File]::ReadAllBytes("C:\path\to\key.json")) | Set-Clipboard
+   ```
+6. Vercel → Environment Variables: `GOOGLE_PLAY_SERVICE_ACCOUNT` = התוצאה ⚠️ (לא חובה: `PLAY_PACKAGE_NAME`,
+   ברירת מחדל `com.magen86.superlab`) → Redeploy.
+7. **Play Console → הגדרות → בדיקת רישיונות** – מוסיפים את המייל שלכם: קניות שלכם יהיו קניות בדיקה (לא מחויבות),
+   מסומנות 🧪 בטלגרם ובלשונית "🛒 קניות" בדף הניהול.
+
+השרת מאמת כל קנייה מול Google, מוסיף את הקרדיטים פעם אחת בלבד (טבלת `purchases`, token ייחודי), ואז
+מאשר (acknowledge) ו"צורך" (consume) אותה – קנייה שלא אושרה תוך 3 ימים מוחזרת אוטומטית ע"י Google.
+
 ## שלב 5 – תקרת תקציב ב-Google (מומלץ מאוד)
 [console.cloud.google.com](https://console.cloud.google.com) → **Billing → Budgets & alerts → Create budget** – למשל 5$ לחודש עם התראות.
 

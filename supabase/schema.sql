@@ -385,3 +385,44 @@ revoke all on function public.note_credit_gift(uuid, integer) from public, anon,
 revoke all on function public.seen_credit_gift(uuid, integer) from public, anon, authenticated;
 grant execute on function public.note_credit_gift(uuid, integer) to service_role;
 grant execute on function public.seen_credit_gift(uuid, integer) to service_role;
+
+-- ===================== 🛒 Credit purchases (Google Play Billing, the Play app only) =====================
+-- One row per Google Play purchase token. The server verifies the purchase with Google first, then
+-- record_purchase adds the credits – once: the same token never pays twice (unique). Kept when an account is
+-- deleted (user_id → null, no email here) as a sales record. Server only (service role). Safe to run again.
+create table if not exists public.purchases (
+  id bigint generated always as identity primary key,
+  user_id uuid references auth.users (id) on delete set null,
+  purchase_token text not null unique,
+  order_id text,
+  product_id text not null,
+  credits integer not null,
+  test boolean not null default false,
+  created_at timestamptz not null default now()
+);
+create index if not exists purchases_created_idx on public.purchases (created_at desc);
+create index if not exists purchases_user_idx on public.purchases (user_id, created_at desc);
+alter table public.purchases enable row level security;
+
+-- Record a verified purchase and add its credits (atomic). Returns the new balance,
+-- -2 = this purchase token was already recorded (nothing added), -1 = no such user.
+create or replace function public.record_purchase(uid uuid, token text, order_ref text, product text, amount integer, is_test boolean)
+returns integer language plpgsql security definer set search_path = public as $$
+declare balance integer;
+begin
+  if not exists (select 1 from public.profiles where id = uid) then
+    return -1;
+  end if;
+  insert into public.purchases (user_id, purchase_token, order_id, product_id, credits, test)
+  values (uid, token, order_ref, product, greatest(0, amount), is_test)
+  on conflict (purchase_token) do nothing;
+  if not found then
+    return -2;
+  end if;
+  update public.profiles set credits = credits + greatest(0, amount) where id = uid returning credits into balance;
+  return coalesce(balance, -1);
+end;
+$$;
+
+revoke all on function public.record_purchase(uuid, text, text, text, integer, boolean) from public, anon, authenticated;
+grant execute on function public.record_purchase(uuid, text, text, text, integer, boolean) to service_role;

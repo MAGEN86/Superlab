@@ -1,5 +1,7 @@
+import { createVerify, generateKeyPairSync } from 'node:crypto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { allowedModels, approveSignature, creditSignature, escapeHtml, funnelCounts, handleLab, isGoogleAccountProblem, resetLabState, sanitizeConfig, type LabEnv } from '../lab.ts';
+import { CREDIT_PACKS as APP_PACKS } from '../../src/data/creditPacks.ts';
+import { allowedModels, approveSignature, CREDIT_PACKS, creditSignature, escapeHtml, funnelCounts, handleLab, playServiceAccount, isGoogleAccountProblem, resetLabState, sanitizeConfig, type LabEnv } from '../lab.ts';
 
 const ENV: LabEnv = {
   GEMINI_API_KEY: 'gemini-secret',
@@ -27,6 +29,12 @@ interface FakeDb {
   failGoogle?: 'error' | 'db';
   /** Google answers with this error instead (e.g. out of budget). */
   googleReply?: { status: number; body: string };
+  /** Google Play: purchases by token, calls to it, the recorded purchases (unique tokens). */
+  play?: Record<string, { purchaseState?: number; acknowledgementState?: number; consumptionState?: number; orderId?: string; purchaseType?: number }>;
+  playCalls?: string[];
+  purchases?: { uid: string; token: string; product: string; amount: number; is_test: boolean }[];
+  /** The last JWT sent for a Play access token. */
+  playJwt?: string;
 }
 
 /** Fake Supabase + Telegram + Google behind one fetch. */
@@ -130,6 +138,28 @@ function fakeServices(db: FakeDb) {
       const photo = form.get('photo') as File;
       db.photos.push({ caption: String(form.get('caption')), type: photo.type, size: photo.size });
       return Response.json({ ok: true });
+    }
+    if (url === 'https://oauth2.googleapis.com/token') {
+      db.playJwt = new URLSearchParams(init?.body as string).get('assertion') ?? '';
+      return Response.json({ access_token: 'play-access', expires_in: 3600 });
+    }
+    if (url.startsWith('https://androidpublisher.googleapis.com/')) {
+      expect(headers.Authorization).toBe('Bearer play-access');
+      (db.playCalls ??= []).push(`${init?.method ?? 'GET'} ${url.split('/tokens/')[1]}`);
+      if (init?.method === 'POST') return new Response(null, { status: 204 });
+      const token = decodeURIComponent(url.split('/tokens/')[1]);
+      const found = db.play?.[token];
+      return found ? Response.json(found) : new Response('{}', { status: 404 });
+    }
+    if (url === 'https://db.test/rest/v1/rpc/record_purchase') {
+      const args = JSON.parse(init?.body as string) as { uid: string; token: string; product: string; amount: number; is_test: boolean };
+      const p = db.profiles[args.uid];
+      if (!p) return Response.json(-1);
+      db.purchases ??= [];
+      if (db.purchases.some((x) => x.token === args.token)) return Response.json(-2);
+      db.purchases.push(args);
+      p.credits = (p.credits ?? 0) + args.amount;
+      return Response.json(p.credits);
     }
     if (url.startsWith('https://generativelanguage.googleapis.com/')) {
       expect(headers['x-goog-api-key']).toBe('gemini-secret');
@@ -764,5 +794,80 @@ describe('lab server – 🐞 app errors and wizard drop-off', () => {
     expect(counts[0]).toEqual({ step: 'open', users: 2 });
     expect(counts[1]).toEqual({ step: 'creator-1', users: 1 });
     expect(counts.at(-1)).toEqual({ step: 'story-made', users: 0 });
+  });
+});
+
+describe('lab server – 🛒 Google Play credit purchases', () => {
+  const keys = generateKeyPairSync('rsa', { modulusLength: 2048 });
+  const account = { client_email: 'lab@project.iam.gserviceaccount.com', private_key: keys.privateKey.export({ type: 'pkcs8', format: 'pem' }).toString() };
+  const PLAY_ENV: LabEnv = { ...ENV, GOOGLE_PLAY_SERVICE_ACCOUNT: JSON.stringify(account) };
+  const TOKEN = 'play-token-abcdef123456';
+  const buy = (body: unknown, env: LabEnv = PLAY_ENV, token = 'kid-token') =>
+    handleLab(req('/api/lab?action=purchase', { method: 'POST', token, body: JSON.stringify(body) }), env, deps);
+
+  beforeEach(() => {
+    db.profiles['kid-1'].approved = true;
+    db.play = { [TOKEN]: { purchaseState: 0, acknowledgementState: 0, consumptionState: 0, orderId: 'GPA.1234' } };
+  });
+
+  it('the packs are 5 / 12 / 25 / 50 credits', () => {
+    expect(CREDIT_PACKS).toEqual({ credits_5: 5, credits_12: 12, credits_25: 25, credits_50: 50 });
+  });
+
+  it('the app sells exactly the packs the server knows', () => {
+    expect(Object.fromEntries(APP_PACKS.map((p) => [p.id, p.credits]))).toEqual(CREDIT_PACKS);
+  });
+
+  it('the service account is read as JSON or base64, and signs a valid JWT', async () => {
+    expect(playServiceAccount(PLAY_ENV)?.client_email).toBe(account.client_email);
+    expect(playServiceAccount({ GOOGLE_PLAY_SERVICE_ACCOUNT: Buffer.from(JSON.stringify(account)).toString('base64') })?.client_email).toBe(account.client_email);
+    expect(playServiceAccount({ GOOGLE_PLAY_SERVICE_ACCOUNT: 'nonsense' })).toBeNull();
+
+    await buy({ productId: 'credits_12', purchaseToken: TOKEN });
+    const [head, claims, sig] = (db.playJwt ?? '').split('.');
+    expect(JSON.parse(Buffer.from(claims, 'base64url').toString())).toMatchObject({ iss: account.client_email, scope: 'https://www.googleapis.com/auth/androidpublisher' });
+    expect(createVerify('RSA-SHA256').update(`${head}.${claims}`).verify(keys.publicKey, sig, 'base64url')).toBe(true);
+  });
+
+  it('a verified purchase adds the credits once, consumes it at Google and tells the owner', async () => {
+    const res = await buy({ productId: 'credits_12', purchaseToken: TOKEN });
+    expect(await res.json()).toEqual({ credits: 22, added: 12 });
+    expect(db.profiles['kid-1'].credits).toBe(22);
+    expect(db.playCalls).toEqual([`GET ${TOKEN}`, `POST ${TOKEN}:acknowledge`, `POST ${TOKEN}:consume`]);
+    expect(db.activity.at(-1)).toMatchObject({ kind: 'purchase' });
+    expect(db.telegram.at(-1)?.text).toContain('🛒');
+    expect(db.telegram.at(-1)?.text).toContain('12 קרדיטים');
+
+    // The same purchase again (the app retries): nothing more is added.
+    const again = await buy({ productId: 'credits_12', purchaseToken: TOKEN });
+    expect(await again.json()).toEqual({ credits: 22, added: 0, already: true });
+    expect(db.profiles['kid-1'].credits).toBe(22);
+    expect(db.purchases).toHaveLength(1);
+  });
+
+  it('a test purchase is marked as a test', async () => {
+    db.play![TOKEN].purchaseType = 0;
+    await buy({ productId: 'credits_5', purchaseToken: TOKEN });
+    expect(db.purchases?.[0].is_test).toBe(true);
+    expect(db.telegram.at(-1)?.text).toContain('🧪');
+  });
+
+  it('refuses unknown products, fake tokens, pending / canceled purchases and signed-out users', async () => {
+    expect((await buy({ productId: 'credits_9999', purchaseToken: TOKEN })).status).toBe(400);
+    expect((await buy({ productId: 'credits_5', purchaseToken: 'made-up-token-000' })).status).toBe(400);
+    db.play![TOKEN].purchaseState = 2;
+    expect(await (await buy({ productId: 'credits_5', purchaseToken: TOKEN })).json()).toEqual({ error: 'pending' });
+    db.play![TOKEN].purchaseState = 1;
+    expect((await buy({ productId: 'credits_5', purchaseToken: TOKEN })).status).toBe(409);
+    expect((await buy({ productId: 'credits_5', purchaseToken: TOKEN }, PLAY_ENV, 'nobody')).status).toBe(401);
+    expect(db.profiles['kid-1'].credits).toBe(10);
+  });
+
+  it('without a service account: no buying, and config says billing is off', async () => {
+    expect((await buy({ productId: 'credits_5', purchaseToken: TOKEN }, ENV)).status).toBe(503);
+    const off = (await (await handleLab(req('/api/lab?action=config', { token: 'kid-token' }), ENV, deps)).json()) as { billing: boolean };
+    expect(off.billing).toBe(false);
+    const on = (await (await handleLab(req('/api/lab?action=config', { token: 'kid-token' }), PLAY_ENV, deps)).json()) as { billing: boolean };
+    expect(on.billing).toBe(true);
   });
 });

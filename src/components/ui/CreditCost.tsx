@@ -4,6 +4,7 @@ import { useAppConfig, useCredits } from '../../hooks/useAppConfig';
 import { requestMoreCredits, type CreditRequestResult } from '../../services/appConfig';
 import { useT } from '../../hooks/useLang';
 import { useParentGate } from '../../hooks/useParentGate';
+import { BuyCreditsButton } from './BuyCredits';
 
 /**
  * "🪙 5" next to a button that draws AI pictures. Red with "חסרים 2" when the balance is not enough
@@ -85,6 +86,8 @@ export function NoCreditsNotice({ missing, onClose }: { missing: number; onClose
     >
       <p className="text-lg font-black">{missing === 1 ? t('credits.missingOne') : t('credits.missingMany', { missing })}</p>
       <p className="text-sm text-lab-ink/70">{t('credits.whyAsk')}</p>
+      {/* The Play app: buy (a grown-up, behind the parent gate); everywhere: ask the lab manager. */}
+      <BuyCreditsButton />
       <RequestCreditsButton />
       {onClose && (
         <button type="button" onClick={onClose} className="min-h-11 text-sm font-bold text-lab-ink/60 underline">
@@ -140,6 +143,7 @@ export function CreditBalance() {
           >
             <p className="font-display text-2xl font-black">{t('credits.balance', { credits })}</p>
             <p className="text-sm text-lab-ink/70">{t('credits.prices')}</p>
+            <BuyCreditsButton />
             <RequestCreditsButton />
           </motion.div>
         )}

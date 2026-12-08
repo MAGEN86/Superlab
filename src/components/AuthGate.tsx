@@ -1,3 +1,4 @@
+import { restorePurchases } from '../services/billing';
 import { motion } from 'framer-motion';
 import { LogOut, RefreshCw } from 'lucide-react';
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
@@ -200,7 +201,11 @@ export function AuthGate() {
       return;
     }
     let alive = true;
-    void Promise.allSettled([openUserData(approvedId), loadAppConfig()]).finally(() => alive && setReadyUser(approvedId));
+    void Promise.allSettled([openUserData(approvedId), loadAppConfig()]).finally(() => {
+      if (alive) setReadyUser(approvedId);
+      // 🛒 Credits paid for but never received (the app closed mid-purchase…) are added now.
+      void restorePurchases();
+    });
     return () => {
       alive = false;
     };

@@ -13,6 +13,8 @@ let config: AppConfig = DEFAULT_APP_CONFIG;
 let admin = false;
 /** The signed-in user's credits; null = credits are not used here (no accounts / local development). */
 let credits: number | null = null;
+/** The server can verify Google Play purchases (the Play app may show "🛒 buy credits"). */
+let billing = false;
 /** Credits the owner gave that the "🎉 קיבלתם N קרדיטים!" notice is showing now (0 = no notice). */
 let giftNotice = 0;
 const listeners = new Set<() => void>();
@@ -77,8 +79,9 @@ export async function loadAppConfig(): Promise<void> {
   try {
     const res = await fetch(`${LAB_API}?action=config`, { headers: authHeaders() });
     if (!res.ok) return;
-    const data = (await res.json()) as { config?: unknown; admin?: boolean; credits?: number | null; gift?: unknown };
+    const data = (await res.json()) as { config?: unknown; admin?: boolean; credits?: number | null; gift?: unknown; billing?: unknown };
     admin = Boolean(data.admin);
+    billing = data.billing === true;
     credits = typeof data.credits === 'number' ? data.credits : null;
     setConfig(normalizeConfig(data.config));
     if (credits !== null) receiveGift(data.gift);
@@ -92,6 +95,14 @@ export const appConfig = (): AppConfig => config;
 /* ---------- credits (charged by the server: every AI picture costs config.credits.perImage) ---------- */
 
 export const currentCredits = (): number | null => credits;
+
+/** The server is set up to check Google Play purchases. */
+export const serverBilling = (): boolean => billing;
+
+/** A new balance the server sent (after a purchase). */
+export function setBalance(next: number): void {
+  setCredits(next);
+}
 
 /** Credits for this many AI pictures (0 when pictures are free). */
 export const priceOf = (pictures: number): number => Math.max(0, pictures) * config.credits.perImage;
@@ -215,6 +226,16 @@ export interface ActivityRow {
   created_at: string;
 }
 
+export interface PurchaseRow {
+  id: number;
+  user_id: string | null;
+  product_id: string;
+  credits: number;
+  test: boolean;
+  order_id: string | null;
+  created_at: string;
+}
+
 export interface AdminUserData {
   heroes: { data: Hero; updated_at: string }[];
   stories: { id: string; hero_id: string; updated_at: string; title: string | null }[];
@@ -241,6 +262,7 @@ export const adminApi = {
     }),
   user: (user: string, offset = 0) => adminFetch<AdminUserData>('admin-user', { user, offset: String(offset) }),
   story: (id: string) => adminFetch<{ story: Story }>('admin-story', { id }),
+  purchases: () => adminFetch<{ rows: PurchaseRow[] }>('admin-purchases'),
   /** How many different users reached each step (open → wizard → hero → story) in the last `days` days. */
   funnel: (days: number) => adminFetch<{ days: number; steps: { step: string; users: number }[] }>('admin-funnel', { days: String(days) }),
   coloring: (user: string, hero: string) => adminFetch<{ url: string }>('admin-coloring', { user, hero }),

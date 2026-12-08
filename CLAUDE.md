@@ -184,6 +184,8 @@ android/                Google Play app = TWA of the live site https://superlab-
                          the upload-key password; the keystore lives OUTSIDE the repo in C:/Users/APTDM/superlab-android-key).
                          Bump appVersionCode for every upload. Display = fullscreen-sticky (DISPLAY_MODE sticky-immersive in
                          AndroidManifest: no status / navigation bars; a swipe shows them briefly). Build output, *.aab / *.apk and keys are gitignored.
+                         Version 4 (1.0.3) = Play Billing (`features.playBilling` + `enableNotifications: true`, which Bubblewrap requires for it):
+                         billing library, PaymentActivity / PaymentService, DigitalGoodsRequestHandler in DelegationService.
 store/ (gitignored)      Google Play assets per language: store/he + store/en – the same six 1080×1920 phone screenshots
                          (01 card, 02 book, 03 coloring, 04 animals, 05 powers, 06 name & style – the same Lion-Eagle hero, book
                          and pictures in both) + feature-graphic.png 1024×500. Made with headless Chrome (puppeteer-core) at
@@ -227,6 +229,14 @@ Tests live next to the code they test as `*.test.ts(x)`.
   Telegram to the owner with +5 / +14 / +30 buttons (`grant-credits`, HMAC-signed, valid once per request: an atomic
   claim (PATCH only while `credit_request_at` still holds the request time) – a double-loaded link never adds twice) via
   `profiles.credit_request_at`; at most one request an hour.
+  BUYING CREDITS (Google Play Billing, only inside the Play app – TWA v4+): packs `src/data/creditPacks.ts` = `CREDIT_PACKS` in
+  api/lab.ts (credits_5 / 12 / 25 / 50, a test keeps them equal; prices come from Google). services/billing.ts: Digital Goods API
+  + Payment Request (`https://play.google.com/billing`); `canBuyCredits()` = inside the TWA AND config `billing` (the server has
+  `GOOGLE_PLAY_SERVICE_ACCOUNT`). ui/BuyCredits ("🛒 לקנות קרדיטים", behind the PARENT GATE) sits before "🙋 לבקש" in
+  NoCreditsNotice and the balance popover. `purchase` action: verify the token with the Play Developer API (service-account
+  JWT), `record_purchase` (table `purchases`, unique token → credits added ONCE; -2 = already), then acknowledge + consume;
+  Telegram "🛒" (license-tester buys marked 🧪). AuthGate calls `restorePurchases()` after sign-in (a purchase whose server call
+  was lost is granted then). Admin tab "🛒 קניות" (PurchasesPanel, `admin-purchases`; net ≈ price / 1.18 × 0.85). Setup: DEPLOY.md.
   OWNER GIFT NOTICE: every owner grant (admin page add / set UP – only the added part, never the owner's own balance –
   and the Telegram buttons) is noted on the profile (`note_credit_gift` → `profiles.credit_gift`, deploy-safe: failures
   ignored). `config` / `credits` return it as `gift`; the app (`receiveGift` in appConfig.ts) shows the big

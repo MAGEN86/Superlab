@@ -15,6 +15,7 @@ export const KIND_LABELS: Record<string, { emoji: string; label: string }> = {
   credits: { emoji: '🪙', label: 'קרדיטים' },
   report: { emoji: '🚩', label: 'דיווח על תוכן' },
   'client-error': { emoji: '🐞', label: 'תקלה באפליקציה' },
+  purchase: { emoji: '🛒', label: 'קניית קרדיטים' },
 };
 
 export const kindLabel = (kind: string) => KIND_LABELS[kind] ?? { emoji: '•', label: kind };
@@ -105,4 +106,33 @@ export function funnelRows(steps: readonly { step: string; users: number }[]): {
   });
   const worst = rows.reduce<FunnelRow | null>((w, r) => (r.drop > 0 && (!w || r.drop > w.drop) ? r : w), null);
   return { rows, worst: worst?.step ?? null };
+}
+
+/* ---------- 🛒 purchases (PurchasesPanel) ---------- */
+
+/** The prices decided for the packs (₪, before Google's 15% and VAT) – for an ESTIMATE only; Play Console is the truth. */
+export const PACK_PRICES: Record<string, number> = { credits_5: 4.9, credits_12: 9.9, credits_25: 17.9, credits_50: 29.9 };
+
+export interface PurchaseTotals {
+  count: number;
+  credits: number;
+  /** Estimated ₪ paid by parents (list price). */
+  gross: number;
+  /** Estimated ₪ left after VAT (18%) and Google's 15%. */
+  net: number;
+  tests: number;
+}
+
+/** Totals of real purchases (test purchases counted apart), optionally since a date. Pure, tested. */
+export function purchaseTotals(rows: readonly { product_id: string; credits: number; test: boolean; created_at: string }[], since?: Date): PurchaseTotals {
+  const inRange = rows.filter((r) => !since || new Date(r.created_at) >= since);
+  const real = inRange.filter((r) => !r.test);
+  const gross = real.reduce((sum, r) => sum + (PACK_PRICES[r.product_id] ?? 0), 0);
+  return {
+    count: real.length,
+    credits: real.reduce((sum, r) => sum + r.credits, 0),
+    gross: Math.round(gross * 100) / 100,
+    net: Math.round((gross / 1.18) * 0.85 * 100) / 100,
+    tests: inRange.length - real.length,
+  };
 }

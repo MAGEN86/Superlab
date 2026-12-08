@@ -1,4 +1,4 @@
-import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, createSign, timingSafeEqual } from 'node:crypto';
 
 /**
  * The lab's server (one Vercel Function, /api/lab). Secrets live ONLY here.
@@ -21,12 +21,15 @@ import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
  *  POST /api/lab?action=request-credits              → "I need more credits": Telegram to the owner with +5 / +14 / +30
  *                                                      buttons (once an hour per user)
  *  GET  /api/lab?action=grant-credits&user&amount&t&sig → the owner's Telegram button (signed, works once per request)
+ *  POST /api/lab?action=purchase {productId, purchaseToken} → 🛒 a Google Play credit purchase (the Play app): verified
+ *                                                      with Google, recorded once (record_purchase), credits added,
+ *                                                      consumed at Google, Telegram to the owner → { credits, added }
  *  POST /api/lab?action=client-error                 → 🐞 an error in the app: logged + a Telegram alert to the owner
  *                                                      (10 an hour per user; the same error alerts at most once an hour)
  *  POST /api/lab?action=funnel {step}                → a step the child reached (wizard drop-off stats on the admin page;
  *                                                      once per user + step per 30 min; the owner's own steps are skipped)
  *  admin-* actions                                   → the owner's admin page (ADMIN_EMAIL only, checked on every call):
- *       GET admin-overview / admin-activity / admin-user / admin-story / admin-coloring / admin-funnel,
+ *       GET admin-overview / admin-activity / admin-user / admin-story / admin-coloring / admin-funnel / admin-purchases,
  *       POST admin-config (save settings + content) / admin-access (approve or block a user) /
  *       admin-credits (add / remove / set a user's credits – the owner's own too)
  *
@@ -49,6 +52,8 @@ import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
  *
  * Environment: GEMINI_API_KEY, SUPABASE_URL (or VITE_SUPABASE_URL), SUPABASE_SERVICE_ROLE_KEY,
  * TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID, APPROVE_SECRET, ADMIN_EMAIL (auto-approved),
+ * GOOGLE_PLAY_SERVICE_ACCOUNT (the service account's JSON key, plain or base64 – lets the server check Play purchases;
+ * without it the app shows no "buy" button), optional PLAY_PACKAGE_NAME (com.magen86.superlab),
  * optional GEMINI_ALLOWED_MODELS, MAX_REQUESTS_PER_MINUTE (30), MAX_IMAGES_PER_DAY (40 per user – the admin page
  * can change both).
  *
@@ -513,6 +518,8 @@ export function resetLabState(): void {
   creationNotices.story.clear();
   reportHits.clear();
   errorHits.clear();
+  purchaseHits.clear();
+  playToken = null;
   errorAlerts.clear();
   errorAlertDay = { day: '', count: 0 };
   funnelSeen.clear();
@@ -720,7 +727,8 @@ async function getConfig(request: Request, env: LabEnv, deps: LabDeps): Promise<
   if (user) await giveWelcomeCredits(user, config, env, deps);
   if (user) await noteVisit(user, env, deps);
   const state = user ? await creditState(user, env, deps) : { credits: null, gift: 0 };
-  return json(200, { config, admin: isAdminUser(user, env), credits: state.credits, gift: state.gift });
+  // billing: the server can verify Google Play purchases – only then does the Play app show "🛒 buy credits".
+  return json(200, { config, admin: isAdminUser(user, env), credits: state.credits, gift: state.gift, billing: Boolean(user && playServiceAccount(env)) });
 }
 
 const VISIT_EVERY_MS = 30 * 60_000;
@@ -859,6 +867,133 @@ ${what}${name ? `: ${name}` : ''}${page ? ` · עמוד ${page}` : ''}
   const sent = photo ? await sendTelegramPhoto(env, deps, photo, caption) : await sendTelegram(env, deps, caption);
   if (user) await logActivity(env, deps, user.id, 'report', `🚩 ${what}${name ? ` · ${name}` : ''} · ${reason}`);
   return json(200, { sent });
+}
+
+/* ---------- 🛒 credit purchases (Google Play Billing) ---------- */
+
+/** Google Play product id → credits. The same ids as src/data/creditPacks.ts (a test keeps them in step). */
+export const CREDIT_PACKS: Record<string, number> = { credits_5: 5, credits_12: 12, credits_25: 25, credits_50: 50 };
+
+interface PlayServiceAccount {
+  client_email: string;
+  private_key: string;
+}
+
+/** GOOGLE_PLAY_SERVICE_ACCOUNT: the JSON key file's text, or the same in base64 (easier to paste into Vercel). */
+export function playServiceAccount(env: LabEnv): PlayServiceAccount | null {
+  const raw = env.GOOGLE_PLAY_SERVICE_ACCOUNT?.trim();
+  if (!raw) return null;
+  for (const text of [raw, Buffer.from(raw, 'base64').toString('utf8')]) {
+    try {
+      const parsed = JSON.parse(text) as Partial<PlayServiceAccount>;
+      if (typeof parsed.client_email === 'string' && typeof parsed.private_key === 'string') {
+        return { client_email: parsed.client_email, private_key: parsed.private_key };
+      }
+    } catch {
+      // try the next form
+    }
+  }
+  return null;
+}
+
+let playToken: { value: string; exp: number } | null = null;
+const purchaseHits = new Map<string, number[]>();
+
+/** An OAuth access token for the Google Play Developer API (a signed JWT → oauth2.googleapis.com). Cached ~1 hour. */
+async function playAccessToken(env: LabEnv, deps: LabDeps): Promise<string | null> {
+  if (playToken && playToken.exp > deps.now() + 60_000) return playToken.value;
+  const account = playServiceAccount(env);
+  if (!account) return null;
+  const now = Math.floor(deps.now() / 1000);
+  const part = (value: object) => Buffer.from(JSON.stringify(value)).toString('base64url');
+  const unsigned = `${part({ alg: 'RS256', typ: 'JWT' })}.${part({
+    iss: account.client_email,
+    scope: 'https://www.googleapis.com/auth/androidpublisher',
+    aud: 'https://oauth2.googleapis.com/token',
+    iat: now,
+    exp: now + 3600,
+  })}`;
+  const signature = createSign('RSA-SHA256').update(unsigned).sign(account.private_key.replace(/\\n/g, '\n'), 'base64url');
+  const res = await deps.fetch('https://oauth2.googleapis.com/token', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion: `${unsigned}.${signature}` }).toString(),
+  });
+  if (!res.ok) return null;
+  const data = (await res.json()) as { access_token?: string; expires_in?: number };
+  if (!data.access_token) return null;
+  playToken = { value: data.access_token, exp: deps.now() + (data.expires_in ?? 3600) * 1000 };
+  return playToken.value;
+}
+
+interface PlayPurchase {
+  /** 0 = purchased, 1 = canceled, 2 = pending (e.g. cash payment not done yet). */
+  purchaseState?: number;
+  /** 0 = not acknowledged yet (Google refunds after 3 days unless acknowledged / consumed). */
+  acknowledgementState?: number;
+  consumptionState?: number;
+  orderId?: string;
+  /** 0 = a license tester's test purchase (absent for real money). */
+  purchaseType?: number;
+}
+
+/**
+ * 🛒 The Play app bought credits: check the purchase with Google, add the credits once (the database refuses a
+ * token it has seen), then consume it at Google (so the pack can be bought again and is never auto-refunded).
+ * Sending the same purchase again is safe: { already: true } and the current balance.
+ */
+async function purchase(request: Request, env: LabEnv, deps: LabDeps): Promise<Response> {
+  const user = await sessionUser(request, env, deps);
+  if (!user) return json(401, { error: 'sign in first' });
+  const now = deps.now();
+  const recent = (purchaseHits.get(user.id) ?? []).filter((t) => now - t < 60 * 60_000);
+  if (recent.length >= 30) return json(429, { error: 'too many' });
+  purchaseHits.set(user.id, [...recent, now]);
+
+  const body = await readJsonBody(request);
+  const productId = String(body?.productId ?? '');
+  const token = typeof body?.purchaseToken === 'string' ? body.purchaseToken : '';
+  const credits = CREDIT_PACKS[productId];
+  if (!credits || !/^[\w.\-:]{10,1000}$/.test(token)) return json(400, { error: 'unknown product or token' });
+
+  const access = await playAccessToken(env, deps);
+  if (!access) return json(503, { error: 'billing is not set up' });
+  const pkg = env.PLAY_PACKAGE_NAME || 'com.magen86.superlab';
+  const base = `https://androidpublisher.googleapis.com/androidpublisher/v3/applications/${encodeURIComponent(pkg)}/purchases/products/${encodeURIComponent(productId)}/tokens/${encodeURIComponent(token)}`;
+  const auth = { Authorization: `Bearer ${access}` };
+  const check = await deps.fetch(base, { headers: auth });
+  if (check.status === 400 || check.status === 404 || check.status === 410) return json(400, { error: 'not a purchase' });
+  if (!check.ok) return json(502, { error: 'Google did not answer' });
+  const info = (await check.json()) as PlayPurchase;
+  if (info.purchaseState !== 0) return json(409, { error: info.purchaseState === 2 ? 'pending' : 'canceled' });
+  const test = info.purchaseType === 0;
+
+  const balance = await rpcNumber(env, deps, 'record_purchase', {
+    uid: user.id,
+    token,
+    order_ref: info.orderId ?? null,
+    product: productId,
+    amount: credits,
+    is_test: test,
+  });
+  if (balance === null) return json(502, { error: 'could not save the purchase' });
+  if (balance === -1) return json(404, { error: 'no such user' });
+
+  // Done at Google (best effort – a failure here is retried when the app sends the purchase again).
+  if (info.acknowledgementState === 0) await deps.fetch(`${base}:acknowledge`, { method: 'POST', headers: auth }).catch(() => null);
+  if (info.consumptionState !== 1) await deps.fetch(`${base}:consume`, { method: 'POST', headers: auth }).catch(() => null);
+
+  if (balance === -2) {
+    const state = await creditState(user, env, deps);
+    return json(200, { credits: state.credits, added: 0, already: true });
+  }
+  await logActivity(env, deps, user.id, 'purchase', `🛒 ${productId} · +${credits}${test ? ' · 🧪 בדיקה' : ''} · יתרה ${balance}`);
+  await sendTelegram(
+    env,
+    deps,
+    `🛒 קנייה${test ? ' (🧪 קניית בדיקה – בלי כסף)' : '!'}\n${user.name} קנה/תה ${credits} קרדיטים (${productId})\n✉️ ${user.email}\n🪙 יתרה: ${balance}${info.orderId ? `\n🧾 ${info.orderId}` : ''}`,
+  );
+  return json(200, { credits: balance, added: credits });
 }
 
 /* ---------- 🐞 errors in the app + wizard drop-off ---------- */
@@ -1122,6 +1257,11 @@ async function adminAction(action: string, request: Request, env: LabEnv, deps: 
     return json(200, { rows });
   }
 
+  if (request.method === 'GET' && action === 'admin-purchases') {
+    const rows = await restJson(env, deps, 'purchases?select=id,user_id,product_id,credits,test,order_id,created_at&order=id.desc&limit=300');
+    return json(200, { rows });
+  }
+
   if (request.method === 'GET' && action === 'admin-funnel') {
     const days = Math.min(90, Math.max(1, Math.floor(Number(url.searchParams.get('days')) || 14)));
     const since = new Date(deps.now() - days * 24 * 60 * 60_000).toISOString();
@@ -1228,6 +1368,7 @@ export async function handleLab(request: Request, env: LabEnv, deps: LabDeps = {
     if (request.method === 'POST' && action === 'request-credits') return await requestCredits(request, env, deps);
     if (request.method === 'GET' && action === 'grant-credits') return await grantCredits(request, env, deps);
     if (request.method === 'POST' && action === 'client-error') return await clientError(request, env, deps);
+    if (request.method === 'POST' && action === 'purchase') return await purchase(request, env, deps);
     if (request.method === 'POST' && action === 'funnel') return await funnel(request, env, deps);
     if (action.startsWith('admin-')) return await adminAction(action, request, env, deps);
     return json(404, { error: 'unknown action' });
