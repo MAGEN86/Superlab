@@ -414,15 +414,15 @@ describe('lab server – credits', () => {
     db.profiles['kid-1'].approved = true;
   });
 
-  it('a new user gets the welcome gift once (2 heroes + 2 coloring + 2 books of 5 = 14)', async () => {
+  it('a new user gets the welcome gift once (10 by default)', async () => {
     db.profiles['kid-1'] = { approved: true, notified_at: null, email: 'kid@test.com', name: 'Noa', credits: 0, welcome_given: false };
     const first: Json = await (await call('/api/lab?action=config', 'kid-token')).json();
-    expect(first.credits).toBe(14);
+    expect(first.credits).toBe(10);
     resetLabState(); // even a fresh server instance does not give it twice
     const again: Json = await (await call('/api/lab?action=config', 'kid-token')).json();
-    expect(again.credits).toBe(14);
+    expect(again.credits).toBe(10);
     expect(db.activity.filter((a) => a.kind === 'credits')).toHaveLength(1);
-    expect(((await (await call('/api/lab?action=credits', 'kid-token')).json()) as Json).credits).toBe(14);
+    expect(((await (await call('/api/lab?action=credits', 'kid-token')).json()) as Json).credits).toBe(10);
   });
 
   it('each picture costs 1 credit (told in X-Credits-Left); text is free; 0 credits = 402 and nothing is drawn', async () => {
@@ -504,7 +504,7 @@ describe('lab server – credits', () => {
     db.failGoogle = 'error';
     await picture();
     db.failGoogle = undefined;
-    expect(db.profiles['kid-1'].credits).toBe(14);
+    expect(db.profiles['kid-1'].credits).toBe(10);
     expect(db.profiles['kid-1'].credit_gift ?? 0).toBe(0);
   });
 });

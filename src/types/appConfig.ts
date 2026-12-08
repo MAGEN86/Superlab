@@ -44,6 +44,6 @@ export const DEFAULT_APP_CONFIG: AppConfig = {
   features: { story: true, coloring: true, readAloud: true },
   limits: { imagesPerUserPerDay: 40, requestsPerMinute: 30 },
   // Gift = 2 heroes + 2 coloring pages + 2 books of 5 pages.
-  credits: { perImage: 1, signupGift: 14 },
+  credits: { perImage: 1, signupGift: 10 },
   announcement: '',
 };

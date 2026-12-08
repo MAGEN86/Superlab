@@ -245,7 +245,7 @@ export function creditSignature(userId: string, amount: number, requestedAt: num
   return createHmac('sha256', secret).update(`credits:${userId}:${amount}:${requestedAt}`).digest('hex');
 }
 
-/** The amounts the owner can add with one tap (5 = a book of 5 pages, 14 = the welcome gift). */
+/** The amounts the owner can add with one tap (5 = a book of 5 pages, 14 = two books, 30 = a lot). */
 export const CREDIT_BUTTONS = [5, 14, 30] as const;
 const CREDIT_REQUEST_EVERY_MS = 60 * 60_000;
 
@@ -289,7 +289,7 @@ export function defaultConfig(env: LabEnv): AppConfig {
     features: { story: true, coloring: true, readAloud: true },
     limits: { imagesPerUserPerDay: intEnv(env.MAX_IMAGES_PER_DAY, 40), requestsPerMinute: intEnv(env.MAX_REQUESTS_PER_MINUTE, 30) },
     // Gift = 2 heroes + 2 coloring pages + 2 books of 5 pages.
-    credits: { perImage: 1, signupGift: 14 },
+    credits: { perImage: 1, signupGift: 10 },
     announcement: '',
   };
 }

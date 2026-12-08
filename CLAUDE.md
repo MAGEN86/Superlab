@@ -221,7 +221,7 @@ Tests live next to the code they test as `*.test.ts(x)`.
   (once per hero, cached), story = 1 per page; text and read-aloud are free. Charged ONLY on the server (`spend_credits`,
   atomic, before drawing; refunded if the picture fails; 402 when short). The client checks first (`creditsMissing`),
   shows prices (`CreditCost`) and the balance (`CreditBalance`), never turns a 402 into a mock hero. New users get
-  `signupGift` (default 14) once (`grant_welcome`). The owner changes anyone's credits (own too) on the admin page.
+  `signupGift` (default 10) once (`grant_welcome`). The owner changes anyone's credits (own too) on the admin page.
   "🙋 לבקש עוד קרדיטים" (`RequestCreditsButton`: in `NoCreditsNotice` and the header balance) → `request-credits` →
   Telegram to the owner with +5 / +14 / +30 buttons (`grant-credits`, HMAC-signed, valid once per request: an atomic
   claim (PATCH only while `credit_request_at` still holds the request time) – a double-loaded link never adds twice) via
