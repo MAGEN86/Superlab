@@ -5,6 +5,7 @@ import { requestMoreCredits, type CreditRequestResult } from '../../services/app
 import { useT } from '../../hooks/useLang';
 import { useParentGate } from '../../hooks/useParentGate';
 import { BuyCreditsButton } from './BuyCredits';
+import { useCanBuy } from '../../hooks/useCanBuy';
 import { inDialog } from './dialogLayer';
 
 /**
@@ -43,7 +44,8 @@ export function CreditCost({ pictures, compact = false }: { pictures: number; co
 }
 
 /** "🙋 לבקש עוד קרדיטים" – one tap sends the owner a Telegram message (at most once an hour). */
-export function RequestCreditsButton({ className = '' }: { className?: string }) {
+/** 🙋 Ask the lab manager for credits. `quiet` = a small second choice under the buy button (the Play app). */
+export function RequestCreditsButton({ className = '', quiet = false }: { className?: string; quiet?: boolean }) {
   const t = useT();
   const [state, setState] = useState<'idle' | 'busy' | CreditRequestResult>('idle');
   const done = state === 'sent' || state === 'already';
@@ -59,9 +61,13 @@ export function RequestCreditsButton({ className = '' }: { className?: string })
             setState(await requestMoreCredits());
           })
         }
-        className="btn-3d bg-lab-yellow text-lab-ink"
+        className={
+          quiet
+            ? 'min-h-11 rounded-2xl px-3 text-sm font-bold text-lab-ink/70 underline decoration-lab-ink/30 underline-offset-4 disabled:opacity-60'
+            : 'btn-3d bg-lab-yellow text-lab-ink'
+        }
       >
-        {state === 'busy' ? t('credits.askBusy') : done ? t('credits.askSent') : t('credits.ask')}
+        {state === 'busy' ? t('credits.askBusy') : done ? t('credits.askSent') : quiet ? t('credits.askQuiet') : t('credits.ask')}
       </button>
       {gate}
       {state === 'sent' && <span className="text-sm font-bold">{t('credits.askSentText')}</span>}
@@ -78,6 +84,7 @@ export function RequestCreditsButton({ className = '' }: { className?: string })
 /** Shown instead of starting an action that needs more credits than the child has. */
 export function NoCreditsNotice({ missing, onClose }: { missing: number; onClose?: () => void }) {
   const t = useT();
+  const canBuy = useCanBuy();
   return (
     <motion.div
       role="alert"
@@ -89,7 +96,7 @@ export function NoCreditsNotice({ missing, onClose }: { missing: number; onClose
       <p className="text-sm text-lab-ink/70">{t('credits.whyAsk')}</p>
       {/* The Play app: buy (a grown-up, behind the parent gate); everywhere: ask the lab manager. */}
       <BuyCreditsButton />
-      <RequestCreditsButton />
+      <RequestCreditsButton quiet={canBuy} />
       {onClose && (
         <button type="button" onClick={onClose} className="min-h-11 text-sm font-bold text-lab-ink/60 underline">
           {t('common.close')}
@@ -102,6 +109,7 @@ export function NoCreditsNotice({ missing, onClose }: { missing: number; onClose
 /** The balance chip in the header – tap it to see what credits are for and to ask for more. */
 export function CreditBalance() {
   const t = useT();
+  const canBuy = useCanBuy();
   const credits = useCredits();
   const [open, setOpen] = useState(false);
   const boxRef = useRef<HTMLDivElement>(null);
@@ -145,7 +153,7 @@ export function CreditBalance() {
             <p className="font-display text-2xl font-black">{t('credits.balance', { credits })}</p>
             <p className="text-sm text-lab-ink/70">{t('credits.prices')}</p>
             <BuyCreditsButton />
-            <RequestCreditsButton />
+            <RequestCreditsButton quiet={canBuy} />
           </motion.div>
         )}
       </AnimatePresence>

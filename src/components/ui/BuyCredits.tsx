@@ -1,9 +1,10 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { LoaderCircle } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { useCanBuy } from '../../hooks/useCanBuy';
 import { useT } from '../../hooks/useLang';
 import { useParentGate } from '../../hooks/useParentGate';
-import { buyPack, canBuyCredits, loadOffers, type PackOffer } from '../../services/billing';
+import { buyPack, loadOffers, type PackOffer } from '../../services/billing';
 import { playSound } from '../../services/sound';
 import { Button3D } from './Button3D';
 import { DIALOG_ATTR, toBody } from './dialogLayer';
@@ -14,23 +15,27 @@ import { DIALOG_ATTR, toBody } from './dialogLayer';
  */
 export function BuyCreditsButton({ className = '' }: { className?: string }) {
   const t = useT();
-  const [available, setAvailable] = useState(false);
+  const available = useCanBuy();
   const [open, setOpen] = useState(false);
   const { ask, gate } = useParentGate();
-
-  useEffect(() => {
-    let live = true;
-    void canBuyCredits().then((yes) => live && setAvailable(yes));
-    return () => {
-      live = false;
-    };
-  }, []);
 
   if (!available) return null;
   return (
     <>
-      <button type="button" onClick={() => ask(() => setOpen(true))} className={`btn-3d bg-lab-green text-white ${className}`}>
-        {t('buy.button')}
+      {/* The main way to get credits: a big shiny green "store" button – coins + two lines (what / how). */}
+      <button
+        type="button"
+        onClick={() => ask(() => setOpen(true))}
+        className={`btn-3d relative w-full overflow-hidden bg-gradient-to-b from-emerald-300 via-lab-green to-emerald-600 py-2 text-white ${className}`}
+      >
+        <span aria-hidden className="pointer-events-none absolute inset-x-2 top-1 h-1/3 rounded-full bg-white/30 blur-[2px]" />
+        <span aria-hidden className="relative text-3xl drop-shadow-[0_2px_0_rgb(30_27_75/0.5)]">
+          🪙
+        </span>
+        <span className="relative flex flex-col items-start leading-tight">
+          <span className="font-display text-xl font-black [text-shadow:0_2px_0_rgb(6_78_59/0.55)]">{t('buy.button')}</span>
+          <span className="text-xs font-bold text-white/90">{t('buy.sub')}</span>
+        </span>
       </button>
       {gate}
       <AnimatePresence>{open && <BuyCreditsDialog onClose={() => setOpen(false)} />}</AnimatePresence>
