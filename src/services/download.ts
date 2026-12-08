@@ -1,3 +1,4 @@
+import { loadScreen } from './appUpdate';
 import { t } from '../i18n';
 import type { Hero, Story } from '../types/hero';
 
@@ -99,7 +100,7 @@ export async function saveFile(blob: Blob, fileName: string, title = fileName): 
  * The builder is a lazy chunk, so the main bundle stays small. `friend` = the friend's saved hero (cover picture).
  */
 export async function downloadStoryPdf(story: Story, hero: Hero, friend?: Hero | null): Promise<void> {
-  const { buildStoryPdf } = await import('./storyPdf');
+  const { buildStoryPdf } = await loadScreen(() => import('./storyPdf'))();
   const pdf = await buildStoryPdf({ story, hero, friend });
   await saveFile(pdf, `${safeFileName(story.title, t('share.storyFile'))}.pdf`, story.title);
 }

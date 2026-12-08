@@ -8,8 +8,9 @@ import { ActivityFeed } from './ActivityFeed';
 import { CreditsPanel } from './CreditsPanel';
 import { formatDate, timeAgo } from './adminFormat';
 import { AccessButton, UserAvatar } from './UserBits';
+import { loadScreen } from '../../services/appUpdate';
 
-const StoryBook = lazy(() => import('../StoryStudio/StoryBook').then((m) => ({ default: m.StoryBook })));
+const StoryBook = lazy(loadScreen(() => import('../StoryStudio/StoryBook').then((m) => ({ default: m.StoryBook }))));
 
 type Section = 'heroes' | 'stories' | 'activity';
 

@@ -9,9 +9,10 @@ import { hydrateStorage } from '../services/storage';
 import { SecretLabBackdrop } from './ui/SecretLab';
 import { useT } from '../hooks/useLang';
 import { LanguageButton } from './ui/LanguageButton';
+import { loadScreen } from '../services/appUpdate';
 
 // The lab itself loads after the door (keeps the first download small).
-const App = lazy(() => import('../App'));
+const App = lazy(loadScreen(() => import('../App')));
 
 /** Dark "secret lab" door around the sign-in / waiting screens. */
 function LabDoor({ children }: { children: ReactNode }) {

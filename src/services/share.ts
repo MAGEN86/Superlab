@@ -1,3 +1,4 @@
+import { loadScreen } from './appUpdate';
 import { getLang, t } from '../i18n';
 import { animalName } from '../i18n/options';
 import type { Hero, Story } from '../types/hero';
@@ -61,7 +62,7 @@ export async function coloringSharePack(hero: Hero): Promise<SharePack> {
  * (not a pile of pictures). The PDF builder is a lazy chunk. `friend` = the friend's saved hero (cover picture).
  */
 export async function storySharePack(story: Story, hero: Hero, friend?: Hero | null): Promise<SharePack> {
-  const { buildStoryPdf } = await import('./storyPdf');
+  const { buildStoryPdf } = await loadScreen(() => import('./storyPdf'))();
   const pdf = await buildStoryPdf({ story, hero, friend });
   return { files: [{ blob: pdf, name: `${safeFileName(story.title, t('share.storyFile'))}.pdf` }], title: story.title, text: storyShareText(story, hero) };
 }

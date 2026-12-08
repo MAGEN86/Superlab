@@ -27,11 +27,12 @@ import { useParentGate } from './hooks/useParentGate';
 import { LanguageButton } from './components/ui/LanguageButton';
 import type { Hero, HeroDraft } from './types/hero';
 import { t as textNow } from './i18n';
+import { loadScreen } from './services/appUpdate';
 
 // Heavier screens load on demand (keeps the first load small).
-const ActivityStudio = lazy(() => import('./components/Activities/ActivityStudio').then((m) => ({ default: m.ActivityStudio })));
-const AdventureHub = lazy(() => import('./components/AdventureHub').then((m) => ({ default: m.AdventureHub })));
-const AdminPage = lazy(() => import('./components/Admin/AdminPage').then((m) => ({ default: m.AdminPage })));
+const ActivityStudio = lazy(loadScreen(() => import('./components/Activities/ActivityStudio').then((m) => ({ default: m.ActivityStudio }))));
+const AdventureHub = lazy(loadScreen(() => import('./components/AdventureHub').then((m) => ({ default: m.AdventureHub }))));
+const AdminPage = lazy(loadScreen(() => import('./components/Admin/AdminPage').then((m) => ({ default: m.AdminPage }))));
 
 const ScreenLoading = () => (
   <p className="py-20 text-center text-5xl" aria-label={textNow('common.loading')}>

@@ -222,27 +222,51 @@ async function sendTelegram(
   moreButtons: { text: string; url: string }[] = [],
 ): Promise<boolean> {
   if (!env.TELEGRAM_BOT_TOKEN || !env.TELEGRAM_CHAT_ID) return false;
-  const res = await deps.fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/sendMessage`, {
+  return telegramCall(env, deps, 'sendMessage', () => ({
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       chat_id: env.TELEGRAM_CHAT_ID,
-      text,
+      text: text.slice(0, 4000),
       ...(buttonText && buttonUrl ? { reply_markup: { inline_keyboard: [[{ text: buttonText, url: buttonUrl }, ...moreButtons]] } } : {}),
     }),
-  });
-  return res.ok;
+  }));
+}
+
+/**
+ * One Telegram call that NEVER throws: a network error / busy (429) / server error is tried once more, and a failure
+ * is written to the function log with Telegram's reason. A notice must never break the action that sent it (a purchase
+ * whose credits were already added used to answer 500 when Telegram did not answer).
+ */
+async function telegramCall(env: LabEnv, deps: LabDeps, method: string, init: () => RequestInit): Promise<boolean> {
+  let reason = '';
+  for (let attempt = 0; attempt < 2; attempt++) {
+    if (attempt) await new Promise((r) => setTimeout(r, 700));
+    try {
+      const res = await deps.fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/${method}`, init());
+      if (res.ok) return true;
+      const body = (await res.json().catch(() => null)) as { description?: string } | null;
+      reason = `${res.status} ${body?.description ?? ''}`.trim();
+      if (res.status !== 429 && res.status < 500) break; // a refusal (bad text, blocked bot…) – retrying won't help
+    } catch (error) {
+      reason = error instanceof Error ? error.message : String(error);
+    }
+  }
+  console.error(`telegram ${method} failed: ${reason}`);
+  return false;
 }
 
 /** A photo with a caption to the owner's Telegram (multipart upload). */
 async function sendTelegramPhoto(env: LabEnv, deps: LabDeps, photo: Blob, caption: string): Promise<boolean> {
   if (!env.TELEGRAM_BOT_TOKEN || !env.TELEGRAM_CHAT_ID) return false;
-  const form = new FormData();
-  form.append('chat_id', env.TELEGRAM_CHAT_ID);
-  form.append('caption', caption.slice(0, 1000));
-  form.append('photo', photo, 'hero.jpg');
-  const res = await deps.fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/sendPhoto`, { method: 'POST', body: form });
-  return res.ok;
+  const chatId = env.TELEGRAM_CHAT_ID;
+  return telegramCall(env, deps, 'sendPhoto', () => {
+    const form = new FormData();
+    form.append('chat_id', chatId);
+    form.append('caption', caption.slice(0, 1000));
+    form.append('photo', photo, 'hero.jpg');
+    return { method: 'POST', body: form };
+  });
 }
 
 /** Signature of a Telegram "add credits" button: user + amount + the request's time (so it works once). */

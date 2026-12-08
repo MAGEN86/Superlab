@@ -35,6 +35,9 @@ interface FakeDb {
   purchases?: { uid: string; token: string; product: string; amount: number; is_test: boolean }[];
   /** The last JWT sent for a Play access token. */
   playJwt?: string;
+  /** Telegram is down: every sendMessage throws (network) or answers this status; tries are counted. */
+  telegramDown?: 'throw' | number;
+  telegramTries?: number;
 }
 
 /** Fake Supabase + Telegram + Google behind one fetch. */
@@ -125,6 +128,11 @@ function fakeServices(db: FakeDb) {
         return new Response(null, { status: 201 });
       }
       return Response.json(db.config ? [{ value: db.config }] : []);
+    }
+    if (url.startsWith('https://api.telegram.org/botbot-token/sendMessage') && db.telegramDown) {
+      db.telegramTries = (db.telegramTries ?? 0) + 1;
+      if (db.telegramDown === 'throw') throw new TypeError('fetch failed');
+      return Response.json({ ok: false, description: 'Too Many Requests' }, { status: db.telegramDown });
     }
     if (url.startsWith('https://api.telegram.org/botbot-token/sendMessage')) {
       const body = JSON.parse(init?.body as string);
@@ -843,6 +851,24 @@ describe('lab server – 🛒 Google Play credit purchases', () => {
     expect(await again.json()).toEqual({ credits: 22, added: 0, already: true });
     expect(db.profiles['kid-1'].credits).toBe(22);
     expect(db.purchases).toHaveLength(1);
+  });
+
+  it('Telegram being down never breaks a purchase – it is tried twice and the credits still arrive', async () => {
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => {});
+    db.telegramDown = 'throw';
+    const res = await buy({ productId: 'credits_5', purchaseToken: TOKEN });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ credits: 15, added: 5 });
+    expect(db.telegramTries).toBe(2);
+    expect(quiet).toHaveBeenCalledWith(expect.stringContaining('telegram sendMessage failed: fetch failed'));
+
+    db.telegramDown = 400; // a refusal is not retried
+    db.telegramTries = 0;
+    db.play!['play-token-second-0001'] = { purchaseState: 0, acknowledgementState: 0, consumptionState: 0 };
+    expect((await buy({ productId: 'credits_5', purchaseToken: 'play-token-second-0001' })).status).toBe(200);
+    expect(db.telegramTries).toBe(1);
+    db.telegramDown = undefined;
+    quiet.mockRestore();
   });
 
   it('a test purchase is marked as a test', async () => {
