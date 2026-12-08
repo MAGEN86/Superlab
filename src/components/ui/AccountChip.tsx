@@ -7,6 +7,7 @@ import { useParentGate } from '../../hooks/useParentGate';
 import { ConfirmDialog } from './ConfirmDialog';
 import { DeleteAccountDialogs } from './DeleteAccount';
 import { LanguageButton } from './LanguageButton';
+import { inDialog } from './dialogLayer';
 
 interface AccountChipProps {
   user: LabUser;
@@ -37,7 +38,7 @@ export function AccountChip({ user, onSignOut, sounds, onToggleSounds, onAdmin, 
   useEffect(() => {
     if (!menu) return;
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setMenu(false);
-    const onDown = (e: PointerEvent) => !boxRef.current?.contains(e.target as Node) && setMenu(false);
+    const onDown = (e: PointerEvent) => !boxRef.current?.contains(e.target as Node) && !inDialog(e.target) && setMenu(false);
     window.addEventListener('keydown', onKey);
     window.addEventListener('pointerdown', onDown);
     return () => {

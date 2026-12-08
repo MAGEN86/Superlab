@@ -1,6 +1,7 @@
 import { motion } from 'framer-motion';
 import { useEffect } from 'react';
 import { Button3D, type ButtonVariant } from './Button3D';
+import { DIALOG_ATTR, toBody } from './dialogLayer';
 import { useT } from '../../hooks/useLang';
 
 export interface ConfirmOption {
@@ -26,8 +27,9 @@ export function ConfirmDialog({ emoji, title, text, options, onCancel }: Confirm
     return () => window.removeEventListener('keydown', onKey);
   }, [onCancel]);
 
-  return (
+  return toBody(
     <motion.div
+      {...DIALOG_ATTR}
       className="fixed inset-0 z-50 flex items-center justify-center bg-lab-ink/60 p-4 backdrop-blur-sm"
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
@@ -43,7 +45,7 @@ export function ConfirmDialog({ emoji, title, text, options, onCancel }: Confirm
         animate={{ scale: 1, y: 0 }}
         transition={{ type: 'spring', stiffness: 320, damping: 22 }}
         onClick={(e) => e.stopPropagation()}
-        className="card-comic flex w-full max-w-md flex-col items-center gap-4 p-6 text-center"
+        className="card-comic flex max-h-full w-full max-w-md flex-col items-center gap-4 overflow-y-auto p-6 text-center"
       >
         <span className="text-6xl" aria-hidden>
           {emoji}
@@ -65,6 +67,6 @@ export function ConfirmDialog({ emoji, title, text, options, onCancel }: Confirm
           </Button3D>
         </div>
       </motion.div>
-    </motion.div>
+    </motion.div>,
   );
 }

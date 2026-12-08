@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useT } from '../../hooks/useLang';
 import { checkAnswer, makeChallenge, openGate, type GateChallenge } from '../../services/parentGate';
 import { Button3D } from './Button3D';
+import { DIALOG_ATTR, toBody } from './dialogLayer';
 
 interface ParentGateDialogProps {
   onPass: () => void;
@@ -43,8 +44,9 @@ export function ParentGateDialog({ onPass, onCancel }: ParentGateDialogProps) {
   };
 
   const key = 'btn-3d min-h-14 bg-white text-2xl font-black text-lab-ink';
-  return (
+  return toBody(
     <motion.div
+      {...DIALOG_ATTR}
       className="fixed inset-0 z-[60] flex items-center justify-center bg-lab-ink/60 p-4 backdrop-blur-sm"
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
@@ -59,9 +61,9 @@ export function ParentGateDialog({ onPass, onCancel }: ParentGateDialogProps) {
         animate={{ scale: 1, y: 0 }}
         transition={{ type: 'spring', stiffness: 320, damping: 22 }}
         onClick={(e) => e.stopPropagation()}
-        className="card-comic flex w-full max-w-sm flex-col items-center gap-3 p-5 text-center"
+        className="card-comic flex max-h-full w-full max-w-sm flex-col items-center gap-3 overflow-y-auto p-5 text-center [@media(max-height:700px)]:gap-2 [@media(max-height:700px)]:p-4"
       >
-        <span className="text-5xl" aria-hidden>
+        <span className="text-5xl [@media(max-height:700px)]:hidden" aria-hidden>
           👨‍👩‍👧
         </span>
         <h2 id="parent-gate-title" className="font-display text-2xl font-black">
@@ -108,6 +110,6 @@ export function ParentGateDialog({ onPass, onCancel }: ParentGateDialogProps) {
           {t('common.cancel')}
         </Button3D>
       </motion.div>
-    </motion.div>
+    </motion.div>,
   );
 }

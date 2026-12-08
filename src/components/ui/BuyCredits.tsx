@@ -6,6 +6,7 @@ import { useParentGate } from '../../hooks/useParentGate';
 import { buyPack, canBuyCredits, loadOffers, type PackOffer } from '../../services/billing';
 import { playSound } from '../../services/sound';
 import { Button3D } from './Button3D';
+import { DIALOG_ATTR, toBody } from './dialogLayer';
 
 /**
  * "🛒 לקנות קרדיטים" – only in the Play app when the server can check purchases (otherwise nothing is shown).
@@ -69,8 +70,9 @@ function BuyCreditsDialog({ onClose }: { onClose: () => void }) {
     else setStep(result.reason === 'pending' ? { name: 'pending' } : { name: 'failed' });
   };
 
-  return (
+  return toBody(
     <motion.div
+      {...DIALOG_ATTR}
       className="fixed inset-0 z-50 flex items-center justify-center bg-lab-ink/60 p-4 backdrop-blur-sm"
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
@@ -85,7 +87,7 @@ function BuyCreditsDialog({ onClose }: { onClose: () => void }) {
         animate={{ scale: 1, y: 0 }}
         transition={{ type: 'spring', stiffness: 320, damping: 22 }}
         onClick={(e) => e.stopPropagation()}
-        className="card-comic flex max-h-[90svh] w-full max-w-md flex-col items-center gap-3 overflow-y-auto p-5 text-center"
+        className="card-comic flex max-h-full w-full max-w-md flex-col items-center gap-3 overflow-y-auto p-5 text-center"
       >
         <h2 id="buy-title" className="font-display text-2xl font-black">
           {t('buy.title')}
@@ -147,6 +149,6 @@ function BuyCreditsDialog({ onClose }: { onClose: () => void }) {
           </Button3D>
         )}
       </motion.div>
-    </motion.div>
+    </motion.div>,
   );
 }

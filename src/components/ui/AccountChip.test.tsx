@@ -27,6 +27,18 @@ describe('account menu – parent gate', () => {
     expect(screen.getByText('רגע – זה בשביל ההורים')).toBeInTheDocument();
     expect(screen.queryByText('למחוק את החשבון?')).not.toBeInTheDocument();
   });
+
+  it('the question covers the whole screen (drawn in <body>) and tapping it keeps the menu open', () => {
+    closeGate();
+    const { container } = chip();
+    openMenu();
+    fireEvent.click(screen.getByRole('menuitem', { name: /מחיקת החשבון/ }));
+    const dialog = screen.getByRole('dialog');
+    expect(container.contains(dialog)).toBe(false); // not inside the header's box
+    fireEvent.pointerDown(screen.getByRole('button', { name: '7' }));
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: /מחיקת החשבון/ })).toBeInTheDocument();
+  });
 });
 
 describe('account menu – privacy policy and account deletion', () => {

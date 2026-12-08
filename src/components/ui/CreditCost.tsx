@@ -5,6 +5,7 @@ import { requestMoreCredits, type CreditRequestResult } from '../../services/app
 import { useT } from '../../hooks/useLang';
 import { useParentGate } from '../../hooks/useParentGate';
 import { BuyCreditsButton } from './BuyCredits';
+import { inDialog } from './dialogLayer';
 
 /**
  * "🪙 5" next to a button that draws AI pictures. Red with "חסרים 2" when the balance is not enough
@@ -108,7 +109,7 @@ export function CreditBalance() {
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
-    const onDown = (e: PointerEvent) => !boxRef.current?.contains(e.target as Node) && setOpen(false);
+    const onDown = (e: PointerEvent) => !boxRef.current?.contains(e.target as Node) && !inDialog(e.target) && setOpen(false);
     window.addEventListener('keydown', onKey);
     window.addEventListener('pointerdown', onDown);
     return () => {
