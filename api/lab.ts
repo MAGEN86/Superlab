@@ -51,7 +51,8 @@ import { createHash, createHmac, createSign, timingSafeEqual } from 'node:crypto
  * the real money limit is the Google Cloud budget cap, see DEPLOY.md).
  *
  * Environment: GEMINI_API_KEY, SUPABASE_URL (or VITE_SUPABASE_URL), SUPABASE_SERVICE_ROLE_KEY,
- * TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID, APPROVE_SECRET, ADMIN_EMAIL (auto-approved),
+ * TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID, optional TELEGRAM_SALES_CHAT_ID (🛒 sales in a chat of their own – own sound),
+ * APPROVE_SECRET, ADMIN_EMAIL (auto-approved),
  * GOOGLE_PLAY_SERVICE_ACCOUNT (the service account's JSON key, plain or base64 – lets the server check Play purchases;
  * without it the app shows no "buy" button), optional PLAY_PACKAGE_NAME (com.magen86.superlab),
  * optional GEMINI_ALLOWED_MODELS, MAX_REQUESTS_PER_MINUTE (30), MAX_IMAGES_PER_DAY (40 per user – the admin page
@@ -230,6 +231,21 @@ async function sendTelegram(
       text: text.slice(0, 4000),
       ...(buttonText && buttonUrl ? { reply_markup: { inline_keyboard: [[{ text: buttonText, url: buttonUrl }, ...moreButtons]] } } : {}),
     }),
+  }));
+}
+
+/**
+ * 🛒 A sale notice that stands out: a bold "💰 קנייה חדשה" headline (HTML). It goes to TELEGRAM_SALES_CHAT_ID when set – a chat
+ * of its own (a private channel / group with the bot), so the owner can give it its own notification sound (store/Calculate.mp3)
+ * in Telegram (a bot can't pick the sound; Telegram plays the sound set for the chat). Without it → the usual chat.
+ */
+async function sendSaleTelegram(env: LabEnv, deps: LabDeps, html: string): Promise<boolean> {
+  const chatId = env.TELEGRAM_SALES_CHAT_ID || env.TELEGRAM_CHAT_ID;
+  if (!env.TELEGRAM_BOT_TOKEN || !chatId) return false;
+  return telegramCall(env, deps, 'sendMessage', () => ({
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ chat_id: chatId, text: html.slice(0, 4000), parse_mode: 'HTML' }),
   }));
 }
 
@@ -1026,10 +1042,18 @@ async function purchase(request: Request, env: LabEnv, deps: LabDeps): Promise<R
     return json(200, { credits: state.credits, added: 0, already: true });
   }
   await logActivity(env, deps, user.id, 'purchase', `🛒 ${productId} · +${credits}${test ? ' · 🧪 בדיקה' : ''} · יתרה ${balance}`);
-  await sendTelegram(
+  await sendSaleTelegram(
     env,
     deps,
-    `🛒 קנייה${test ? ' (🧪 קניית בדיקה – בלי כסף)' : '!'}\n${user.name} קנה/תה ${credits} קרדיטים (${productId})\n✉️ ${user.email}\n🪙 יתרה: ${balance}${info.orderId ? `\n🧾 ${info.orderId}` : ''}`,
+    [
+      test ? '🧪🛒🧪 <b>קניית בדיקה – בלי כסף</b>' : '💰💰💰 <b>קנייה חדשה!</b> 💰💰💰',
+      '━━━━━━━━━━━━',
+      `🛒 <b>+${credits} קרדיטים</b> (${escapeHtml(productId)})`,
+      `👤 ${escapeHtml(user.name)}`,
+      `✉️ ${escapeHtml(user.email)}`,
+      `🪙 יתרה: ${balance}`,
+      ...(info.orderId ? [`🧾 <code>${escapeHtml(info.orderId)}</code>`] : []),
+    ].join('\n'),
   );
   return json(200, { credits: balance, added: credits });
 }

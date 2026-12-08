@@ -21,7 +21,7 @@ const ENV: LabEnv = {
 interface FakeDb {
   users: Record<string, { id: string; email: string; name: string; provider?: string }>;
   profiles: Record<string, { approved: boolean; notified_at: string | null; email: string; name: string; credits?: number; welcome_given?: boolean; credit_request_at?: string | null; blocked?: boolean; credit_gift?: number }>;
-  telegram: { text: string; url: string; urls: string[] }[];
+  telegram: { text: string; url: string; urls: string[]; chat?: string }[];
   google: string[];
   activity: { user_id: string; kind: string; detail: string | null; created_at?: string }[];
   photos: { caption: string; type: string; size: number }[];
@@ -138,7 +138,7 @@ function fakeServices(db: FakeDb) {
     if (url.startsWith('https://api.telegram.org/botbot-token/sendMessage')) {
       const body = JSON.parse(init?.body as string);
       const row = (body.reply_markup?.inline_keyboard?.[0] ?? []) as { url: string }[];
-      db.telegram.push({ text: body.text, url: row[0]?.url ?? '', urls: row.map((b) => b.url) });
+      db.telegram.push({ text: body.text, url: row[0]?.url ?? '', urls: row.map((b) => b.url), chat: String(body.chat_id) });
       return Response.json({ ok: true });
     }
     if (url === 'https://api.telegram.org/botbot-token/sendPhoto') {
@@ -877,12 +877,20 @@ describe('lab server – 🛒 Google Play credit purchases', () => {
     expect(db.activity.at(-1)).toMatchObject({ kind: 'purchase' });
     expect(db.telegram.at(-1)?.text).toContain('🛒');
     expect(db.telegram.at(-1)?.text).toContain('12 קרדיטים');
+    expect(db.telegram.at(-1)?.text).toContain('💰💰💰 <b>קנייה חדשה!</b>');
+    expect(db.telegram.at(-1)?.chat).toBe('123');
 
     // The same purchase again (the app retries): nothing more is added.
     const again = await buy({ productId: 'credits_12', purchaseToken: TOKEN });
     expect(await again.json()).toEqual({ credits: 22, added: 0, already: true });
     expect(db.profiles['kid-1'].credits).toBe(22);
     expect(db.purchases).toHaveLength(1);
+  });
+
+  it('a sale goes to its own Telegram chat (own sound) when TELEGRAM_SALES_CHAT_ID is set', async () => {
+    await buy({ productId: 'credits_5', purchaseToken: TOKEN }, { ...PLAY_ENV, TELEGRAM_SALES_CHAT_ID: '-100777' });
+    expect(db.telegram.at(-1)).toMatchObject({ chat: '-100777' });
+    expect(db.telegram.at(-1)?.text).toContain('+5 קרדיטים');
   });
 
   it('Telegram being down never breaks a purchase – it is tried twice and the credits still arrive', async () => {

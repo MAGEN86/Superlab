@@ -44,6 +44,15 @@
 2. מחפשים את הבוט החדש שלכם ולוחצים **Start** (בלי זה הוא לא יכול לשלוח לכם הודעות).
 3. מחפשים **@userinfobot** → Start → הוא עונה עם ה-**Id** שלכם (מספר) – זה ה-`TELEGRAM_CHAT_ID`.
 
+### 💰 ערוץ קניות עם צליל משלו (לא חובה)
+בוט לא יכול לבחור צליל להודעה – טלגרם משמיע את הצליל שקבעתם **לצ'אט**. לכן הקניות נשלחות לצ'אט משלהן:
+1. טלגרם → ערוץ חדש (New Channel), פרטי, למשל "💰 קניות סופרלאב".
+2. בערוץ: מנהלים → הוספת מנהל → הבוט שלכם (עם הרשאת פרסום הודעות).
+3. ה-Id של הערוץ: מפרסמים בו הודעה כלשהי ומעבירים (Forward) אותה ל-**@userinfobot** – הוא עונה עם Id שמתחיל ב-`-100…`.
+   זה ה-`TELEGRAM_SALES_CHAT_ID` ב-Vercel (ואז Redeploy).
+4. הצליל: שולחים לעצמכם (Saved Messages) את הקובץ `store/Calculate.mp3` (או כל צליל קצר עד 5 שניות / 300KB) →
+   לחיצה ארוכה עליו → **שמירה להתראות** (Save for Notifications). ואז בערוץ: ⋮ → התראות → צליל → Calculate.
+
 ## שלב 4 – משתני סביבה ב-Vercel
 Vercel → הפרויקט → **Settings → Environment Variables**. **מוחקים** את `FAMILY_CODE` (כבר לא צריך) ומוסיפים:
 
@@ -56,6 +65,7 @@ Vercel → הפרויקט → **Settings → Environment Variables**. **מוחק
 | `GEMINI_API_KEY` | מפתח Gemini ⚠️ (בלי `VITE_`!) |
 | `TELEGRAM_BOT_TOKEN` | ה-token מ-BotFather ⚠️ |
 | `TELEGRAM_CHAT_ID` | ה-Id מ-userinfobot |
+| `TELEGRAM_SALES_CHAT_ID` | (לא חובה) ה-Id של ערוץ הקניות – ראו "💰 ערוץ קניות עם צליל משלו" למטה |
 | `APPROVE_SECRET` | מחרוזת אקראית ארוכה (ראו למטה) ⚠️ |
 | `ADMIN_EMAIL` | כתובת ה-Gmail שלכם (מאושרת אוטומטית) |
 | `VITE_GEMINI_TEXT_MODEL` | `gemini-3.5-flash-lite` |
