@@ -317,8 +317,8 @@ export function defaultConfig(env: LabEnv): AppConfig {
     catalog: { animals: empty(), powers: empty(), wear: empty(), gear: empty(), personality: { added: [], hidden: [] } },
     features: { story: true, coloring: true, readAloud: true },
     limits: { imagesPerUserPerDay: intEnv(env.MAX_IMAGES_PER_DAY, 40), requestsPerMinute: intEnv(env.MAX_REQUESTS_PER_MINUTE, 30) },
-    // Gift = 10 pictures: e.g. 2 heroes + a book of 8 pages (coloring pages are free).
-    credits: { perImage: 1, signupGift: 10 },
+    // Gift = 5 pictures: e.g. a hero + a book of 4 pages (coloring pages are free).
+    credits: { perImage: 1, signupGift: 5 },
     announcement: '',
   };
 }
