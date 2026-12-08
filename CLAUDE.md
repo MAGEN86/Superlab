@@ -22,6 +22,7 @@ turn the hero into an illustrated story or a short video.
 | Type check | `npx tsc --noEmit` (or `npm run typecheck`) |
 | Lint | `npm run lint` |
 | Unit tests | `npm run test` (watch: `npm run test:watch`) |
+| E2E tests | `npm run e2e` (Playwright, installed Chrome, demo-mode production build in `dist-e2e` on port 5175; desktop + phone) |
 | Production build | `npm run build` |
 
 ### Automatic gate – run before reporting ANY milestone as done
@@ -107,6 +108,19 @@ src/
                          TWA – a way out to the web. Text selection is off in index.css; inputs and `.allow-select` (admin) opt in.
                          blockPinchZoom: no pinch / double-tap zoom (feels like an app) – viewport tag `user-scalable=no`
                          (Android / TWA) + `touch-action: pan-x pan-y` on html/body + iPhone gesture events stopped here
+    parentGate.ts        PARENT GATE (Google Play Families): a multiplication question (4–9 × 4–9) before grown-up actions;
+                         one right answer keeps it open 5 minutes (memory only). hooks/useParentGate → `ask(action)` + `gate`
+                         (ui/ParentGate = the dialog with its own number pad). Guards: 🙋 credit requests, sign-out, privacy
+                         page, account deletion. 📤 Share is NOT gated (the owner's decision). New outward / grown-up actions must use it too.
+    telemetry.ts         Our own monitoring (no third-party tracker – kids' app), signed-in users on the published site only:
+                         reportError → `client-error` (activity log + 🐞 Telegram, the same error once an hour, 30 a day)
+                         from window.onerror / unhandledrejection / ui/ErrorBoundary (friendly "oops" + reload);
+                         trackStep → `funnel` (open, creator-1…6, hero-made, story-open, story-made; owner skipped) →
+                         admin overview "🪜 איפה ילדים עוזבים?" (FunnelChart, admin-funnel). Funnel rows stay out of the activity list.
+    heroIntro.ts         🎬 a NEW hero's intro movie (5 s, no words in it, square canvas + synthesized music, obeys `sounds`): plays full
+                         screen right after a hero is made / redrawn (HeroCard/HeroIntro, "דלגו ⏭️" to skip), THEN the card.
+                         Play-only – no save / share / tile (the owner's decision). Skipped with prefers-reduced-motion.
+                         No AI, no credits.
     pwa.ts               registerServiceWorker (production build only) → public/sw.js: pages network-first with a Hebrew
                          offline screen, /assets + /icons cache-first, /api and other sites never touched
     share.ts             "📤 שיתוף": hero picture / coloring page / book (ONE file: the same A4 PDF book as the

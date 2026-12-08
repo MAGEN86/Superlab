@@ -6,6 +6,7 @@ import { Button3D } from '../ui/Button3D';
 import { ActivityFeed } from './ActivityFeed';
 import { formatDate, timeAgo } from './adminFormat';
 import { ContentEditor } from './ContentEditor';
+import { FunnelChart } from './FunnelChart';
 import { SettingsEditor } from './SettingsEditor';
 import { AccessButton, StatusBadge, UserAvatar } from './UserBits';
 import { UserDetail } from './UserDetail';
@@ -255,6 +256,8 @@ function Overview({ overview, users, onOpenUser }: { overview: AdminOverview; us
           </span>
         </p>
       </section>
+
+      <FunnelChart />
 
       <section className="card-comic flex flex-col gap-2 p-4">
         <h2 className="font-display text-xl font-black">🕒 פעילים לאחרונה</h2>

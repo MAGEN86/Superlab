@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LabUser } from '../../services/auth';
+import { closeGate, openGate } from '../../services/parentGate';
 
 const deleteMyAccount = vi.fn();
 vi.mock('../../services/cloud', () => ({ deleteMyAccount: () => deleteMyAccount() }));
@@ -12,7 +13,21 @@ const chip = (canDelete = true) =>
   render(<AccountChip user={user} onSignOut={() => {}} sounds onToggleSounds={() => {}} canDelete={canDelete} />);
 const openMenu = () => fireEvent.click(screen.getByRole('button', { name: /תפריט/ }));
 
-beforeEach(() => deleteMyAccount.mockReset());
+beforeEach(() => {
+  deleteMyAccount.mockReset();
+  openGate(); // a grown-up already answered the parent gate
+});
+
+describe('account menu – parent gate', () => {
+  it('asks a grown-up question before deleting', () => {
+    closeGate();
+    chip();
+    openMenu();
+    fireEvent.click(screen.getByRole('menuitem', { name: /מחיקת החשבון/ }));
+    expect(screen.getByText('רגע – זה בשביל ההורים')).toBeInTheDocument();
+    expect(screen.queryByText('למחוק את החשבון?')).not.toBeInTheDocument();
+  });
+});
 
 describe('account menu – privacy policy and account deletion', () => {
   it('the menu holds the privacy policy link', () => {

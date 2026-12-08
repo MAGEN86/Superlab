@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { allowedModels, approveSignature, creditSignature, escapeHtml, handleLab, isGoogleAccountProblem, resetLabState, sanitizeConfig, type LabEnv } from '../lab.ts';
+import { allowedModels, approveSignature, creditSignature, escapeHtml, funnelCounts, handleLab, isGoogleAccountProblem, resetLabState, sanitizeConfig, type LabEnv } from '../lab.ts';
 
 const ENV: LabEnv = {
   GEMINI_API_KEY: 'gemini-secret',
@@ -714,5 +714,55 @@ describe('lab server – email + password accounts (Google Play reviewers)', () 
     expect(await (await ask('fake-owner')).json()).toEqual({ approved: false });
     const res = await handleLab(req('/api/lab?action=admin-overview', { token: 'fake-owner' }), ENV, deps);
     expect(res.status).toBe(403);
+  });
+});
+
+describe('lab server – 🐞 app errors and wizard drop-off', () => {
+  const post = (action: string, body: unknown, token = 'kid-token') =>
+    handleLab(req(`/api/lab?action=${action}`, { method: 'POST', token, body: JSON.stringify(body) }), ENV, deps);
+
+  it('an app error is logged and alerts the owner once an hour per error', async () => {
+    const res = await post('client-error', { message: 'Cannot read x of undefined', where: 'StoryBook', stack: 'a\nb\nc\nd\ne', agent: 'Android' });
+    expect(res.status).toBe(200);
+    expect(db.activity.at(-1)).toMatchObject({ user_id: 'kid-1', kind: 'client-error', detail: 'StoryBook: Cannot read x of undefined' });
+    expect(db.telegram).toHaveLength(1);
+    expect(db.telegram[0].text).toContain('🐞');
+    expect(db.telegram[0].text).toContain('Cannot read x of undefined');
+    expect(db.telegram[0].text).toContain('Noa');
+    expect(db.telegram[0].text).toContain('a | b | c | d');
+    expect(db.telegram[0].text).not.toContain('d | e');
+
+    await post('client-error', { message: 'Cannot read x of undefined', where: 'StoryBook' });
+    expect(db.telegram).toHaveLength(1); // the same error – no second alert
+    await post('client-error', { message: 'Another one', where: 'Maze' });
+    expect(db.telegram).toHaveLength(2);
+  });
+
+  it('needs a message and a signed-in user, and is rate-limited', async () => {
+    expect((await post('client-error', { where: 'x' })).status).toBe(400);
+    expect((await post('client-error', { message: 'x' }, 'nobody')).status).toBe(401);
+    for (let i = 0; i < 9; i++) await post('client-error', { message: `e${i}` });
+    expect((await post('client-error', { message: 'one too many' })).status).toBe(429);
+  });
+
+  it('funnel steps: known steps only, once per 30 minutes, never the owner', async () => {
+    expect((await post('funnel', { step: 'creator-3' })).status).toBe(200);
+    expect(db.activity.filter((a) => a.kind === 'funnel')).toEqual([expect.objectContaining({ user_id: 'kid-1', detail: 'creator-3' })]);
+    expect(await (await post('funnel', { step: 'creator-3' })).json()).toEqual({ logged: false });
+    expect((await post('funnel', { step: 'drop tables' })).status).toBe(400);
+    expect(await (await post('funnel', { step: 'open' }, 'owner-token')).json()).toEqual({ logged: false });
+    expect(db.activity.filter((a) => a.kind === 'funnel')).toHaveLength(1);
+  });
+
+  it('funnelCounts counts different users per step, in step order', () => {
+    const counts = funnelCounts([
+      { user_id: 'a', detail: 'open' },
+      { user_id: 'a', detail: 'open' },
+      { user_id: 'b', detail: 'open' },
+      { user_id: 'a', detail: 'creator-1' },
+    ]);
+    expect(counts[0]).toEqual({ step: 'open', users: 2 });
+    expect(counts[1]).toEqual({ step: 'creator-1', users: 1 });
+    expect(counts.at(-1)).toEqual({ step: 'story-made', users: 0 });
   });
 });

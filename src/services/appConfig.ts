@@ -241,6 +241,8 @@ export const adminApi = {
     }),
   user: (user: string, offset = 0) => adminFetch<AdminUserData>('admin-user', { user, offset: String(offset) }),
   story: (id: string) => adminFetch<{ story: Story }>('admin-story', { id }),
+  /** How many different users reached each step (open → wizard → hero → story) in the last `days` days. */
+  funnel: (days: number) => adminFetch<{ days: number; steps: { step: string; users: number }[] }>('admin-funnel', { days: String(days) }),
   coloring: (user: string, hero: string) => adminFetch<{ url: string }>('admin-coloring', { user, hero }),
   setAccess: (user: string, approved: boolean) => adminFetch<{ ok: boolean }>('admin-access', {}, { user, approved }),
   /** add (may be negative) or set an exact balance. The owner may change their own credits too. */

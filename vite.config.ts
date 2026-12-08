@@ -54,6 +54,8 @@ export default defineConfig(({ mode }) => {
   }
   return {
     plugins: [react(), tailwindcss(), devApi()],
+    // The E2E build (npm run e2e → dist-e2e) and its reports must not reload the open dev page.
+    server: { watch: { ignored: ['**/dist-e2e/**', '**/test-results/**', '**/playwright-report/**'] } },
     build: {
       rolldownOptions: {
         output: {

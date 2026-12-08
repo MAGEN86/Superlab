@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useAppConfig, useCredits } from '../../hooks/useAppConfig';
 import { requestMoreCredits, type CreditRequestResult } from '../../services/appConfig';
 import { useT } from '../../hooks/useLang';
+import { useParentGate } from '../../hooks/useParentGate';
 
 /**
  * "🪙 5" next to a button that draws AI pictures. Red with "חסרים 2" when the balance is not enough
@@ -44,19 +45,23 @@ export function RequestCreditsButton({ className = '' }: { className?: string })
   const t = useT();
   const [state, setState] = useState<'idle' | 'busy' | CreditRequestResult>('idle');
   const done = state === 'sent' || state === 'already';
+  const { ask, gate } = useParentGate();
   return (
     <div className={`flex flex-col items-center gap-1 ${className}`}>
       <button
         type="button"
         disabled={state === 'busy' || done}
-        onClick={async () => {
-          setState('busy');
-          setState(await requestMoreCredits());
-        }}
+        onClick={() =>
+          ask(async () => {
+            setState('busy');
+            setState(await requestMoreCredits());
+          })
+        }
         className="btn-3d bg-lab-yellow text-lab-ink"
       >
         {state === 'busy' ? t('credits.askBusy') : done ? t('credits.askSent') : t('credits.ask')}
       </button>
+      {gate}
       {state === 'sent' && <span className="text-sm font-bold">{t('credits.askSentText')}</span>}
       {state === 'already' && <span className="text-sm font-bold">{t('credits.askAlready')}</span>}
       {state === 'failed' && (

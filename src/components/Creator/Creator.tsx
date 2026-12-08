@@ -1,10 +1,11 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowLeft, ArrowRight, Rocket, Wand2 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { visibleAnimals, visibleGear, visiblePersonality, visiblePowers, visibleWear } from '../../data/catalog';
 import { ART_STYLES, GEAR, PERSONALITY_IDEAS, WEAR } from '../../data/options';
 import { suggestHeroName } from '../../services/aiService';
 import { playSound } from '../../services/sound';
+import { trackStep, type FunnelStep } from '../../services/telemetry';
 import type { ArtStyle, FusionLayout, HeroDraft } from '../../types/hero';
 import { Button3D } from '../ui/Button3D';
 import { CreditCost } from '../ui/CreditCost';
@@ -43,6 +44,8 @@ export function Creator({ initial, onLaunch }: CreatorProps) {
   const t = useT();
   const lang = useLang();
   const [step, setStep] = useState(0);
+  // Drop-off stats (admin page): which wizard step the child reached.
+  useEffect(() => trackStep(`creator-${step + 1}` as FunnelStep), [step]);
   const [direction, setDirection] = useState(1);
   const [animals, setAnimals] = useState<AnimalSlots>(initial?.animals ?? [null, null]);
   const [fusionLayout, setFusionLayout] = useState<FusionLayout>(initial?.fusionLayout ?? 'top-bottom');

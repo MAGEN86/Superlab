@@ -1,11 +1,12 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowRight, BookOpen, Check } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { ARENAS, CUSTOM_ARENA, PAGE_COUNTS, STORY_LOADING_MESSAGES, STORY_TONES, VILLAIN_IDEAS } from '../../data/adventureOptions';
 import { useAppConfig } from '../../hooks/useAppConfig';
 import { speakableText } from '../../hooks/useSpeech';
 import { creditsMissing, refreshCredits } from '../../services/appConfig';
 import { notifyStoryCreated } from '../../services/notices';
+import { trackStep } from '../../services/telemetry';
 import { isOutOfCredits, pictureFailMessage, PictureFailedError } from '../../services/providers/types';
 import { liveSpeechAvailable, prefetchAllSpeech } from '../../services/speechService';
 import { loadHeroes, saveStory } from '../../services/storage';
@@ -78,6 +79,8 @@ const VILLAIN_ITEMS: PickItem[] = VILLAIN_IDEAS.map((idea) => {
 export function StoryStudio({ hero, initialStory, onBack, onSaved }: StoryStudioProps) {
   const t = useT();
   const lang = useLang();
+  // Drop-off stats (admin page): the story form was opened.
+  useEffect(() => trackStep('story-open'), []);
   const [arena, setArena] = useState<StoryArenaId>('future-city');
   const [customArena, setCustomArena] = useState('');
   const [villain, setVillain] = useState('');
@@ -149,6 +152,7 @@ export function StoryStudio({ hero, initialStory, onBack, onSaved }: StoryStudio
       }
       if (!saveStory(result)) setNotice(t('story.noRoom'));
       notifyStoryCreated(result, hero.name); // the owner's Telegram (real books only)
+      trackStep('story-made');
       onSaved?.(result);
       setStory(result);
       window.scrollTo({ top: 0, behavior: 'smooth' });

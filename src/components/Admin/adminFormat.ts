@@ -13,23 +13,27 @@ export const KIND_LABELS: Record<string, { emoji: string; label: string }> = {
   'ai-speech': { emoji: '🔊', label: 'הקראה' },
   admin: { emoji: '🛠️', label: 'שינוי בניהול' },
   credits: { emoji: '🪙', label: 'קרדיטים' },
+  report: { emoji: '🚩', label: 'דיווח על תוכן' },
+  'client-error': { emoji: '🐞', label: 'תקלה באפליקציה' },
 };
 
 export const kindLabel = (kind: string) => KIND_LABELS[kind] ?? { emoji: '•', label: kind };
 
-export type ActivityFilter = 'all' | 'creations' | 'ai' | 'access';
+export type ActivityFilter = 'all' | 'creations' | 'ai' | 'access' | 'errors';
 
 export const ACTIVITY_FILTERS: readonly { id: ActivityFilter; emoji: string; label: string }[] = [
   { id: 'all', emoji: '📜', label: 'הכל' },
   { id: 'creations', emoji: '🦸', label: 'יצירות' },
   { id: 'ai', emoji: '🤖', label: 'שימוש ב-AI' },
   { id: 'access', emoji: '🔐', label: 'כניסות וגישה' },
+  { id: 'errors', emoji: '🐞', label: 'תקלות ודיווחים' },
 ];
 
 export function matchesFilter(kind: string, filter: ActivityFilter): boolean {
   if (filter === 'all') return true;
   if (filter === 'creations') return kind === 'hero' || kind === 'story' || kind === 'coloring';
   if (filter === 'ai') return kind.startsWith('ai-');
+  if (filter === 'errors') return kind === 'client-error' || kind === 'report';
   return kind === 'visit' || kind === 'request' || kind === 'approved' || kind === 'blocked' || kind === 'admin' || kind === 'credits';
 }
 
@@ -59,4 +63,46 @@ export function customId(labelEn: string, random = Math.random): string {
     .replace(/^-+|-+$/g, '')
     .slice(0, 24);
   return `custom-${slug || 'item'}-${Math.floor(random() * 36 ** 4).toString(36).padStart(4, '0')}`;
+}
+
+/* ---------- 🪜 wizard drop-off (FunnelChart) ---------- */
+
+/** Hebrew names of the steps the app reports (services/telemetry.ts → api/lab.ts FUNNEL_STEPS). */
+export const STEP_LABELS: Record<string, string> = {
+  open: '👋 נכנסו לאפליקציה',
+  'creator-1': '🧬 שלב 1 – חיות',
+  'creator-2': '⚡ שלב 2 – כוחות',
+  'creator-3': '🦸 שלב 3 – בגדים וצבעים',
+  'creator-4': '⚔️ שלב 4 – נשק וגאדג׳טים',
+  'creator-5': '😄 שלב 5 – אופי',
+  'creator-6': '🏷️ שלב 6 – שם וסגנון',
+  'hero-made': '🎉 גיבור נוצר',
+  'story-open': '📖 פתחו סיפור',
+  'story-made': '📚 ספר נוצר',
+};
+
+export interface FunnelRow {
+  step: string;
+  users: number;
+  /** % of the users who opened the app. */
+  ofAll: number;
+  /** % lost since the step before (0 for the first step). */
+  drop: number;
+}
+
+/** Percentages for the chart + the step that loses the most users (pure, tested). */
+export function funnelRows(steps: readonly { step: string; users: number }[]): { rows: FunnelRow[]; worst: string | null } {
+  const top = Math.max(1, steps[0]?.users ?? 0);
+  const rows = steps.map((s, i) => {
+    const before = i > 0 ? steps[i - 1].users : s.users;
+    return {
+      step: s.step,
+      users: s.users,
+      ofAll: Math.round((s.users / top) * 100),
+      // The story steps start a new path (from the hero card) – no "drop" between hero-made and story-open.
+      drop: i === 0 || s.step === 'story-open' || before === 0 ? 0 : Math.max(0, Math.round(((before - s.users) / before) * 100)),
+    };
+  });
+  const worst = rows.reduce<FunnelRow | null>((w, r) => (r.drop > 0 && (!w || r.drop > w.drop) ? r : w), null);
+  return { rows, worst: worst?.step ?? null };
 }

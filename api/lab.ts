@@ -21,8 +21,12 @@ import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
  *  POST /api/lab?action=request-credits              → "I need more credits": Telegram to the owner with +5 / +14 / +30
  *                                                      buttons (once an hour per user)
  *  GET  /api/lab?action=grant-credits&user&amount&t&sig → the owner's Telegram button (signed, works once per request)
+ *  POST /api/lab?action=client-error                 → 🐞 an error in the app: logged + a Telegram alert to the owner
+ *                                                      (10 an hour per user; the same error alerts at most once an hour)
+ *  POST /api/lab?action=funnel {step}                → a step the child reached (wizard drop-off stats on the admin page;
+ *                                                      once per user + step per 30 min; the owner's own steps are skipped)
  *  admin-* actions                                   → the owner's admin page (ADMIN_EMAIL only, checked on every call):
- *       GET admin-overview / admin-activity / admin-user / admin-story / admin-coloring,
+ *       GET admin-overview / admin-activity / admin-user / admin-story / admin-coloring / admin-funnel,
  *       POST admin-config (save settings + content) / admin-access (approve or block a user) /
  *       admin-credits (add / remove / set a user's credits – the owner's own too)
  *
@@ -508,6 +512,10 @@ export function resetLabState(): void {
   creationNotices.hero.clear();
   creationNotices.story.clear();
   reportHits.clear();
+  errorHits.clear();
+  errorAlerts.clear();
+  errorAlertDay = { day: '', count: 0 };
+  funnelSeen.clear();
   welcomeChecked.clear();
   sessionCache.clear();
   approvedCache.clear();
@@ -853,6 +861,101 @@ ${what}${name ? `: ${name}` : ''}${page ? ` · עמוד ${page}` : ''}
   return json(200, { sent });
 }
 
+/* ---------- 🐞 errors in the app + wizard drop-off ---------- */
+
+const errorHits = new Map<string, number[]>();
+/** The same error (by its message) alerts the owner at most once an hour. */
+const errorAlerts = new Map<string, number>();
+const MAX_ERROR_ALERTS_PER_DAY = 30;
+let errorAlertDay = { day: '', count: 0 };
+
+/** An error the app caught (window.onerror, a failed screen…) → the activity log + a Telegram alert to the owner. */
+async function clientError(request: Request, env: LabEnv, deps: LabDeps): Promise<Response> {
+  const open = !authReady(env);
+  const user = open ? null : await sessionUser(request, env, deps);
+  if (!open && !user) return json(401, { error: 'sign in first' });
+  const who = user?.id ?? `ip:${request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'local'}`;
+  const now = deps.now();
+  const recent = (errorHits.get(who) ?? []).filter((t) => now - t < 60 * 60_000);
+  if (recent.length >= 10) return json(429, { error: 'too many' });
+  errorHits.set(who, [...recent, now]);
+
+  const body = await readJsonBody(request);
+  const message = cleanText(body?.message, 300);
+  if (!message) return json(400, { error: 'message required' });
+  const where = cleanText(body?.where, 80);
+  const stack = cleanText(typeof body?.stack === 'string' ? body.stack.split('\n').slice(0, 4).join(' | ') : '', 500);
+  const page = cleanText(body?.page, 80);
+  const agent = cleanText(body?.agent, 160);
+  const version = cleanText(body?.version, 40);
+
+  if (user) await logActivity(env, deps, user.id, 'client-error', `${where ? `${where}: ` : ''}${message}`);
+
+  const fingerprint = `${where}|${message.slice(0, 120)}`;
+  const day = new Date(now).toISOString().slice(0, 10);
+  if (errorAlertDay.day !== day) errorAlertDay = { day, count: 0 };
+  const alerted = errorAlerts.get(fingerprint) ?? -Infinity;
+  if (now - alerted >= 60 * 60_000 && errorAlertDay.count < MAX_ERROR_ALERTS_PER_DAY) {
+    errorAlerts.set(fingerprint, now);
+    errorAlertDay.count++;
+    await sendTelegram(
+      env,
+      deps,
+      [
+        '🐞 תקלה באפליקציה',
+        where && `📍 ${where}${page ? ` · ${page}` : ''}`,
+        `💬 ${message}`,
+        stack && `🧵 ${stack}`,
+        `👤 ${user ? `${user.name} · ${user.email}` : 'אורח/ת'}`,
+        agent && `📱 ${agent}`,
+        version && `🏷️ ${version}`,
+      ]
+        .filter(Boolean)
+        .join('\n'),
+    );
+  }
+  return json(200, { logged: true });
+}
+
+/** The steps a child walks through – the admin page shows how many users reached each one. */
+export const FUNNEL_STEPS = [
+  'open',
+  'creator-1',
+  'creator-2',
+  'creator-3',
+  'creator-4',
+  'creator-5',
+  'creator-6',
+  'hero-made',
+  'story-open',
+  'story-made',
+] as const;
+const funnelSeen = new Map<string, number>();
+
+async function funnel(request: Request, env: LabEnv, deps: LabDeps): Promise<Response> {
+  const user = await sessionUser(request, env, deps);
+  if (!user) return json(401, { error: 'sign in first' });
+  const body = await readJsonBody(request);
+  const step = String(body?.step ?? '');
+  if (!(FUNNEL_STEPS as readonly string[]).includes(step)) return json(400, { error: 'unknown step' });
+  if (isAdminUser(user, env)) return json(200, { logged: false });
+  const key = `${user.id}:${step}`;
+  const now = deps.now();
+  if (now - (funnelSeen.get(key) ?? -Infinity) < 30 * 60_000) return json(200, { logged: false });
+  if (funnelSeen.size > 20_000) funnelSeen.clear();
+  funnelSeen.set(key, now);
+  await logActivity(env, deps, user.id, 'funnel', step);
+  return json(200, { logged: true });
+}
+
+/** How many different users reached each step in the last `days` days (in step order). */
+export function funnelCounts(rows: readonly { user_id: string | null; detail: string | null }[]): { step: string; users: number }[] {
+  return FUNNEL_STEPS.map((step) => ({
+    step,
+    users: new Set(rows.filter((r) => r.detail === step && r.user_id).map((r) => r.user_id)).size,
+  }));
+}
+
 /**
  * Deletes the signed-in user's account: the auth user and – by cascade – profile, heroes, books, coloring pages and
  * activity. The database keeps only a one-way email fingerprint (no second welcome gift, a block stays). The owner's
@@ -1014,8 +1117,20 @@ async function adminAction(action: string, request: Request, env: LabEnv, deps: 
     const user = uuidParam(url, 'user');
     const before = Math.floor(Number(url.searchParams.get('before')) || 0);
     const filters = [user ? `user_id=eq.${user}` : '', before > 0 ? `id=lt.${before}` : ''].filter(Boolean);
-    const rows = await restJson(env, deps, ['activity?select=id,user_id,kind,detail,created_at&order=id.desc&limit=100', ...filters].join('&'));
+    // Wizard steps ("funnel") would flood the log – they have their own summary (admin-funnel).
+    const rows = await restJson(env, deps, ['activity?select=id,user_id,kind,detail,created_at&kind=neq.funnel&order=id.desc&limit=100', ...filters].join('&'));
     return json(200, { rows });
+  }
+
+  if (request.method === 'GET' && action === 'admin-funnel') {
+    const days = Math.min(90, Math.max(1, Math.floor(Number(url.searchParams.get('days')) || 14)));
+    const since = new Date(deps.now() - days * 24 * 60 * 60_000).toISOString();
+    const rows = (await restJson(
+      env,
+      deps,
+      `activity?select=user_id,detail&kind=eq.funnel&created_at=gte.${encodeURIComponent(since)}&limit=100000`,
+    )) as { user_id: string | null; detail: string | null }[];
+    return json(200, { days, steps: funnelCounts(rows) });
   }
 
   if (request.method === 'GET' && action === 'admin-user') {
@@ -1112,6 +1227,8 @@ export async function handleLab(request: Request, env: LabEnv, deps: LabDeps = {
     if (request.method === 'POST' && action === 'delete-account') return await deleteAccount(request, env, deps);
     if (request.method === 'POST' && action === 'request-credits') return await requestCredits(request, env, deps);
     if (request.method === 'GET' && action === 'grant-credits') return await grantCredits(request, env, deps);
+    if (request.method === 'POST' && action === 'client-error') return await clientError(request, env, deps);
+    if (request.method === 'POST' && action === 'funnel') return await funnel(request, env, deps);
     if (action.startsWith('admin-')) return await adminAction(action, request, env, deps);
     return json(404, { error: 'unknown action' });
   } catch {

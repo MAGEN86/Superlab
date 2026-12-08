@@ -3,6 +3,7 @@ import { LogOut, ShieldCheck, Volume2, VolumeX } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { LabUser } from '../../services/auth';
 import { useT } from '../../hooks/useLang';
+import { useParentGate } from '../../hooks/useParentGate';
 import { ConfirmDialog } from './ConfirmDialog';
 import { DeleteAccountDialogs } from './DeleteAccount';
 import { LanguageButton } from './LanguageButton';
@@ -29,6 +30,8 @@ export function AccountChip({ user, onSignOut, sounds, onToggleSounds, onAdmin, 
   const [deleting, setDeleting] = useState(false);
   const boxRef = useRef<HTMLDivElement>(null);
   const t = useT();
+  // Sign-out, the privacy page and account deletion are for grown-ups (Google Play Families).
+  const { ask, gate } = useParentGate();
 
   // Close the menu on Escape or a tap outside it.
   useEffect(() => {
@@ -104,7 +107,7 @@ export function AccountChip({ user, onSignOut, sounds, onToggleSounds, onAdmin, 
                 role="menuitem"
                 onClick={() => {
                   setMenu(false);
-                  setAsking(true);
+                  ask(() => setAsking(true));
                 }}
                 className={item}
               >
@@ -114,7 +117,16 @@ export function AccountChip({ user, onSignOut, sounds, onToggleSounds, onAdmin, 
 
               <hr className="mx-2 my-1 border-t-2 border-dashed border-lab-ink/15" />
               <LanguageButton look="menu" className={small} />
-              <a href={t('account.privacyHref')} role="menuitem" className={small}>
+              <a
+                href={t('account.privacyHref')}
+                role="menuitem"
+                className={small}
+                onClick={(e) => {
+                  e.preventDefault();
+                  setMenu(false);
+                  ask(() => window.location.assign(t('account.privacyHref')));
+                }}
+              >
                 <span className="w-6 text-center" aria-hidden>
                   🔒
                 </span>
@@ -126,7 +138,7 @@ export function AccountChip({ user, onSignOut, sounds, onToggleSounds, onAdmin, 
                   role="menuitem"
                   onClick={() => {
                     setMenu(false);
-                    setDeleting(true);
+                    ask(() => setDeleting(true));
                   }}
                   className={small}
                 >
@@ -155,6 +167,7 @@ export function AccountChip({ user, onSignOut, sounds, onToggleSounds, onAdmin, 
           />
         )}
       </AnimatePresence>
+      {gate}
       {deleting && <DeleteAccountDialogs onClose={() => setDeleting(false)} />}
     </>
   );

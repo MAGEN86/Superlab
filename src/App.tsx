@@ -4,6 +4,7 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNod
 import { Creator } from './components/Creator/Creator';
 import { Gallery } from './components/Gallery/Gallery';
 import { HeroCard } from './components/HeroCard/HeroCard';
+import { HeroIntro } from './components/HeroCard/HeroIntro';
 import { Home } from './components/Home';
 import { FloatingDecor } from './components/ui/FloatingDecor';
 import { AccountChip } from './components/ui/AccountChip';
@@ -18,9 +19,11 @@ import { generateHero, isMockMode } from './services/aiService';
 import { creditsMissing, isAdmin, refreshCredits, watchCredits } from './services/appConfig';
 import { isOutOfCredits, pictureFailMessage, PictureFailedError } from './services/providers/types';
 import { notifyHeroCreated } from './services/notices';
+import { trackStep } from './services/telemetry';
 import type { LabUser } from './services/auth';
 import { loadSettings, saveSettings, type AppSettings } from './services/storage';
 import { useT } from './hooks/useLang';
+import { useParentGate } from './hooks/useParentGate';
 import { LanguageButton } from './components/ui/LanguageButton';
 import type { Hero, HeroDraft } from './types/hero';
 import { t as textNow } from './i18n';
@@ -93,6 +96,9 @@ export default function App({ account }: AppProps = {}) {
   const { announcement } = useAppConfig();
   const showAdmin = Boolean(account) && isAdmin();
   const t = useT();
+  const { ask: askParent, gate: parentGate } = useParentGate();
+  // Drop-off stats (admin page): the app was opened.
+  useEffect(() => trackStep('open'), []);
 
   // The header's real height (it changes with screen size) → --header-h, used by sticky parts below it.
   const headerRef = useRef<HTMLElement>(null);
@@ -119,6 +125,14 @@ export default function App({ account }: AppProps = {}) {
     setSettings((old) => ({ ...old, ...changes }));
   };
 
+  /** The new hero's intro movie is playing (the card comes after it). */
+  const [intro, setIntro] = useState<Hero | null>(null);
+  const showCard = (hero: Hero) => {
+    if (viewRef.current.name === 'card') setView({ name: 'card', hero });
+    else go({ name: 'card', hero });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   /** options.id = replace that hero; no id = a new hero (also for "keep the old one" copies). */
   const runGeneration = async (draft: HeroDraft, options?: { id?: string; variant: number }) => {
     setError(null);
@@ -135,9 +149,10 @@ export default function App({ account }: AppProps = {}) {
       // Heroes are saved automatically – no "save" button needed.
       if (!save(hero)) setError(t('error.galleryFull'));
       else if (!hero.isMock) notifyHeroCreated(hero, options !== undefined);
-      if (viewRef.current.name === 'card') setView({ name: 'card', hero });
-      else go({ name: 'card', hero });
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      trackStep('hero-made');
+      // 🎬 A short intro movie of the new hero first (not with reduced motion) – then the card.
+      if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) showCard(hero);
+      else setIntro(hero);
     } catch (err) {
       if (isOutOfCredits(err)) setMissingCredits(1);
       // The AI picture failed: an error, never a demo drawing (its credits were given back by the server).
@@ -333,12 +348,31 @@ export default function App({ account }: AppProps = {}) {
       {!account && (
         <footer className="flex flex-wrap items-center justify-center gap-x-6 py-6 text-center">
           <LanguageButton look="link" />
-          <a href={t('account.privacyHref')} className="inline-flex min-h-12 items-center gap-1 text-sm font-semibold text-lab-ink/60 underline-offset-4 hover:underline">
+          <a
+            href={t('account.privacyHref')}
+            onClick={(e) => {
+              e.preventDefault();
+              askParent(() => window.location.assign(t('account.privacyHref')));
+            }}
+            className="inline-flex min-h-12 items-center gap-1 text-sm font-semibold text-lab-ink/60 underline-offset-4 hover:underline">
             <span aria-hidden>🔒</span> {t('account.privacy')}
           </a>
         </footer>
       )}
 
+      {parentGate}
+      <AnimatePresence>
+        {intro && (
+          <HeroIntro
+            key={intro.id}
+            hero={intro}
+            onDone={() => {
+              setIntro(null);
+              showCard(intro);
+            }}
+          />
+        )}
+      </AnimatePresence>
       <AnimatePresence>{loadingEmojis && <LabLoader emojis={loadingEmojis} />}</AnimatePresence>
     </div>
   );
