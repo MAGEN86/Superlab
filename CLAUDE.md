@@ -95,7 +95,7 @@ src/
     activityPages.ts     Coloring page = the hero picture itself converted to line art by the AI (image-to-image,
                          same composition & details) – see .claude/skills/coloring-page. Without AI: traced hero +
                          canvas scene doodles. Frame with "דף צביעה" labels + stars; page orientation follows the art.
-                         The paid AI line art is saved per hero (storage `coloring`) so each hero pays only once.
+                         The AI line art (free) is saved per hero (storage `coloring`) so it is drawn only once.
     lineArt.ts           Pure image algorithms (edges, dark-line extraction, thicken, cleanup) – unit tested
     fill.ts              Tap-to-color bucket fill (walls from the original line art)
     puzzle.ts            Hero puzzle logic (shuffle with no piece in place, swap, solved) – free, no AI / credits
@@ -220,8 +220,9 @@ Tests live next to the code they test as `*.test.ts(x)`.
   `admin-*` action re-checks the session email on the server. Config is validated by `sanitizeConfig` (server) and
   `normalizeConfig` (client); keep `src/types/appConfig.ts` and the server's `AppConfig` in sync. The daily picture
   cap is per user (activity log), set on the admin page.
-- CREDITS: every AI picture costs `config.credits.perImage` (default 1) credits – hero / redraw / edit = 1, coloring page = 1
-  (once per hero, cached), story = 1 per page; text and read-aloud are free. Charged ONLY on the server (`spend_credits`,
+- CREDITS: every AI picture costs `config.credits.perImage` (default 1) credits – hero / redraw / edit = 1, story = 1 per page;
+  coloring pages, text and read-aloud are FREE (the owner's decision: the server spots a coloring page by
+  `COLORING_ANCHOR` + a reference picture – `isColoringRequest` – it still counts toward the daily picture cap). Charged ONLY on the server (`spend_credits`,
   atomic, before drawing; refunded if the picture fails; 402 when short). The client checks first (`creditsMissing`),
   shows prices (`CreditCost`) and the balance (`CreditBalance`), never turns a 402 into a mock hero. New users get
   `signupGift` (default 10) once (`grant_welcome`). The owner changes anyone's credits (own too) on the admin page.

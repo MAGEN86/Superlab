@@ -95,7 +95,7 @@ export function NoCreditsNotice({ missing, onClose }: { missing: number; onClose
       <p className="text-lg font-black">{missing === 1 ? t('credits.missingOne') : t('credits.missingMany', { missing })}</p>
       <p className="text-sm text-lab-ink/70">{t('credits.whyAsk')}</p>
       {/* The Play app: buy (a grown-up, behind the parent gate); everywhere: ask the lab manager. */}
-      <BuyCreditsButton />
+      <BuyCreditsButton onBought={onClose} />
       <RequestCreditsButton quiet={canBuy} />
       {onClose && (
         <button type="button" onClick={onClose} className="min-h-11 text-sm font-bold text-lab-ink/60 underline">
@@ -152,7 +152,7 @@ export function CreditBalance() {
           >
             <p className="font-display text-2xl font-black">{t('credits.balance', { credits })}</p>
             <p className="text-sm text-lab-ink/70">{t('credits.prices')}</p>
-            <BuyCreditsButton />
+            <BuyCreditsButton onBought={() => setOpen(false)} />
             <RequestCreditsButton quiet={canBuy} />
           </motion.div>
         )}

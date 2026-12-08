@@ -1,7 +1,8 @@
 import { createVerify, generateKeyPairSync } from 'node:crypto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CREDIT_PACKS as APP_PACKS } from '../../src/data/creditPacks.ts';
-import { allowedModels, approveSignature, CREDIT_PACKS, creditSignature, escapeHtml, funnelCounts, handleLab, playServiceAccount, isGoogleAccountProblem, resetLabState, sanitizeConfig, type LabEnv } from '../lab.ts';
+import { COLORING_PAGE_ANCHOR } from '../../src/data/coloringAnchor.ts';
+import { allowedModels, approveSignature, COLORING_ANCHOR, CREDIT_PACKS, creditSignature, escapeHtml, funnelCounts, handleLab, playServiceAccount, isGoogleAccountProblem, resetLabState, sanitizeConfig, type LabEnv } from '../lab.ts';
 
 const ENV: LabEnv = {
   GEMINI_API_KEY: 'gemini-secret',
@@ -474,6 +475,37 @@ describe('lab server – credits', () => {
     expect(none.status).toBe(402);
     expect(await none.json()).toMatchObject({ error: 'not enough credits', credits: 0, price: 1 });
     expect(db.google.filter((u) => /image/.test(u))).toHaveLength(1);
+  });
+
+  it('a coloring page (the coloring sentence + the hero picture) is free – but still counts as a picture', async () => {
+    expect(COLORING_ANCHOR).toBe(COLORING_PAGE_ANCHOR); // the server spots the app's exact sentence
+    const coloring = (withPicture: boolean) =>
+      handleLab(
+        req('/api/lab?action=generate&model=gemini-image-model&method=generateContent', {
+          method: 'POST',
+          token: 'kid-token',
+          body: JSON.stringify({
+            contents: [
+              {
+                parts: [
+                  { text: `Trace this hero as a coloring page, ${COLORING_PAGE_ANCHOR}` },
+                  ...(withPicture ? [{ inlineData: { mimeType: 'image/jpeg', data: 'AAAA' } }] : []),
+                ],
+              },
+            ],
+          }),
+        }),
+        ENV,
+        deps,
+      );
+    db.profiles['kid-1'].credits = 0;
+    const free = await coloring(true);
+    expect(free.status).toBe(200);
+    expect(free.headers.get('X-Credits-Left')).toBeNull();
+    expect(db.profiles['kid-1'].credits).toBe(0);
+    expect(db.activity.at(-1)).toMatchObject({ kind: 'ai-image' }); // the daily picture cap sees it
+    // The sentence alone (no hero picture to trace) is an ordinary, paid picture.
+    expect((await coloring(false)).status).toBe(402);
   });
 
   it('gives the credit back when the picture fails; with the database down nothing is drawn', async () => {

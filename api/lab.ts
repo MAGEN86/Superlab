@@ -33,7 +33,7 @@ import { createHash, createHmac, createSign, timingSafeEqual } from 'node:crypto
  *       POST admin-config (save settings + content) / admin-access (approve or block a user) /
  *       admin-credits (add / remove / set a user's credits – the owner's own too)
  *
- * CREDITS: every AI picture costs `config.credits.perImage` credits, taken on the server BEFORE the picture is drawn
+ * CREDITS: every AI picture costs `config.credits.perImage` credits (a coloring page is free – isColoringRequest), taken on the server BEFORE the picture is drawn
  * (atomic `spend_credits`) and given back if drawing fails. Text and read-aloud are free. Not enough → 402.
  * OWNER GRANTS (admin page add / set up, Telegram +5 / +14 / +30) are also noted as an unseen gift on the profile
  * (`note_credit_gift`); config / credits return it as `gift` and the app shows "🎉 קיבלתם N קרדיטים!" once, then calls
@@ -317,7 +317,7 @@ export function defaultConfig(env: LabEnv): AppConfig {
     catalog: { animals: empty(), powers: empty(), wear: empty(), gear: empty(), personality: { added: [], hidden: [] } },
     features: { story: true, coloring: true, readAloud: true },
     limits: { imagesPerUserPerDay: intEnv(env.MAX_IMAGES_PER_DAY, 40), requestsPerMinute: intEnv(env.MAX_REQUESTS_PER_MINUTE, 30) },
-    // Gift = 2 heroes + 2 coloring pages + 2 books of 5 pages.
+    // Gift = 10 pictures: e.g. 2 heroes + a book of 8 pages (coloring pages are free).
     credits: { perImage: 1, signupGift: 10 },
     announcement: '',
   };
@@ -591,6 +591,20 @@ const isImageRequest = (model: string, body: Record<string, unknown>) => {
   return /image/i.test(model) || (Array.isArray(modalities) && modalities.includes('IMAGE'));
 };
 
+/** The coloring-page sentence – kept equal to COLORING_PAGE_ANCHOR in src/services/promptBuilder.ts (a test checks). */
+export const COLORING_ANCHOR =
+  'clean black outlines of medium even thickness, closed shapes, pure white fills, no shading, no gray, no hatching, no gradients, no solid black areas, no text, no frame, white background, kid-friendly';
+
+/**
+ * A coloring page (FREE – the owner's decision): the hero picture traced into black-and-white line art, i.e. a picture
+ * request that carries the coloring-page sentence AND a reference picture. Hard to misuse – the sentence asks for
+ * line art only – and it still counts toward the daily picture cap.
+ */
+export const isColoringRequest = (body: Record<string, unknown>) => {
+  const contents = JSON.stringify(body.contents ?? []);
+  return contents.includes(COLORING_ANCHOR) && /"inline_?[dD]ata"/.test(contents);
+};
+
 /* ---------- actions ---------- */
 
 async function status(request: Request, env: LabEnv, deps: LabDeps): Promise<Response> {
@@ -699,7 +713,7 @@ async function generate(request: Request, env: LabEnv, deps: LabDeps): Promise<R
     return json(429, { error: 'daily picture limit reached' });
   }
   // Credits: pay first (atomic), give back if the picture is not drawn.
-  const price = image && user ? config.credits.perImage : 0;
+  const price = image && user && !isColoringRequest(body) ? config.credits.perImage : 0;
   let creditsLeft: number | null = null;
   if (user && price > 0) {
     creditsLeft = await rpcNumber(env, deps, 'spend_credits', { uid: user.id, amount: price });

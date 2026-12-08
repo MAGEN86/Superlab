@@ -43,7 +43,7 @@ export const DEFAULT_APP_CONFIG: AppConfig = {
   },
   features: { story: true, coloring: true, readAloud: true },
   limits: { imagesPerUserPerDay: 40, requestsPerMinute: 30 },
-  // Gift = 2 heroes + 2 coloring pages + 2 books of 5 pages.
+  // Gift = 10 pictures: e.g. 2 heroes + a book of 8 pages (coloring pages are free).
   credits: { perImage: 1, signupGift: 10 },
   announcement: '',
 };

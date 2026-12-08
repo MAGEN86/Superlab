@@ -3,6 +3,7 @@ import { ANIMALS, COLORS, OUTFIT, POWERS } from '../data/options';
 import type { AnimalChoice, ArtStyle, CharacterBible, HeroDraft } from '../types/hero';
 import { containsHebrew, sanitizePrompt, softenText } from './safety';
 import { translateAnimal, translatePhrase } from './translate';
+import { COLORING_PAGE_ANCHOR } from '../data/coloringAnchor';
 
 /**
  * Hebrew Creator choices → English CharacterBible (see .claude/skills/ai-character-consistency).
@@ -163,8 +164,7 @@ export function buildHeroImagePrompt(bible: CharacterBible, scene?: HeroScene): 
 }
 
 /** Fixed anchor for printable pages – replaces the color style anchor (a coloring page must have no color). */
-export const COLORING_PAGE_ANCHOR =
-  'clean black outlines of medium even thickness, closed shapes, pure white fills, no shading, no gray, no hatching, no gradients, no solid black areas, no text, no frame, white background, kid-friendly';
+export { COLORING_PAGE_ANCHOR };
 
 /**
  * Coloring page = the hero picture itself, traced (see .claude/skills/coloring-page).

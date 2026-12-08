@@ -7,7 +7,7 @@ export interface CreditPack {
   id: string;
   credits: number;
   emoji: string;
-  /** The best value – marked in the list. */
+  /** The recommended pack – marked in the list ("⭐ מומלץ"). */
   best?: boolean;
 }
 

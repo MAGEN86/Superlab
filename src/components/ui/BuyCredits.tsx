@@ -1,4 +1,4 @@
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { LoaderCircle, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useCredits } from '../../hooks/useAppConfig';
@@ -14,7 +14,8 @@ import { DIALOG_ATTR, toBody } from './dialogLayer';
  * "🛒 לקנות קרדיטים" – only in the Play app when the server can check purchases (otherwise nothing is shown).
  * A grown-up answers the parent gate first, then picks a pack in Google's purchase sheet.
  */
-export function BuyCreditsButton({ className = '' }: { className?: string }) {
+/** `onBought`: called when the window closes after a purchase (the pop-over that offered it closes too). */
+export function BuyCreditsButton({ className = '', onBought }: { className?: string; onBought?: () => void }) {
   const t = useT();
   const available = useCanBuy();
   const [open, setOpen] = useState(false);
@@ -36,7 +37,14 @@ export function BuyCreditsButton({ className = '' }: { className?: string }) {
         <span className="relative font-display text-xl font-black [text-shadow:0_2px_0_rgb(6_78_59/0.55)]">{t('buy.button')}</span>
       </button>
       {gate}
-      <AnimatePresence>{open && <BuyCreditsDialog onClose={() => setOpen(false)} />}</AnimatePresence>
+      <AnimatePresence>{open && (
+          <BuyCreditsDialog
+            onClose={(bought) => {
+              setOpen(false);
+              if (bought) onBought?.();
+            }}
+          />
+        )}</AnimatePresence>
     </>
   );
 }
@@ -52,15 +60,25 @@ type Step =
 /** The pack's coin picture (public/credits: one coin for 5 … four coins for 50). */
 const packPicture = (id: string) => `/credits/${id}.png`;
 
+/** Each pack its own soft color (sky → lavender → green "best" → gold), the number in a matching deep tone. */
+const PACK_LOOKS: Record<string, { tile: string; number: string }> = {
+  credits_5: { tile: 'border-lab-ink from-sky-50 to-sky-100', number: 'text-sky-700' },
+  credits_12: { tile: 'border-lab-ink from-violet-50 to-violet-100', number: 'text-violet-700' },
+  credits_25: { tile: 'border-lab-green from-emerald-50 to-emerald-100', number: 'text-emerald-700' },
+  credits_50: { tile: 'border-lab-ink from-amber-50 to-amber-100', number: 'text-amber-700' },
+};
+
 /**
  * "🛒 עוד קרדיטים": a night-lab header with the balance, the four packs as coin tiles (Google's price on a green
  * "button" at the bottom of each, "הכי משתלם" ribbon), a calm safety line – and a happy "done" screen.
  */
-function BuyCreditsDialog({ onClose }: { onClose: () => void }) {
+function BuyCreditsDialog({ onClose }: { onClose: (bought: boolean) => void }) {
   const t = useT();
   const credits = useCredits();
   const [step, setStep] = useState<Step>({ name: 'loading' });
   const busy = step.name === 'buying';
+  const still = useReducedMotion();
+  const close = () => onClose(step.name === 'done');
 
   useEffect(() => {
     let live = true;
@@ -73,10 +91,10 @@ function BuyCreditsDialog({ onClose }: { onClose: () => void }) {
   }, []);
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && !busy && onClose();
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && !busy && close();
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [onClose, busy]);
+  });
 
   const buy = async (offers: PackOffer[], id: string) => {
     setStep({ name: 'buying', offers, id });
@@ -95,7 +113,7 @@ function BuyCreditsDialog({ onClose }: { onClose: () => void }) {
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      onClick={() => !busy && onClose()}
+      onClick={() => !busy && close()}
     >
       <motion.div
         role="dialog"
@@ -112,7 +130,7 @@ function BuyCreditsDialog({ onClose }: { onClose: () => void }) {
           {!busy && (
             <button
               type="button"
-              onClick={onClose}
+              onClick={close}
               aria-label={t('common.close')}
               className="absolute end-2 top-2 flex size-11 items-center justify-center rounded-full text-white/80 hover:bg-white/10"
             >
@@ -142,34 +160,46 @@ function BuyCreditsDialog({ onClose }: { onClose: () => void }) {
           {(step.name === 'pick' || step.name === 'buying') && (
             <>
               <ul className="grid w-full grid-cols-2 gap-3 pt-2">
-                {step.offers.map((o) => {
+                {step.offers.map((o, i) => {
                   const mine = step.name === 'buying' && step.id === o.id;
+                  const look = PACK_LOOKS[o.id] ?? PACK_LOOKS.credits_5;
                   return (
-                    <li key={o.id}>
+                    <motion.li key={o.id} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.07 }}>
                       <button
                         type="button"
                         disabled={busy}
                         onClick={() => void buy(step.offers, o.id)}
                         aria-label={`${t('buy.credits', { credits: o.credits })} – ${o.price}`}
-                        className={`relative flex w-full flex-col items-center rounded-3xl border-[3px] px-2 pb-2 pt-3 shadow-pop-sm transition-transform active:translate-y-[3px] active:shadow-none disabled:active:translate-y-0 ${
-                          o.best ? 'border-lab-green bg-gradient-to-b from-green-50 to-emerald-100' : 'border-lab-ink bg-gradient-to-b from-white to-lab-mist'
+                        className={`relative flex w-full flex-col items-center rounded-3xl border-[3px] bg-gradient-to-b px-2 pb-2.5 pt-3 shadow-pop-sm transition-transform active:translate-y-[3px] active:shadow-none disabled:active:translate-y-0 ${look.tile} ${
+                          o.best ? 'ring-4 ring-lab-green/35' : ''
                         } ${busy && !mine ? 'opacity-50' : ''}`}
                       >
                         {o.best && (
-                          <span className="absolute -top-3 rounded-full border-2 border-white bg-lab-green px-2 py-0.5 text-xs font-black text-white shadow-pop-sm">
+                          <span className="absolute -top-3.5 rounded-full border-2 border-white bg-lab-green px-2.5 py-0.5 text-xs font-black whitespace-nowrap text-white shadow-pop-sm">
                             ⭐ {t('buy.best')}
                           </span>
                         )}
-                        <img src={packPicture(o.id)} alt="" className="size-20 drop-shadow-[0_4px_6px_rgb(180_83_9/0.35)]" draggable={false} />
-                        <span className="font-display text-lg font-black">{t('buy.credits', { credits: o.credits })}</span>
+                        {/* the coins float gently, one tile after another */}
+                        <motion.img
+                          src={packPicture(o.id)}
+                          alt=""
+                          draggable={false}
+                          className="size-20 drop-shadow-[0_5px_6px_rgb(180_83_9/0.35)]"
+                          animate={still ? undefined : { y: [0, -5, 0] }}
+                          transition={{ duration: 2.6, repeat: Infinity, ease: 'easeInOut', delay: i * 0.35 }}
+                        />
+                        <span className="flex items-baseline gap-1">
+                          <span className={`font-display text-3xl leading-none font-black ${look.number}`}>{o.credits}</span>
+                          <span className="text-sm font-bold text-lab-ink/70">{t('buy.unit')}</span>
+                        </span>
                         <span
-                          className="mt-1 flex min-h-9 w-full items-center justify-center rounded-2xl bg-lab-green text-base font-black text-white"
+                          className="mt-2 flex min-h-10 w-full items-center justify-center rounded-2xl border-2 border-lab-ink bg-lab-green text-base font-black text-white shadow-[0_3px_0_0_rgb(30_27_75/0.85)]"
                           dir="ltr"
                         >
                           {mine ? <LoaderCircle className="size-5 animate-spin" aria-hidden /> : o.price}
                         </span>
                       </button>
-                    </li>
+                    </motion.li>
                   );
                 })}
               </ul>
@@ -209,7 +239,7 @@ function BuyCreditsDialog({ onClose }: { onClose: () => void }) {
           )}
 
           {step.name !== 'pick' && step.name !== 'buying' && step.name !== 'loading' && (
-            <Button3D variant={step.name === 'done' ? 'green' : 'white'} onClick={onClose} className="w-full">
+            <Button3D variant={step.name === 'done' ? 'green' : 'white'} onClick={close} className="w-full">
               {step.name === 'done' ? t('buy.great') : t('common.close')}
             </Button3D>
           )}
