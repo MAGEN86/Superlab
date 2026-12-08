@@ -29,6 +29,8 @@ interface DigitalGoodsService {
 type WithDigitalGoods = Window & { getDigitalGoodsService?: (provider: string) => Promise<DigitalGoodsService> };
 
 let service: Promise<DigitalGoodsService | null> | null = null;
+/** Google's price of each pack as shown to this user – sent with a purchase so the owner's notice says what was paid. */
+const knownPrices = new Map<string, ItemDetails['price']>();
 
 /** The Play Billing service, or null (a normal browser, or Play Billing is off in this app version). */
 function digitalGoods(): Promise<DigitalGoodsService | null> {
@@ -68,18 +70,33 @@ export async function loadOffers(): Promise<PackOffer[]> {
   const details = await dgs.getDetails(CREDIT_PACKS.map((p) => p.id));
   return CREDIT_PACKS.flatMap((pack) => {
     const item = details.find((d) => d.itemId === pack.id);
+    if (item) knownPrices.set(pack.id, item.price);
     return item ? [{ ...pack, price: formatPrice(item.price) }] : [];
   });
 }
 
 export type BuyResult = { ok: true; added: number; credits: number } | { ok: false; reason: 'cancelled' | 'pending' | 'failed' };
 
+/** The pack's price at Google (for the owner's notice only – never for the credits), or undefined. */
+async function priceOf(productId: string): Promise<ItemDetails['price'] | undefined> {
+  if (!knownPrices.has(productId)) {
+    try {
+      const item = (await (await digitalGoods())?.getDetails([productId]))?.find((d) => d.itemId === productId);
+      if (item) knownPrices.set(productId, item.price);
+    } catch {
+      // no price – the notice just leaves it out
+    }
+  }
+  return knownPrices.get(productId);
+}
+
 /** Tells our server about a purchase. The server is safe to call twice for the same purchase. */
 async function sendPurchase(productId: string, purchaseToken: string): Promise<{ status: number; credits?: number; added?: number; error?: string }> {
+  const price = await priceOf(productId);
   const res = await fetch(`${LAB_API}?action=purchase`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${currentAccessToken()}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ productId, purchaseToken }),
+    body: JSON.stringify({ productId, purchaseToken, ...(price ? { price } : {}) }),
   });
   const data = (await res.json().catch(() => ({}))) as { credits?: number; added?: number; error?: string };
   return { status: res.status, ...data };
@@ -136,4 +153,5 @@ export async function restorePurchases(): Promise<void> {
 /** Tests only. */
 export function resetBilling(): void {
   service = null;
+  knownPrices.clear();
 }

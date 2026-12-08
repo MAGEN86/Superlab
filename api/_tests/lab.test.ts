@@ -2,7 +2,7 @@ import { createVerify, generateKeyPairSync } from 'node:crypto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CREDIT_PACKS as APP_PACKS } from '../../src/data/creditPacks.ts';
 import { COLORING_PAGE_ANCHOR } from '../../src/data/coloringAnchor.ts';
-import { allowedModels, approveSignature, COLORING_ANCHOR, CREDIT_PACKS, creditSignature, escapeHtml, funnelCounts, handleLab, playServiceAccount, isGoogleAccountProblem, resetLabState, sanitizeConfig, type LabEnv } from '../lab.ts';
+import { allowedModels, approveSignature, COLORING_ANCHOR, CREDIT_PACKS, creditSignature, escapeHtml, funnelCounts, handleLab, paidLine, playServiceAccount, isGoogleAccountProblem, resetLabState, sanitizeConfig, type LabEnv } from '../lab.ts';
 
 const ENV: LabEnv = {
   GEMINI_API_KEY: 'gemini-secret',
@@ -879,12 +879,30 @@ describe('lab server – 🛒 Google Play credit purchases', () => {
     expect(db.telegram.at(-1)?.text).toContain('12 קרדיטים');
     expect(db.telegram.at(-1)?.text).toContain('💰💰💰 <b>קנייה חדשה!</b>');
     expect(db.telegram.at(-1)?.chat).toBe('123');
+    expect(db.telegram.at(-1)?.text).not.toContain('💳'); // no price sent → no price line
 
     // The same purchase again (the app retries): nothing more is added.
     const again = await buy({ productId: 'credits_12', purchaseToken: TOKEN });
     expect(await again.json()).toEqual({ credits: 22, added: 0, already: true });
     expect(db.profiles['kid-1'].credits).toBe(22);
     expect(db.purchases).toHaveLength(1);
+  });
+
+  it('the notice says what was paid (the price the app saw at Google)', async () => {
+    await buy({ productId: 'credits_12', purchaseToken: TOKEN, price: { currency: 'ILS', value: '9.90' } });
+    const text = db.telegram.at(-1)?.text ?? '';
+    expect(text).toContain(`💳 שילם/ה: <b>${new Intl.NumberFormat('he-IL', { style: 'currency', currency: 'ILS' }).format(9.9)}</b>`);
+    expect(text).not.toContain('נטו');
+  });
+
+  it('a price line: the amount paid, a test purchase is marked, nonsense is left out', () => {
+    const ils = (n: number) => new Intl.NumberFormat('he-IL', { style: 'currency', currency: 'ILS' }).format(n);
+    expect(paidLine({ currency: 'ILS', value: '29.90' }, false)).toBe(`💳 שילם/ה: <b>${ils(29.9)}</b>`);
+    expect(paidLine({ currency: 'usd', value: '2.99' }, false)).toBe(`💳 שילם/ה: <b>${new Intl.NumberFormat('he-IL', { style: 'currency', currency: 'USD' }).format(2.99)}</b>`);
+    expect(paidLine({ currency: 'ILS', value: '4.90' }, true)).toBe(`💳 מחיר: ${ils(4.9)} (בדיקה – לא חויב)`);
+    for (const bad of [null, 'x', { currency: 'ILS', value: 'abc' }, { currency: '<b>', value: '1' }, { currency: 'ILS', value: '-1' }, { currency: 'ILS', value: '99999' }]) {
+      expect(paidLine(bad, false)).toBeNull();
+    }
   });
 
   it('a sale goes to its own Telegram chat (own sound) when TELEGRAM_SALES_CHAT_ID is set', async () => {

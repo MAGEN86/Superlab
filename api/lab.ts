@@ -992,6 +992,25 @@ interface PlayPurchase {
 }
 
 /**
+ * The price the app saw at Google ({ currency, value } from the Digital Goods API), for the owner's notice only: Google's
+ * purchase check has no price in it. Formatted ("‏9.90 ₪"). Anything odd → null (the line is left out).
+ */
+export function paidLine(price: unknown, test: boolean): string | null {
+  const p = price as { currency?: unknown; value?: unknown } | null;
+  const currency = typeof p?.currency === 'string' ? p.currency.toUpperCase() : '';
+  const value = Number(p?.value);
+  if (!/^[A-Z]{3}$/.test(currency) || !Number.isFinite(value) || value <= 0 || value > 10_000) return null;
+  let text: string;
+  try {
+    text = new Intl.NumberFormat('he-IL', { style: 'currency', currency }).format(value);
+  } catch {
+    return null;
+  }
+  if (test) return `💳 מחיר: ${text} (בדיקה – לא חויב)`;
+  return `💳 שילם/ה: <b>${text}</b>`;
+}
+
+/**
  * 🛒 The Play app bought credits: check the purchase with Google, add the credits once (the database refuses a
  * token it has seen), then consume it at Google (so the pack can be bought again and is never auto-refunded).
  * Sending the same purchase again is safe: { already: true } and the current balance.
@@ -1041,6 +1060,7 @@ async function purchase(request: Request, env: LabEnv, deps: LabDeps): Promise<R
     const state = await creditState(user, env, deps);
     return json(200, { credits: state.credits, added: 0, already: true });
   }
+  const paid = paidLine(body?.price, test);
   await logActivity(env, deps, user.id, 'purchase', `🛒 ${productId} · +${credits}${test ? ' · 🧪 בדיקה' : ''} · יתרה ${balance}`);
   await sendSaleTelegram(
     env,
@@ -1049,6 +1069,7 @@ async function purchase(request: Request, env: LabEnv, deps: LabDeps): Promise<R
       test ? '🧪🛒🧪 <b>קניית בדיקה – בלי כסף</b>' : '💰💰💰 <b>קנייה חדשה!</b> 💰💰💰',
       '━━━━━━━━━━━━',
       `🛒 <b>+${credits} קרדיטים</b> (${escapeHtml(productId)})`,
+      ...(paid ? [paid] : []),
       `👤 ${escapeHtml(user.name)}`,
       `✉️ ${escapeHtml(user.email)}`,
       `🪙 יתרה: ${balance}`,

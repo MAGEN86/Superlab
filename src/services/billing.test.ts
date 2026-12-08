@@ -60,9 +60,16 @@ describe('billing (Google Play)', () => {
     expect(await buyPack('credits_12')).toEqual({ ok: true, added: 12, credits: 22 });
     const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toBe('/api/lab?action=purchase');
-    expect(JSON.parse(String(init.body))).toEqual({ productId: 'credits_12', purchaseToken: 'new-token-123456' });
+    // Google's price goes along – only for the owner's notice.
+    expect(JSON.parse(String(init.body))).toEqual({ productId: 'credits_12', purchaseToken: 'new-token-123456', price: { currency: 'ILS', value: '9.90' } });
     expect(setBalance).toHaveBeenCalledWith(22);
     expect(consume).toHaveBeenCalledWith('new-token-123456');
+  });
+
+  it('no price from Google → the purchase is still sent, just without a price', async () => {
+    dgs.getDetails.mockRejectedValueOnce(new Error('offline'));
+    await buyPack('credits_5');
+    expect(JSON.parse(String((fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1].body))).toEqual({ productId: 'credits_5', purchaseToken: 'new-token-123456' });
   });
 
   it('closing Google’s sheet = cancelled, nothing sent', async () => {
@@ -84,7 +91,7 @@ describe('billing (Google Play)', () => {
   it('restorePurchases sends purchases Google still holds, then consumes them', async () => {
     server = { status: 200, body: { credits: 15, added: 5 } };
     await restorePurchases();
-    expect(JSON.parse(String((fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1].body))).toEqual({ productId: 'credits_5', purchaseToken: 'old-token-123456' });
+    expect(JSON.parse(String((fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1].body))).toEqual({ productId: 'credits_5', purchaseToken: 'old-token-123456', price: { currency: 'ILS', value: '4.90' } });
     expect(setBalance).toHaveBeenCalledWith(15);
     expect(consume).toHaveBeenCalledWith('old-token-123456');
   });
