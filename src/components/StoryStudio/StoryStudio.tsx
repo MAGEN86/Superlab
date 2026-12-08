@@ -5,6 +5,7 @@ import { ARENAS, CUSTOM_ARENA, PAGE_COUNTS, STORY_LOADING_MESSAGES, STORY_TONES,
 import { useAppConfig } from '../../hooks/useAppConfig';
 import { speakableText } from '../../hooks/useSpeech';
 import { creditsMissing, refreshCredits } from '../../services/appConfig';
+import { defaultPageCount } from '../../services/storyNudge';
 import { notifyStoryCreated } from '../../services/notices';
 import { trackStep } from '../../services/telemetry';
 import { isOutOfCredits, pictureFailMessage, PictureFailedError } from '../../services/providers/types';
@@ -95,7 +96,7 @@ export function StoryStudio({ hero, initialStory, onBack, onSaved }: StoryStudio
   const [friends] = useState<Hero[]>(() => loadHeroes().filter((h) => h.id !== hero.id));
   const [friendId, setFriendId] = useState<string | null>(null);
   const friend = friends.find((h) => h.id === friendId) ?? null;
-  const [pageCount, setPageCount] = useState<StorySettings['pageCount']>(5);
+  const [pageCount, setPageCount] = useState<StorySettings['pageCount']>(() => defaultPageCount()); // 3 when only a first small book fits
   const [story, setStory] = useState<Story | null>(initialStory ?? null);
   const [progress, setProgress] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);

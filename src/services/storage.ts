@@ -30,6 +30,8 @@ export interface AppSettings {
   sounds: boolean;
   /** App language the user CHOSE (i18n/index.ts). Missing = never chosen: the device region decides on every start. */
   lang?: Lang;
+  /** פרופסור ינשופי's "try a story" invite on the hero card was shown (once ever – services/storyNudge.ts). */
+  storyInviteSeen?: boolean;
 }
 
 /**

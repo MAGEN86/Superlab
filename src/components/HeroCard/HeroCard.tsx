@@ -2,11 +2,13 @@ import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { useEffect, useState } from 'react';
 import { Pencil, RefreshCw } from 'lucide-react';
 import { OUTFIT, POWERS } from '../../data/options';
-import { useAppConfig } from '../../hooks/useAppConfig';
+import { useAppConfig, useCredits } from '../../hooks/useAppConfig';
+import { FIRST_BOOK_PAGES, markStoryInviteSeen, storyInviteDue } from '../../services/storyNudge';
 import { downloadHeroImage } from '../../services/download';
 import type { Hero } from '../../types/hero';
 import { Button3D } from '../ui/Button3D';
 import { CreditCost } from '../ui/CreditCost';
+import { priceOf } from '../../services/appConfig';
 import { playSound } from '../../services/sound';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { Confetti } from '../ui/Confetti';
@@ -55,6 +57,14 @@ export function HeroCard({ hero, onActivity, onRegenerate, onEdit, onPreviewIntr
   const reduceMotion = useReducedMotion();
   const [ask, setAsk] = useState<'redraw' | 'edit' | null>(null);
   const [a, b] = hero.animals;
+  // 📖 פרופסור ינשופי invites a new user to a first book – once ever (credits may arrive a moment after the card).
+  const credits = useCredits();
+  const [invite, setInvite] = useState<'no' | 'open' | 'closed'>('no');
+  if (invite === 'no' && storyInviteDue(credits)) setInvite('open');
+  useEffect(() => {
+    if (invite === 'open') markStoryInviteSeen();
+  }, [invite]);
+  const showInvite = invite === 'open' && activities.some((act) => act.id === 'story');
   // Ta-da! A short fanfare when the card appears.
   useEffect(() => {
     playSound('fanfare');
@@ -106,6 +116,40 @@ export function HeroCard({ hero, onActivity, onRegenerate, onEdit, onPreviewIntr
       {/* What next? */}
       <section className="flex w-full max-w-4xl flex-col gap-3" aria-label={t('card.whatNow')}>
         <h3 className="font-display text-center text-2xl font-black sm:text-3xl">{t('card.whatNowTitle', { name: hero.name })}</h3>
+        <AnimatePresence>
+          {showInvite && (
+            <motion.div
+              initial={{ y: 16, opacity: 0, scale: 0.92 }}
+              animate={{ y: 0, opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.92 }}
+              transition={{ type: 'spring', stiffness: 300, damping: 20, delay: reduceMotion ? 0 : 0.8 }}
+              className="flex items-end gap-3"
+              role="note"
+            >
+              <span className="shrink-0 text-5xl leading-none sm:text-7xl" aria-hidden>
+                🦉
+              </span>
+              <div className="mb-2 flex flex-1 flex-col gap-3 rounded-3xl rounded-es-none border-[3px] border-lab-ink bg-white p-3 shadow-pop-sm sm:p-4">
+                <p className="text-base font-bold sm:text-lg">
+                  <span className="text-lab-purple">{t('guide.name')}: </span>
+                  {t('card.storyInvite', { price: priceOf(FIRST_BOOK_PAGES) })}
+                </p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button3D variant="pink" onClick={() => onActivity('story')} className="text-base sm:text-lg">
+                    <span aria-hidden>📖</span> {t('card.storyInviteYes')}
+                  </Button3D>
+                  <button
+                    type="button"
+                    onClick={() => setInvite('closed')}
+                    className="min-h-12 rounded-2xl px-3 text-base font-bold text-lab-ink/70 underline underline-offset-4"
+                  >
+                    {t('card.storyInviteLater')}
+                  </button>
+                </div>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
         <div className={`grid gap-3 sm:gap-4 ${activities.length > 3 ? 'grid-cols-2 md:grid-cols-4' : activities.length > 2 ? 'grid-cols-3' : activities.length > 1 ? 'grid-cols-2' : 'grid-cols-1'}`}>
           {activities.map((act, i) => (
             <motion.button
@@ -117,7 +161,7 @@ export function HeroCard({ hero, onActivity, onRegenerate, onEdit, onPreviewIntr
               whileHover={{ y: -4, rotate: i === 0 ? 1.5 : -1.5 }}
               whileTap={{ scale: 0.94 }}
               transition={{ type: 'spring', stiffness: 300, damping: 18, delay: reduceMotion ? 0 : 0.35 + i * 0.1 }}
-              className={`flex min-h-[96px] flex-col items-center justify-center gap-1 rounded-3xl border-[3px] border-lab-ink p-2 text-center shadow-pop sm:min-h-[140px] ${act.cls}`}
+              className={`flex min-h-[96px] flex-col items-center justify-center gap-1 rounded-3xl border-[3px] border-lab-ink p-2 text-center shadow-pop sm:min-h-[140px] ${act.cls} ${showInvite && act.id === 'story' ? 'ring-4 ring-lab-yellow ring-offset-2' : ''}`}
             >
               <span className="text-4xl leading-none sm:text-6xl" aria-hidden>
                 {act.emoji}

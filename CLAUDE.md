@@ -122,6 +122,10 @@ src/
                          Play-only – no save / share / tile (the owner's decision). Skipped with prefers-reduced-motion.
                          Local dev only: "🎬 פתיח (בדיקה מקומית)" on the card replays it for free (import.meta.env.DEV).
                          No AI, no credits.
+    storyNudge.ts        First-book nudges for new users (never the owner / demo / no credits): ONE-TIME פרופסור ינשופי
+                         invite on the hero card (2+ heroes, no book, credits ≥ a 3-page book; settings `storyInviteSeen`,
+                         "📖 בואו ננסה סיפור!" / "אולי אחר כך" + a ring on the 📖 tile); creator step 1's first tip warns when
+                         one more hero leaves too little for a book; story form starts at 3 pages when 5 can't be paid for
     pwa.ts               registerServiceWorker (production build only) → public/sw.js: pages network-first with a Hebrew
                          offline screen, /assets + /icons cache-first, /api and other sites never touched
     share.ts             "📤 שיתוף": hero picture / coloring page / book (ONE file: the same A4 PDF book as the

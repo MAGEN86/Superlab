@@ -10,6 +10,7 @@ import type { ArtStyle, FusionLayout, HeroDraft } from '../../types/hero';
 import { Button3D } from '../ui/Button3D';
 import { CreditCost } from '../ui/CreditCost';
 import { LabGuide } from '../ui/LabGuide';
+import { thirdHeroWarningDue } from '../../services/storyNudge';
 import { SecretLabSign } from '../ui/SecretLab';
 import { AnimalGrid, type AnimalSlots } from './AnimalGrid';
 import { ColorPicker } from './ColorPicker';
@@ -70,7 +71,12 @@ export function Creator({ initial, onLaunch }: CreatorProps) {
   const [first, second] = animals;
   const ready = first !== null && second !== null;
   const isLast = step === STEPS.length - 1;
-  const tips = useMemo(() => STEPS[step].tips.map((key) => t(key)), [step, t]);
+  // A new user with exactly enough credits for a first book (and no book yet): the first tip says this hero uses them up.
+  const [bookWarning] = useState(() => thirdHeroWarningDue());
+  const tips = useMemo(() => {
+    const list = STEPS[step].tips.map((key) => t(key));
+    return step === 0 && bookWarning ? [t('tip.bookWarning'), ...list.slice(1)] : list;
+  }, [step, t, bookWarning]);
 
   const goTo = (next: number) => {
     playSound('whoosh');
