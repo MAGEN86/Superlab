@@ -117,7 +117,7 @@ export function AccountChip({ user, onSignOut, sounds, onToggleSounds, onAdmin, 
               </button>
 
               <hr className="mx-2 my-1 border-t-2 border-dashed border-lab-ink/15" />
-              <LanguageButton look="menu" className={small} />
+              <LanguageButton look="menu" className={small} onSwitch={() => setMenu(false)} />
               <a
                 href={t('account.privacyHref')}
                 role="menuitem"

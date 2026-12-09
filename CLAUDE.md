@@ -44,7 +44,9 @@ src/
                          it is saved in settings and always wins. English is open to everyone (FEATURES.english).
                          Components use hooks/useLang (useT, useLang); ui/LanguageButton = the 🌐 switch: inside the account
                          menu next to "🔒 מדיניות פרטיות" (look="menu"), and in the footer when signed out (look="link") –
-                         never in the header row.
+                         never in the header row. A tap goes through i18n/switchLang → ui/LangCurtain (mounted in main.tsx): a
+                         short night curtain with 🌐 + the new language's name fades in, the language / direction flip under it,
+                         it fades out – the screen never mirrors in view (reduced motion → instant switch).
                          English layout: English words are longer – keep tiles even by short labels (i18n/en.ts, options.ts
                          English names: "Bronto", "Super strong", "Legendary"…) and English-only phone sizes (`max-sm:ltr:` in
                          ui/Chip, text-xs animal names in AnimalGrid); book page text shrinks to fit its box (BookPages FitText).

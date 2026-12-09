@@ -2,7 +2,7 @@ import { Languages } from 'lucide-react';
 import { FEATURES } from '../../config/features';
 import { useAppConfig } from '../../hooks/useAppConfig';
 import { useLang, useT } from '../../hooks/useLang';
-import { setLang } from '../../i18n';
+import { switchLang } from '../../i18n/switchLang';
 import { isAdmin } from '../../services/appConfig';
 
 /** Everyone once FEATURES.english is on; until then only the owner and local development. */
@@ -17,17 +17,22 @@ interface LanguageButtonProps {
    */
   look?: 'header' | 'menu' | 'link';
   className?: string;
+  /** Called on tap, e.g. to close the account menu while the curtain comes down. */
+  onSwitch?: () => void;
 }
 
-/** 🌐 Switches between Hebrew and English. It names the OTHER language – the one a tap switches to. */
-export function LanguageButton({ look = 'header', className = '' }: LanguageButtonProps) {
+/** 🌐 Switches between Hebrew and English (behind ui/LangCurtain, so the screen never flips in view). It names the OTHER language – the one a tap switches to. */
+export function LanguageButton({ look = 'header', className = '', onSwitch }: LanguageButtonProps) {
   const lang = useLang();
   const t = useT();
   useAppConfig(); // the owner is known only once the config arrives
   if (!canChooseLanguage()) return null;
 
   const other = lang === 'he' ? 'en' : 'he';
-  const toggle = () => setLang(other);
+  const toggle = () => {
+    onSwitch?.();
+    switchLang(other);
+  };
 
   if (look === 'menu') {
     return (
