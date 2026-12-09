@@ -2,7 +2,7 @@ import { createVerify, generateKeyPairSync } from 'node:crypto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CREDIT_PACKS as APP_PACKS } from '../../src/data/creditPacks.ts';
 import { COLORING_PAGE_ANCHOR } from '../../src/data/coloringAnchor.ts';
-import { allowedModels, approveSignature, cleanSource, COLORING_ANCHOR, CREDIT_PACKS, creditSignature, escapeHtml, funnelCounts, handleLab, paidLine, playServiceAccount, isGoogleAccountProblem, resetLabState, sanitizeConfig, sourceCounts, type LabEnv } from '../lab.ts';
+import { allowedModels, approveSignature, cleanSource, COLORING_ANCHOR, CREDIT_PACKS, creditSignature, escapeHtml, funnelCounts, handleLab, isImageRequest, paidLine, playServiceAccount, isGoogleAccountProblem, resetLabState, sanitizeConfig, sourceCounts, type LabEnv } from '../lab.ts';
 
 const ENV: LabEnv = {
   GEMINI_API_KEY: 'gemini-secret',
@@ -213,6 +213,15 @@ beforeEach(() => {
   resetLabState();
   db = freshDb();
   deps = { fetch: fakeServices(db), now: () => 1_000_000 };
+});
+
+describe('isImageRequest', () => {
+  it('the configured image model is always a picture, even with no "image" in its name or no IMAGE modality', () => {
+    expect(isImageRequest('gemini-nano-banana-3', {}, 'gemini-nano-banana-3')).toBe(true);
+    expect(isImageRequest('gemini-nano-banana-9', {})).toBe(true);
+    expect(isImageRequest('text-model', { generationConfig: { responseModalities: ['IMAGE'] } })).toBe(true);
+    expect(isImageRequest('text-model', {}, 'gemini-nano-banana-3')).toBe(false);
+  });
 });
 
 describe('lab server – accounts and approval', () => {

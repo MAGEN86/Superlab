@@ -77,7 +77,7 @@ function geminiFromEnv(): LiveProvider {
     textModel: env.VITE_GEMINI_TEXT_MODEL || 'gemini-3.5-flash-lite',
     textFallbackModel: env.VITE_GEMINI_TEXT_FALLBACK_MODEL ?? 'gemini-3.8-flash',
     // An explicitly empty value disables live images (free tier has no image quota) → mock art.
-    imageModel: env.VITE_GEMINI_IMAGE_MODEL ?? 'gemini-3.1-flash-image',
+    imageModel: env.VITE_GEMINI_IMAGE_MODEL ?? 'gemini-nano-banana-3',
     // Empty disables the AI voice → device speechSynthesis.
     ttsModel: env.VITE_GEMINI_TTS_MODEL ?? 'gemini-3.8-flash-lite-tts',
     // An explicitly empty value disables live video (e.g. no billing) → client-side fallback movie.

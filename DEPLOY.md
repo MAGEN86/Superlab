@@ -70,7 +70,7 @@ Vercel → הפרויקט → **Settings → Environment Variables**. **מוחק
 | `ADMIN_EMAIL` | כתובת ה-Gmail שלכם (מאושרת אוטומטית) |
 | `VITE_GEMINI_TEXT_MODEL` | `gemini-3.5-flash-lite` |
 | `VITE_GEMINI_TEXT_FALLBACK_MODEL` | `gemini-3.8-flash` |
-| `VITE_GEMINI_IMAGE_MODEL` | `gemini-3.1-flash-image` |
+| `VITE_GEMINI_IMAGE_MODEL` | `gemini-nano-banana-3` |
 | `VITE_GEMINI_TTS_MODEL` | `gemini-3.8-flash-lite-tts` |
 | `MAX_IMAGES_PER_DAY` / `MAX_REQUESTS_PER_MINUTE` | לא חובה (ברירת מחדל 40 / 30) |
 | `MAX_IMAGES_PER_DAY_OPEN` | לא חובה – מגבלת ציורים ליום במצב הפתוח (ברירת מחדל 20) |

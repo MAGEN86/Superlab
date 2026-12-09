@@ -604,9 +604,13 @@ const intEnv = (value: string | undefined, fallback: number) => {
   return Number.isFinite(n) && n > 0 ? Math.floor(n) : fallback;
 };
 
-const isImageRequest = (model: string, body: Record<string, unknown>) => {
+/**
+ * A picture request (costs credits, counts toward the daily cap). The configured image model ALWAYS counts – newer
+ * names ("gemini-nano-banana-3") have no "image" in them, and leaving out responseModalities must not draw for free.
+ */
+export const isImageRequest = (model: string, body: Record<string, unknown>, imageModel?: string) => {
   const modalities = (body.generationConfig as { responseModalities?: unknown } | undefined)?.responseModalities;
-  return /image/i.test(model) || (Array.isArray(modalities) && modalities.includes('IMAGE'));
+  return model === imageModel || /image|banana/i.test(model) || (Array.isArray(modalities) && modalities.includes('IMAGE'));
 };
 
 /** The coloring-page sentence – kept equal to COLORING_PAGE_ANCHOR in src/services/promptBuilder.ts (a test checks). */
@@ -751,7 +755,7 @@ async function generate(request: Request, env: LabEnv, deps: LabDeps): Promise<R
   }
   const source = parsed as Record<string, unknown>;
   const body = Object.fromEntries(ALLOWED_FIELDS.filter((k) => k in source).map((k) => [k, source[k]]));
-  const image = isImageRequest(model, body);
+  const image = isImageRequest(model, body, env.VITE_GEMINI_IMAGE_MODEL);
   if (image && open && !takeImage(deps.now(), intEnv(env.MAX_IMAGES_PER_DAY_OPEN, 20))) {
     return json(429, { error: 'daily picture limit reached' });
   }
