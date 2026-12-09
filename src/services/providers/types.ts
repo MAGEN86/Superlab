@@ -35,6 +35,11 @@ export interface TextOptions {
   quality?: 'fast' | 'best';
   /** Lower = more exact (niqqud); default 0.9 (creative stories). */
   temperature?: number;
+  /**
+   * 'low' = the model thinks little before answering (Gemini thinkingLevel). For mechanical jobs like niqqud: measured
+   * ~3 s a page instead of 7–47 s, the same quality. Default: the model's own thinking.
+   */
+  thinking?: 'low';
 }
 
 /** Transport layer for one AI vendor. Higher-level logic (prompts, validation) lives in services/. */

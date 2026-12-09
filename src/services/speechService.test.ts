@@ -64,7 +64,7 @@ describe('speechService', () => {
     await synthesizeSpeech('הספר של דני.', { provider, voice: 'Kore' });
     expect(json).toHaveBeenCalledTimes(1);
     expect(json.mock.calls[0][1]).toBe('הספר של דני.');
-    expect(json.mock.calls[0][2]).toEqual({ quality: 'best', temperature: 0.1 });
+    expect(json.mock.calls[0][2]).toEqual({ quality: 'best', temperature: 0.1, thinking: 'low' });
     expect(impl).toHaveBeenCalledTimes(1);
     expect(impl.mock.calls[0][0]).toEqual({ text: 'הַסֵּפֶר שֶׁל דָּנִי.', voice: 'Kore', languageCode: 'he-IL' });
   });
@@ -91,6 +91,18 @@ describe('speechService', () => {
     expect(isSameTextWithNiqqud('שלום, דני!', 'שָׁלוֹם, דָּנִי!')).toBe(true);
     expect(isSameTextWithNiqqud('שלום דני', 'שָׁלוֹם')).toBe(false); // a word dropped
     expect(isSameTextWithNiqqud('שלום', 'שלום')).toBe(false);
+  });
+
+  it('isSameTextWithNiqqud allows the pointed spelling to drop ו / י – and nothing else', () => {
+    // Real answers from the model (ktiv haser): these must be accepted.
+    expect(isSameTextWithNiqqud('אייל מקסים', 'אַיִל מַקְסִים')).toBe(true);
+    expect(isSameTextWithNiqqud('קרני לייזר', 'קַרְנֵי לֵיזֶר')).toBe(true);
+    expect(isSameTextWithNiqqud('בשמיים, לעזור לכולם', 'בַּשָּׁמַיִם, לַעֲזֹר לְכֻלָּם')).toBe(true);
+    // A changed or added letter, a dropped letter that is not ו / י, or an added ו / י: rejected.
+    expect(isSameTextWithNiqqud('הספר של דני', 'הַסֵּפֶר שֶׁל יוֹסִי')).toBe(false);
+    expect(isSameTextWithNiqqud('הספר של דני', 'הַסֵּפֶר שֶׁל דָּן')).toBe(false); // נ dropped
+    expect(isSameTextWithNiqqud('לביא', 'לָבִיא הַגִּבּוֹר')).toBe(false);
+    expect(isSameTextWithNiqqud('לבא', 'לָבִיא')).toBe(false); // a י added
   });
   it('a page read before on this device is played from the saved recording – no AI call at all', async () => {
     const storage = await import('./storage');

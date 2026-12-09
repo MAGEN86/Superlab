@@ -75,7 +75,11 @@ export function createGeminiProvider(config: GeminiConfig): LiveProvider {
             body: JSON.stringify({
               systemInstruction: { parts: [{ text: instructions }] },
               contents: [{ role: 'user', parts: [{ text: input }] }],
-              generationConfig: { responseMimeType: 'application/json', temperature: options.temperature ?? 0.9 },
+              generationConfig: {
+                responseMimeType: 'application/json',
+                temperature: options.temperature ?? 0.9,
+                ...(options.thinking ? { thinkingConfig: { thinkingLevel: options.thinking } } : {}),
+              },
             }),
           }, TEXT_TIMEOUT_MS);
           const text = data.candidates?.[0]?.content?.parts?.map((p) => p.text ?? '').join('') ?? '';

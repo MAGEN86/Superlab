@@ -92,8 +92,9 @@ src/
     imageUtils.ts        Compresses AI images to small JPEG so heroes fit in localStorage
     download.ts          Download hero image (SVG → PNG) and whole story as .zip (built-in zip writer, UTF-8 names)
     speechService.ts     Gemini TTS for "הקרא לי" (PLAIN Hebrew text only – no "Say …:" style, it gets read aloud; cache, 1 retry, prefetch).
-                         Each page first gets full niqqud (addNiqqud: stronger text model, temperature 0.1, letters verified,
-                         12 s timeout → plain text).
+                         Each page first gets full niqqud (addNiqqud: stronger text model, temperature 0.1, LOW thinking (~3 s a page;
+                         full thinking took 7–47 s and mostly missed the timeout), letters verified – only ו / י may drop out (pointed
+                         spelling: אייל → אַיִל), 12 s timeout → plain text).
                          Voice: Erinome for everyone (DEFAULT_TTS_VOICE, chosen by ear) + languageCode he-IL on every call
                          (without it the accent drifts to American from page to page).
                          Uses getSpeechProvider(): any Gemini key, even in demo mode. Device voice ONLY if it is Hebrew.

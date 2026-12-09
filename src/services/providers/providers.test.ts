@@ -114,13 +114,15 @@ describe('Gemini provider', () => {
     const fetchMock = vi.fn().mockImplementation(async () => jsonResponse({ candidates: [{ content: { parts: [{ text: '{"text":"x"}' }] } }] }));
     vi.stubGlobal('fetch', fetchMock);
     const provider = createGeminiProvider({ apiKey: 'k', textModel: 'fast-lite', textFallbackModel: 'strong', imageModel: '' });
-    await provider.generateJson('r', 'i', { quality: 'best', temperature: 0.1 });
+    await provider.generateJson('r', 'i', { quality: 'best', temperature: 0.1, thinking: 'low' });
     expect(fetchMock.mock.calls[0][0]).toContain('/strong:generateContent');
     expect(JSON.parse(fetchMock.mock.calls[0][1].body).generationConfig.temperature).toBe(0.1);
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body).generationConfig.thinkingConfig).toEqual({ thinkingLevel: 'low' });
     // default stays fast-first and creative
     await provider.generateJson('r', 'i');
     expect(fetchMock.mock.calls[1][0]).toContain('/fast-lite:generateContent');
     expect(JSON.parse(fetchMock.mock.calls[1][1].body).generationConfig.temperature).toBe(0.9);
+    expect(JSON.parse(fetchMock.mock.calls[1][1].body).generationConfig.thinkingConfig).toBeUndefined();
   });
 
   it('throws AiError on HTTP errors', async () => {

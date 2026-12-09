@@ -42,9 +42,22 @@ const HAS_NIQQUD = /[֑-ׇ]/;
 /** The text's letters only – to check the AI added marks and changed nothing else. */
 const lettersOf = (text: string) => text.replace(NIQQUD_MARKS, '').replace(/[^\p{L}\p{N}]/gu, '');
 
-/** Same text, with niqqud added (no letter changed)? */
+/**
+ * Same text, with niqqud added? Pointed Hebrew is written in "ktiv haser": the reading letters ו / י of plain
+ * spelling drop out (אייל → אַיִל, לייזר → לֵיזֶר, שמיים → שָׁמַיִם) – that is allowed, and only that. Any other changed,
+ * added or missing letter = the AI touched the story → read the plain text.
+ * (Measured Dec 2026: an exact-letters check threw away 14 of 15 real pages.)
+ */
 export function isSameTextWithNiqqud(original: string, vocalized: string): boolean {
-  return vocalized !== original && HAS_NIQQUD.test(vocalized) && lettersOf(vocalized) === lettersOf(original);
+  if (vocalized === original || !HAS_NIQQUD.test(vocalized)) return false;
+  const from = lettersOf(original);
+  const to = lettersOf(vocalized);
+  let j = 0;
+  for (const letter of from) {
+    if (j < to.length && letter === to[j]) j++;
+    else if (letter !== 'ו' && letter !== 'י') return false;
+  }
+  return j === to.length;
 }
 
 /**
@@ -56,8 +69,9 @@ export async function addNiqqud(text: string, provider: LiveProvider, timeoutMs 
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     const raw = await Promise.race([
-      // The stronger text model: niqqud quality is the whole point. Low temperature = one exact reading.
-      provider.generateJson(NIQQUD_INSTRUCTIONS, text, { quality: 'best', temperature: 0.1 }),
+      // The stronger text model: niqqud quality is the whole point. Low temperature = one exact reading. Low thinking:
+      // niqqud is mechanical – it keeps the quality and takes ~3 s instead of often more than the 12 s timeout.
+      provider.generateJson(NIQQUD_INSTRUCTIONS, text, { quality: 'best', temperature: 0.1, thinking: 'low' }),
       new Promise<never>((_, reject) => {
         timer = setTimeout(() => reject(new Error('niqqud timeout')), timeoutMs);
       }),
