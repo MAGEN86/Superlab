@@ -123,6 +123,7 @@ describe('generateStory – Live Mode', () => {
     expect(input.plot).not.toContain('דם');
     expect(story.settings.plot).toBe(input.plot);
     expect(generateJson.mock.calls[0][0]).toContain('"plot"');
+    expect(generateJson.mock.calls[0][2]).toMatchObject({ quality: 'best' }); // the stronger text model writes the book
   });
 
   it('foreign letters in the Hebrew ("המצחיχη") → the text is written again once; still wrong → they are cleaned out', async () => {

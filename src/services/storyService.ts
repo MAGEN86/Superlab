@@ -184,7 +184,9 @@ export async function generateStory(hero: Hero, rawSettings: StorySettings, opti
         tone: settings.tone,
         pageCount: settings.pageCount,
       });
-      const write = async () => parseStoryPlan(await provider.generateJson(storyInstructions(lang), input), mockPlan, lang);
+      // The stronger text model writes the book (the owner's decision after a side-by-side test: it understands the
+      // fused hero, keeps the tone and writes natural Hebrew; ~10 s slower, a fraction of a cent). Busy / slow → the light one.
+      const write = async () => parseStoryPlan(await provider.generateJson(storyInstructions(lang), input, { quality: 'best' }), mockPlan, lang);
       plan = await write();
       if (plan !== mockPlan && storyPlanGarbled(plan, lang)) {
         // Foreign letters slipped into the Hebrew – ask once more (text is free); otherwise clean them out.

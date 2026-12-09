@@ -84,6 +84,8 @@ src/
                          animals), seeded per draft + variant – the CharacterBible is untouched
     heroEnhancer.ts      Live "Prompt Enhancer": one text call → translations + Hebrew bio + stats (validated)
     storyService.ts      Illustrated story: text plan + per-page SQUARE scenes (fill a book page; hero image as reference)
+                         The book's words are written by the STRONGER text model (`quality: 'best'` → VITE_GEMINI_TEXT_FALLBACK_MODEL first,
+                         the light one when busy / slow) – the owner's decision after a side-by-side test (Dec 2026). Hero texts stay light.
     videoService.ts      Image-to-Video (Veo) or `isFallback` → client-side FallbackMovie + Hebrew captions
     safety.ts            Kid-safety softening (Hebrew + English) and sanitizePrompt (no Hebrew to models)
     translate.ts         Offline Hebrew→English dictionary for free-text items in Mock Mode
