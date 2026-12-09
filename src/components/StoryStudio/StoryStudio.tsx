@@ -31,6 +31,8 @@ const VOICE_GAP_WHILE_DRAWING_MS = 10_000;
 const VOICE_MAX_WAIT_MS = 60_000;
 /** Recordings ready before the book opens: the cover + the first two pages. */
 const VOICE_READY_BEFORE_OPEN = 3;
+/** About one book step (writing the words, one page picture, the first voice pages) – paces the loader's tube. */
+const BOOK_STEP_MS = 13_000;
 
 interface StoryStudioProps {
   hero: Hero;
@@ -99,6 +101,8 @@ export function StoryStudio({ hero, initialStory, onBack, onSaved }: StoryStudio
   const [pageCount, setPageCount] = useState<StorySettings['pageCount']>(() => defaultPageCount()); // 3 when only a first small book fits
   const [story, setStory] = useState<Story | null>(initialStory ?? null);
   const [progress, setProgress] = useState<string | null>(null);
+  /** Book steps done for the loader's tube: write the words (1), every page (1 each), the first voice pages (1). */
+  const [bookSteps, setBookSteps] = useState(0);
   const [notice, setNotice] = useState<string | null>(null);
   /** Credits missing for the chosen book (shown with a "ask for more" button next to the create button). */
   const [missing, setMissing] = useState<number | null>(null);
@@ -115,6 +119,7 @@ export function StoryStudio({ hero, initialStory, onBack, onSaved }: StoryStudio
       return;
     }
     setProgress('');
+    setBookSteps(0);
     // "הקרא לי" starts at once in the new book: its voice is recorded together with the pictures.
     let drawing = true;
     let bookOpen = false; // then the book's own queue (StoryBook) records what is still missing
@@ -128,8 +133,12 @@ export function StoryStudio({ hero, initialStory, onBack, onSaved }: StoryStudio
         {
           friend,
           lang,
-          onProgress: (done, total) => setProgress(t('story.drawProgress', { done, total })),
+          onProgress: (done, total) => {
+            setProgress(t('story.drawProgress', { done, total }));
+            setBookSteps(1 + done);
+          },
           onText: ({ title, pages }) => {
+            setBookSteps(1);
             if (!readAloud || !liveSpeechAvailable()) return; // the device voice needs no recording
             const texts = bookSpeechTexts(title, pages, friend ? twoNames(hero.name, friend.name, lang) : hero.name, lang).map(speakableText);
             voice.needed = Math.min(VOICE_READY_BEFORE_OPEN, texts.length);
@@ -336,6 +345,8 @@ export function StoryStudio({ hero, initialStory, onBack, onSaved }: StoryStudio
             messages={loadingMessages(STORY_LOADING_MESSAGES, 'story', lang)}
             centerEmoji="📖"
             note={progress || undefined}
+            expectedMs={BOOK_STEP_MS}
+            steps={{ done: bookSteps, total: pageCount + 2 }}
           />
         )}
       </AnimatePresence>

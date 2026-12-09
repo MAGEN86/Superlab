@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { LOADING_MESSAGES } from '../../data/options';
 import { useLang } from '../../hooks/useLang';
 import { loadingMessages } from '../../i18n/options';
-import { tubePercent } from './tubeProgress';
+import { stepsPercent } from './tubeProgress';
 
 interface LabLoaderProps {
   emojis: [string, string];
@@ -18,16 +18,20 @@ interface LabLoaderProps {
    * toward TUBE_MAX and is never full before the result is in – the loader just closes then.
    */
   expectedMs?: number;
+  /** Real steps (a book: write, every page, voice): the tube fills by them, `expectedMs` = about one step. */
+  steps?: { done: number; total: number };
 }
 
 /** Neon tube with flowing liquid and bubbles (decorative: the rotating messages are the status). */
-function FillingTube({ expectedMs }: { expectedMs: number }) {
-  const [percent, setPercent] = useState(0);
+function FillingTube({ expectedMs, done, total }: { expectedMs: number; done: number; total: number }) {
+  const [percent, setPercent] = useState(() => stepsPercent(done, total, 0, expectedMs));
   useEffect(() => {
+    // A new step starts its own slow fill from where the finished ones left the tube.
     const start = Date.now();
-    const timer = setInterval(() => setPercent(tubePercent(Date.now() - start, expectedMs)), 200);
+    const tick = () => setPercent(stepsPercent(done, total, Date.now() - start, expectedMs));
+    const timer = setInterval(tick, 200);
     return () => clearInterval(timer);
-  }, [expectedMs]);
+  }, [expectedMs, done, total]);
 
   return (
     <div
@@ -51,7 +55,7 @@ function FillingTube({ expectedMs }: { expectedMs: number }) {
 const MESSAGE_MS = 3200;
 
 /** Full-screen fun loading state: two animals swirl into a test tube while messages rotate. */
-export function LabLoader({ emojis, messages: given, note, centerEmoji = '🧪', expectedMs }: LabLoaderProps) {
+export function LabLoader({ emojis, messages: given, note, centerEmoji = '🧪', expectedMs, steps }: LabLoaderProps) {
   const lang = useLang();
   const messages = given ?? loadingMessages(LOADING_MESSAGES, 'hero', lang);
   const [index, setIndex] = useState(0);
@@ -107,7 +111,7 @@ export function LabLoader({ emojis, messages: given, note, centerEmoji = '🧪',
           </motion.p>
         </AnimatePresence>
       </div>
-      {expectedMs !== undefined && <FillingTube expectedMs={expectedMs} />}
+      {expectedMs !== undefined && <FillingTube expectedMs={expectedMs} done={steps?.done ?? 0} total={steps?.total ?? 1} />}
       {note && <p className="rounded-full bg-white/90 px-4 py-1 text-lg font-bold text-lab-ink">{note}</p>}
     </motion.div>
   );
