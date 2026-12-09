@@ -1,5 +1,6 @@
 import { createClient, type Session, type SupabaseClient } from '@supabase/supabase-js';
 import { t } from '../i18n';
+import { savedSource } from './source';
 
 /**
  * Google sign-in + approval (Supabase). The ONLY module that talks to Supabase Auth / the lab server's
@@ -79,7 +80,12 @@ export async function signOut(): Promise<void> {
 /** Asks the server: approved? If not, it alerts the owner (once) on Telegram. */
 async function requestAccess(token: string): Promise<boolean> {
   try {
-    const res = await fetch(`${LAB_API}?action=request-access`, { method: 'POST', headers: { Authorization: `Bearer ${token}` } });
+    const source = savedSource(); // 📣 where this new user came from (counted once, on the server)
+    const res = await fetch(`${LAB_API}?action=request-access`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(source ? { source } : {}),
+    });
     if (!res.ok) return false;
     return Boolean(((await res.json()) as { approved?: boolean }).approved);
   } catch {

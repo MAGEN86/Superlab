@@ -108,6 +108,34 @@ export function funnelRows(steps: readonly { step: string; users: number }[]): {
   return { rows, worst: worst?.step ?? null };
 }
 
+/* ---------- 📣 where new users came from (SourcesChart) ---------- */
+
+/** Hebrew names of the sources the app itself adds (services/share.ts); the owner's own names are shown as they are. */
+export const SOURCE_LABELS: Record<string, string> = {
+  'share-hero': '📤 שיתוף גיבור',
+  'share-book': '📤 שיתוף ספר',
+  'share-coloring': '📤 שיתוף דף צביעה',
+};
+
+export interface SourceRow {
+  /** '' = came without a marked link (typed the address, the Play store, an old link). */
+  source: string;
+  label: string;
+  users: number;
+  /** % of all new users in the range. */
+  percent: number;
+}
+
+/** The sources (most first) + "no source" for the rest of the new users (pure, tested). */
+export function sourceRows(newUsers: number, sources: readonly { source: string; users: number }[]): SourceRow[] {
+  const marked = sources.reduce((sum, s) => sum + s.users, 0);
+  const total = Math.max(newUsers, marked, 1);
+  const rows = sources.map((s) => ({ source: s.source, label: SOURCE_LABELS[s.source] ?? `🔗 ${s.source}`, users: s.users, percent: Math.round((s.users / total) * 100) }));
+  const rest = newUsers - marked;
+  if (rest > 0) rows.push({ source: '', label: '❓ בלי קישור מסומן', users: rest, percent: Math.round((rest / total) * 100) });
+  return rows;
+}
+
 /* ---------- 🛒 purchases (PurchasesPanel) ---------- */
 
 /** The prices decided for the packs (₪, before Google's 15% and VAT) – for an ESTIMATE only; Play Console is the truth. */

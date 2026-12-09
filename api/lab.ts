@@ -4,7 +4,8 @@ import { createHash, createHmac, createSign, timingSafeEqual } from 'node:crypto
  * The lab's server (one Vercel Function, /api/lab). Secrets live ONLY here.
  *
  *  GET  /api/lab?action=status                       → { ai, signedIn, approved }
- *  POST /api/lab?action=request-access               → new user: let in automatically + a Telegram notice to the owner
+ *  POST /api/lab?action=request-access {source?}     → new user: let in automatically + a Telegram notice to the owner
+ *                                                      (📣 source = the ?src= of the link that brought them, logged once)
  *                                                      (once, no buttons – blocking is done on the admin page);
  *                                                      blocked users stay out → { approved }
  *  GET  /api/lab?action=approve&user=…&sig=…         → older Telegram "approve" buttons: approves the user (HTML page)
@@ -29,7 +30,8 @@ import { createHash, createHmac, createSign, timingSafeEqual } from 'node:crypto
  *  POST /api/lab?action=funnel {step}                → a step the child reached (wizard drop-off stats on the admin page;
  *                                                      once per user + step per 30 min; the owner's own steps are skipped)
  *  admin-* actions                                   → the owner's admin page (ADMIN_EMAIL only, checked on every call):
- *       GET admin-overview / admin-activity / admin-user / admin-story / admin-coloring / admin-funnel / admin-purchases,
+ *       GET admin-overview / admin-activity / admin-user / admin-story / admin-coloring / admin-funnel / admin-sources /
+ *       admin-purchases,
  *       POST admin-config (save settings + content) / admin-access (approve or block a user) /
  *       admin-credits (add / remove / set a user's credits – the owner's own too)
  *
@@ -666,11 +668,39 @@ async function requestAccess(request: Request, env: LabEnv, deps: LabDeps): Prom
   }
   approvedCache.delete(user.id);
   if (firstTime) {
-    await logActivity(env, deps, user.id, 'approved', `משתמש חדש · ${user.name} · ${user.email}`);
+    const source = cleanSource((await readJsonBody(request))?.source);
+    await logActivity(env, deps, user.id, 'approved', `משתמש חדש · ${user.name} · ${user.email}${source ? ` · 📣 ${source}` : ''}`);
+    if (source) await logActivity(env, deps, user.id, 'source', source);
     // Just a notice (no buttons) – blocking, if ever needed, is done on the admin page.
-    await sendTelegram(env, deps, `🧪 משתמש חדש נכנס למעבדת גיבורי-העל\n👤 ${user.name}\n✉️ ${user.email}`);
+    await sendTelegram(
+      env,
+      deps,
+      `🧪 משתמש חדש נכנס למעבדת גיבורי-העל\n👤 ${user.name}\n✉️ ${user.email}${source ? `\n📣 הגיע/ה מ: ${SOURCE_LABELS[source] ?? source}` : ''}`,
+    );
   }
   return json(200, { approved: true });
+}
+
+/** 📣 A link's ?src= (src/services/source.ts cleanSource – keep the two equal): a-z 0-9 - _, at most 32. */
+export function cleanSource(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const value = raw.trim().toLowerCase();
+  return /^[a-z0-9_-]{1,32}$/.test(value) ? value : null;
+}
+
+const SOURCE_LABELS: Record<string, string> = {
+  'share-hero': '📤 שיתוף גיבור',
+  'share-book': '📤 שיתוף ספר',
+  'share-coloring': '📤 שיתוף דף צביעה',
+};
+
+/** New users per source (most first). Each user counts once – under the first source logged for them. */
+export function sourceCounts(rows: readonly { user_id: string | null; detail: string | null }[]): { source: string; users: number }[] {
+  const firstOf = new Map<string, string>();
+  for (const r of rows) if (r.user_id && r.detail && !firstOf.has(r.user_id)) firstOf.set(r.user_id, r.detail);
+  const counts = new Map<string, number>();
+  for (const source of firstOf.values()) counts.set(source, (counts.get(source) ?? 0) + 1);
+  return [...counts].map(([source, users]) => ({ source, users })).sort((a, b) => b.users - a.users || a.source.localeCompare(b.source));
 }
 
 async function approve(request: Request, env: LabEnv, deps: LabDeps): Promise<Response> {
@@ -1335,8 +1365,9 @@ async function adminAction(action: string, request: Request, env: LabEnv, deps: 
     const user = uuidParam(url, 'user');
     const before = Math.floor(Number(url.searchParams.get('before')) || 0);
     const filters = [user ? `user_id=eq.${user}` : '', before > 0 ? `id=lt.${before}` : ''].filter(Boolean);
-    // Wizard steps ("funnel") would flood the log – they have their own summary (admin-funnel).
-    const rows = await restJson(env, deps, ['activity?select=id,user_id,kind,detail,created_at&kind=neq.funnel&order=id.desc&limit=100', ...filters].join('&'));
+    // Wizard steps ("funnel") would flood the log – they have their own summary (admin-funnel); a new user's source
+    // is already on their "approved" row (admin-sources counts them).
+    const rows = await restJson(env, deps, ['activity?select=id,user_id,kind,detail,created_at&kind=not.in.(funnel,source)&order=id.desc&limit=100', ...filters].join('&'));
     return json(200, { rows });
   }
 
@@ -1354,6 +1385,17 @@ async function adminAction(action: string, request: Request, env: LabEnv, deps: 
       `activity?select=user_id,detail&kind=eq.funnel&created_at=gte.${encodeURIComponent(since)}&limit=100000`,
     )) as { user_id: string | null; detail: string | null }[];
     return json(200, { days, steps: funnelCounts(rows) });
+  }
+
+  if (request.method === 'GET' && action === 'admin-sources') {
+    const days = Math.min(90, Math.max(1, Math.floor(Number(url.searchParams.get('days')) || 30)));
+    const since = encodeURIComponent(new Date(deps.now() - days * 24 * 60 * 60_000).toISOString());
+    const [sources, joined] = (await Promise.all([
+      restJson(env, deps, `activity?select=user_id,detail&kind=eq.source&created_at=gte.${since}&order=id.asc&limit=100000`),
+      restJson(env, deps, `activity?select=user_id&kind=eq.approved&detail=like.${encodeURIComponent('משתמש חדש*')}&created_at=gte.${since}&limit=100000`),
+    ])) as [{ user_id: string | null; detail: string | null }[], { user_id: string | null }[]];
+    const newUsers = new Set(joined.map((r) => r.user_id).filter(Boolean)).size;
+    return json(200, { days, newUsers, sources: sourceCounts(sources) });
   }
 
   if (request.method === 'GET' && action === 'admin-user') {

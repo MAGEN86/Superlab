@@ -8,8 +8,10 @@ import { installErrorReporting } from './services/telemetry';
 import { blockLongPressMenus, blockPinchZoom } from './services/longPress';
 import { registerServiceWorker } from './services/pwa';
 import { initLang } from './i18n';
+import { captureSource } from './services/source';
 
 initLang();
+captureSource();
 installErrorReporting();
 registerServiceWorker();
 blockLongPressMenus();

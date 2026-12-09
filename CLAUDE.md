@@ -119,6 +119,13 @@ src/
                          from window.onerror / unhandledrejection / ui/ErrorBoundary (friendly "oops" + reload);
                          trackStep → `funnel` (open, creator-1…6, hero-made, story-open, story-made; owner skipped) →
                          admin overview "🪜 איפה ילדים עוזבים?" (FunnelChart, admin-funnel). Funnel rows stay out of the activity list.
+    source.ts            📣 Where new users come from: a link's `?src=` / `utm_source` is kept on the device on the first visit
+                         (settings `source`, survives the Google sign-in) and sent once with request-access → activity
+                         `source` + "📣" in the new-user Telegram → admin "📣 מאיפה הגיעו" (SourcesChart, admin-sources).
+                         Share messages end with a SHORT link, no invite text (the owner's decision – WhatsApp has no hidden
+                         links): superlab-app.com/h · /b · /c (hero / book / coloring) → vercel.json redirects to
+                         `/?src=share-hero / share-book / share-coloring` (captureSource also reads the short path).
+                         Never the vercel.app address. cleanSource is duplicated in api/lab.ts.
     heroIntro.ts         🎬 a NEW hero's intro movie (5 s, no words in it, square canvas + synthesized music, obeys `sounds`): plays full
                          screen right after a hero is made / redrawn (HeroCard/HeroIntro, "דלגו ⏭️" to skip), THEN the card.
                          Play-only – no save / share / tile (the owner's decision). Skipped with prefers-reduced-motion.

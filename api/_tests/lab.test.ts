@@ -2,7 +2,7 @@ import { createVerify, generateKeyPairSync } from 'node:crypto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CREDIT_PACKS as APP_PACKS } from '../../src/data/creditPacks.ts';
 import { COLORING_PAGE_ANCHOR } from '../../src/data/coloringAnchor.ts';
-import { allowedModels, approveSignature, COLORING_ANCHOR, CREDIT_PACKS, creditSignature, escapeHtml, funnelCounts, handleLab, paidLine, playServiceAccount, isGoogleAccountProblem, resetLabState, sanitizeConfig, type LabEnv } from '../lab.ts';
+import { allowedModels, approveSignature, cleanSource, COLORING_ANCHOR, CREDIT_PACKS, creditSignature, escapeHtml, funnelCounts, handleLab, paidLine, playServiceAccount, isGoogleAccountProblem, resetLabState, sanitizeConfig, sourceCounts, type LabEnv } from '../lab.ts';
 
 const ENV: LabEnv = {
   GEMINI_API_KEY: 'gemini-secret',
@@ -227,6 +227,36 @@ describe('lab server – accounts and approval', () => {
 
     await handleLab(req('/api/lab?action=request-access', { method: 'POST', token: 'kid-token' }), ENV, deps);
     expect(db.telegram).toHaveLength(1); // not again
+  });
+
+  it('📣 a new user who came from a link: the source is logged once and shown in the notice', async () => {
+    const body = JSON.stringify({ source: 'share-book' });
+    await handleLab(req('/api/lab?action=request-access', { method: 'POST', token: 'kid-token', body }), ENV, deps);
+    expect(db.telegram[0].text).toContain('📣 הגיע/ה מ: 📤 שיתוף ספר');
+    expect(db.activity.filter((a) => a.kind === 'source')).toEqual([expect.objectContaining({ user_id: 'kid-1', detail: 'share-book' })]);
+
+    await handleLab(req('/api/lab?action=request-access', { method: 'POST', token: 'kid-token', body }), ENV, deps);
+    expect(db.activity.filter((a) => a.kind === 'source')).toHaveLength(1); // not again
+  });
+
+  it('📣 a bad source is ignored', async () => {
+    await handleLab(req('/api/lab?action=request-access', { method: 'POST', token: 'kid-token', body: '{"source":"<b>hi</b>"}' }), ENV, deps);
+    expect(db.telegram[0].text).not.toContain('📣');
+    expect(db.activity.some((a) => a.kind === 'source')).toBe(false);
+    expect(cleanSource(' FB-Moms ')).toBe('fb-moms');
+  });
+
+  it('📣 new users per source: each user once, most first', () => {
+    const rows = [
+      { user_id: 'a', detail: 'share-book' },
+      { user_id: 'b', detail: 'fb' },
+      { user_id: 'c', detail: 'share-book' },
+      { user_id: 'a', detail: 'fb' },
+    ];
+    expect(sourceCounts(rows)).toEqual([
+      { source: 'share-book', users: 2 },
+      { source: 'fb', users: 1 },
+    ]);
   });
 
   it('a user blocked on the admin page is not let in again automatically', async () => {

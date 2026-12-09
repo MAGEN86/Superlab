@@ -6,6 +6,11 @@
   "functions": {
     "api/lab.ts": { "maxDuration": 60 }
   },
+  "redirects": [
+    { "source": "/h", "destination": "/?src=share-hero", "permanent": false },
+    { "source": "/b", "destination": "/?src=share-book", "permanent": false },
+    { "source": "/c", "destination": "/?src=share-coloring", "permanent": false }
+  ],
   "headers": [
     {
       "source": "/sw.js",

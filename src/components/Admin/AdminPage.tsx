@@ -7,6 +7,7 @@ import { ActivityFeed } from './ActivityFeed';
 import { formatDate, timeAgo } from './adminFormat';
 import { ContentEditor } from './ContentEditor';
 import { FunnelChart } from './FunnelChart';
+import { SourcesChart } from './SourcesChart';
 import { PurchasesPanel } from './PurchasesPanel';
 import { SettingsEditor } from './SettingsEditor';
 import { AccessButton, StatusBadge, UserAvatar } from './UserBits';
@@ -261,6 +262,8 @@ function Overview({ overview, users, onOpenUser }: { overview: AdminOverview; us
       </section>
 
       <FunnelChart />
+
+      <SourcesChart />
 
       <section className="card-comic flex flex-col gap-2 p-4">
         <h2 className="font-display text-xl font-black">🕒 פעילים לאחרונה</h2>

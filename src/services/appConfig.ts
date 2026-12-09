@@ -265,6 +265,9 @@ export const adminApi = {
   purchases: () => adminFetch<{ rows: PurchaseRow[] }>('admin-purchases'),
   /** How many different users reached each step (open → wizard → hero → story) in the last `days` days. */
   funnel: (days: number) => adminFetch<{ days: number; steps: { step: string; users: number }[] }>('admin-funnel', { days: String(days) }),
+  /** 📣 New users in the last `days` days, and how many came from each marked link (?src=). */
+  sources: (days: number) =>
+    adminFetch<{ days: number; newUsers: number; sources: { source: string; users: number }[] }>('admin-sources', { days: String(days) }),
   coloring: (user: string, hero: string) => adminFetch<{ url: string }>('admin-coloring', { user, hero }),
   setAccess: (user: string, approved: boolean) => adminFetch<{ ok: boolean }>('admin-access', {}, { user, approved }),
   /** add (may be negative) or set an exact balance. The owner may change their own credits too. */

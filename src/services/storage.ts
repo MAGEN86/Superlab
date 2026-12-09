@@ -32,6 +32,8 @@ export interface AppSettings {
   lang?: Lang;
   /** פרופסור ינשופי's "try a story" invite on the hero card was shown (once ever – services/storyNudge.ts). */
   storyInviteSeen?: boolean;
+  /** 📣 The `?src=` of the first link that brought this device (services/source.ts) – sent with the sign-up. */
+  source?: string;
 }
 
 /**
