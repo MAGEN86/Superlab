@@ -153,6 +153,8 @@ src/
   hooks/                 useHeroes (storage-backed state), useSpeech (he-IL TTS)
   components/
     ui/                  Shared kid-UI primitives (Button3D, Chip, StarRating, Loader…)
+                         LabLoader (hero wait: spinning animals + 🧪 + messages; `expectedMs` adds a neon tube filling BY TIME –
+                         tubeProgress.ts eases toward 92%, never full before the hero is in; no "ready" text, the intro movie follows)
     Creator/             Powers, wear and gear: at most 3 each (MultiChipPicker `max`). "Secret lab" look (ui/SecretLab: dark neon backdrop + door sign). 6-step wizard (animals → powers → wear + colors → weapons & gadgets → personality (always
                          shown, own step) → name & style) with "פרופסור ינשופי" tips (ui/LabGuide); AnimalGrid: the two flasks float in a sticky
                          tray at the bottom (above "הבא") while scrolling the animals, with ⇄ (swap head / body) and

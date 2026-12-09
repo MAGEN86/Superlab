@@ -29,6 +29,9 @@ import type { Hero, HeroDraft } from './types/hero';
 import { t as textNow } from './i18n';
 import { loadScreen } from './services/appUpdate';
 
+/** About how long a new hero takes (texts + the Nano Banana 3 picture) – paces the loader's filling tube. */
+const HERO_EXPECTED_MS = 16_000;
+
 // Heavier screens load on demand (keeps the first load small).
 const ActivityStudio = lazy(loadScreen(() => import('./components/Activities/ActivityStudio').then((m) => ({ default: m.ActivityStudio }))));
 const AdventureHub = lazy(loadScreen(() => import('./components/AdventureHub').then((m) => ({ default: m.AdventureHub }))));
@@ -376,7 +379,7 @@ export default function App({ account }: AppProps = {}) {
           />
         )}
       </AnimatePresence>
-      <AnimatePresence>{loadingEmojis && <LabLoader emojis={loadingEmojis} />}</AnimatePresence>
+      <AnimatePresence>{loadingEmojis && <LabLoader emojis={loadingEmojis} expectedMs={HERO_EXPECTED_MS} />}</AnimatePresence>
     </div>
   );
 }

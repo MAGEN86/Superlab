@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { LOADING_MESSAGES } from '../../data/options';
 import { useLang } from '../../hooks/useLang';
 import { loadingMessages } from '../../i18n/options';
+import { tubePercent } from './tubeProgress';
 
 interface LabLoaderProps {
   emojis: [string, string];
@@ -12,13 +13,45 @@ interface LabLoaderProps {
   note?: string;
   /** Center emoji. */
   centerEmoji?: string;
+  /**
+   * About how long the wait takes (ms): shows a tube that fills by time. The real work gives no progress, so it eases
+   * toward TUBE_MAX and is never full before the result is in – the loader just closes then.
+   */
+  expectedMs?: number;
+}
+
+/** Neon tube with flowing liquid and bubbles (decorative: the rotating messages are the status). */
+function FillingTube({ expectedMs }: { expectedMs: number }) {
+  const [percent, setPercent] = useState(0);
+  useEffect(() => {
+    const start = Date.now();
+    const timer = setInterval(() => setPercent(tubePercent(Date.now() - start, expectedMs)), 200);
+    return () => clearInterval(timer);
+  }, [expectedMs]);
+
+  return (
+    <div
+      data-testid="lab-tube"
+      aria-hidden
+      className="relative h-8 w-72 max-w-full overflow-hidden rounded-full border-[3px] border-cyan-300 bg-white/10 shadow-[0_0_14px_rgba(34,211,238,0.6)]"
+    >
+      <div className="lab-tube-fill h-full rounded-full" style={{ width: `${percent}%` }} />
+      {[6, 26, 48, 70, 90].map((at, i) => (
+        <span
+          key={at}
+          className="lab-tube-bubble absolute bottom-0.5 size-1.5 rounded-full bg-white/85"
+          style={{ insetInlineStart: `${at}%`, animationDelay: `${i * 0.25}s` }}
+        />
+      ))}
+    </div>
+  );
 }
 
 /** How long each loading sentence stays – long enough for a young child to read it. */
 const MESSAGE_MS = 3200;
 
 /** Full-screen fun loading state: two animals swirl into a test tube while messages rotate. */
-export function LabLoader({ emojis, messages: given, note, centerEmoji = '🧪' }: LabLoaderProps) {
+export function LabLoader({ emojis, messages: given, note, centerEmoji = '🧪', expectedMs }: LabLoaderProps) {
   const lang = useLang();
   const messages = given ?? loadingMessages(LOADING_MESSAGES, 'hero', lang);
   const [index, setIndex] = useState(0);
@@ -74,6 +107,7 @@ export function LabLoader({ emojis, messages: given, note, centerEmoji = '🧪' 
           </motion.p>
         </AnimatePresence>
       </div>
+      {expectedMs !== undefined && <FillingTube expectedMs={expectedMs} />}
       {note && <p className="rounded-full bg-white/90 px-4 py-1 text-lg font-bold text-lab-ink">{note}</p>}
     </motion.div>
   );

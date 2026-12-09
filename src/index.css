@@ -224,3 +224,41 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* LabLoader's filling tube: neon liquid stripes that flow (still with reduced motion). */
+.lab-tube-fill {
+  background: repeating-linear-gradient(-45deg, var(--color-lab-neon) 0 12px, #a78bfa 12px 24px);
+  background-size: 34px 34px;
+  animation: lab-tube-flow 0.8s linear infinite;
+  transition: width 0.4s ease-out;
+}
+@keyframes lab-tube-flow {
+  to {
+    background-position: 34px 0;
+  }
+}
+.lab-tube-bubble {
+  animation: lab-tube-rise 1.3s linear infinite;
+}
+@keyframes lab-tube-rise {
+  from {
+    transform: translateY(6px);
+    opacity: 0;
+  }
+  40% {
+    opacity: 1;
+  }
+  to {
+    transform: translateY(-22px);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lab-tube-fill,
+  .lab-tube-bubble {
+    animation: none;
+  }
+  .lab-tube-bubble {
+    display: none;
+  }
+}
