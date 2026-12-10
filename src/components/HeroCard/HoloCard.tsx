@@ -55,10 +55,11 @@ export function HoloCard({ hero }: { hero: Hero }) {
       >
         <div className="relative overflow-hidden rounded-[1.5rem] border-4 border-lab-ink bg-white">
           <img src={hero.imageUrl} alt={t('card.pictureOf', { name: hero.name })} className="aspect-square w-full object-cover" draggable={false} />
-          {/* rainbow foil that slides with the tilt */}
+          {/* rainbow foil that slides with the tilt – mouse only: on touch screens the card never tilts, so the
+              still foil + glare only washed the picture out (hidden where there is no hover) */}
           <motion.div
             aria-hidden
-            className="pointer-events-none absolute inset-0 opacity-30 mix-blend-color-dodge"
+            className="pointer-events-none absolute inset-0 opacity-30 mix-blend-color-dodge [@media(hover:none)]:hidden"
             style={{
               backgroundImage:
                 'repeating-linear-gradient(115deg, #ff7eb3 0%, #ffd36e 8%, #7cffcb 16%, #74b9ff 24%, #c39bff 32%, #ff7eb3 40%)',
@@ -66,7 +67,7 @@ export function HoloCard({ hero }: { hero: Hero }) {
               backgroundPosition: foil,
             }}
           />
-          <motion.div aria-hidden className="pointer-events-none absolute inset-0 mix-blend-overlay" style={{ backgroundImage: glare }} />
+          <motion.div aria-hidden className="pointer-events-none absolute inset-0 mix-blend-overlay [@media(hover:none)]:hidden" style={{ backgroundImage: glare }} />
         </div>
         {/* card footer – under the picture, never over it */}
         <div className="mt-2 flex items-center justify-between gap-2 px-1" style={{ transform: 'translateZ(30px)' }}>

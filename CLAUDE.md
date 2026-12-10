@@ -167,7 +167,7 @@ src/
                          filled with the flask's "liquid" – 3D shading, rising bubbles, the liquid flows to the other part on ⇄; masks are moved by SVG attributes, never CSS transforms – Chrome won't repaint them). The tray has a FIXED size (fixed slot widths, 2-line names). No "AI decides"
                          button any more (`free` layout is kept for old heroes only).
                          No live preview (emoji sketches looked bad) – keep it that way.
-    HeroCard/            Hero reveal: Hebrew name ABOVE a holographic tilting collectible card (HoloCard: foil, glare,
+    HeroCard/            Hero reveal: Hebrew name ABOVE a holographic tilting collectible card (HoloCard: foil, glare – mouse only, hidden on touch screens (hover:none),
                          rarity + stats footer under the picture – never over it), activity tiles
                          (📖 סיפור / 🖍️ דף צביעה / 🧩 פאזל / 🌀 מבוך) + small download / redraw / edit. Heroes auto-save (no badge).
                          Redraw / edit always ask first (ui/ConfirmDialog): keep the old hero as a copy, or replace.
