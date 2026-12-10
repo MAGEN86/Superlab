@@ -95,6 +95,10 @@ src/
                          Each page first gets full niqqud (addNiqqud: stronger text model, temperature 0.1, LOW thinking (~3 s a page;
                          full thinking took 7–47 s and mostly missed the timeout), letters verified – only ו / י may drop out (pointed
                          spelling: אייל → אַיִל), 12 s timeout → plain text).
+                         NEW HEBREW BOOKS SHOW THE NIQQUD: generateStory points every page (addNiqqudToPages, 4 at a time) after
+                         the words are written, before onText – the stored page text carries it (shown in the book + PDF, read
+                         as is: text that already has niqqud gets no second call). Title stays plain (lists, file names, shares).
+                         A page that fails / is slow keeps its plain text. Old books and demo / English books: no niqqud.
                          Voice: Erinome for everyone (DEFAULT_TTS_VOICE, chosen by ear) + languageCode he-IL on every call
                          (without it the accent drifts to American from page to page).
                          Uses getSpeechProvider(): any Gemini key, even in demo mode. Device voice ONLY if it is Hebrew.

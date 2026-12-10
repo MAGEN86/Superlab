@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { getLiveProvider, getSpeechProvider } from './aiService';
 import type { LiveProvider } from './providers/types';
-import { addNiqqud, isSameTextWithNiqqud, liveSpeechAvailable, prefetchAllSpeech, synthesizeSpeech } from './speechService';
+import { addNiqqud, addNiqqudToPages, isSameTextWithNiqqud, liveSpeechAvailable, prefetchAllSpeech, synthesizeSpeech } from './speechService';
 
 type SpeechFn = NonNullable<LiveProvider['generateSpeech']>;
 
@@ -56,7 +56,7 @@ describe('speechService', () => {
     vi.useRealTimers();
   });
 
-  it('reads the page WITH niqqud (the child still sees plain text), one text call per page', async () => {
+  it('reads an old (plain) page WITH niqqud, one text call per page', async () => {
     const { provider, impl } = providerWithSpeech();
     const json = vi.fn<LiveProvider['generateJson']>().mockResolvedValue(JSON.stringify({ text: 'הַסֵּפֶר שֶׁל דָּנִי.' }));
     provider.generateJson = json;
@@ -67,6 +67,31 @@ describe('speechService', () => {
     expect(json.mock.calls[0][2]).toEqual({ quality: 'best', temperature: 0.1, thinking: 'low' });
     expect(impl).toHaveBeenCalledTimes(1);
     expect(impl.mock.calls[0][0]).toEqual({ text: 'הַסֵּפֶר שֶׁל דָּנִי.', voice: 'Kore', languageCode: 'he-IL' });
+  });
+
+  it('a book page that already carries its niqqud goes to the voice as it is – no second niqqud call', async () => {
+    const { provider, impl } = providerWithSpeech();
+    const json = vi.fn<LiveProvider['generateJson']>();
+    provider.generateJson = json;
+    await synthesizeSpeech('הַסֵּפֶר שֶׁל דָּנִי.', { provider, voice: 'Kore' });
+    expect(json).not.toHaveBeenCalled();
+    expect(impl.mock.calls[0][0].text).toBe('הַסֵּפֶר שֶׁל דָּנִי.');
+  });
+
+  it('addNiqqudToPages: every page in its place, at most 4 at a time; a failed page stays plain', async () => {
+    let running = 0;
+    let most = 0;
+    const provider = providerWithSpeech().provider;
+    provider.generateJson = vi.fn<LiveProvider['generateJson']>(async (_i, text) => {
+      most = Math.max(most, ++running);
+      await new Promise((r) => setTimeout(r, 5));
+      running--;
+      if (text === 'רע') throw new Error('429');
+      return JSON.stringify({ text: text === 'דג' ? 'דָּג' : text === 'ים' ? 'יָם' : `${text}ָ` });
+    });
+    const pages = ['דג', 'רע', 'ים', 'אב', 'גד', 'הו'];
+    await expect(addNiqqudToPages(pages, provider)).resolves.toEqual(['דָּג', 'רע', 'יָם', 'אבָ', 'גדָ', 'הוָ']);
+    expect(most).toBe(4);
   });
 
   it('falls back to the plain text when the AI changed words, broke the JSON, failed or was too slow', async () => {

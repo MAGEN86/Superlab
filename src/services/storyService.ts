@@ -9,6 +9,7 @@ import { mockStoryPlan, type StoryPlan } from './mock/storyTexts';
 import { buildDuoScenePrompt, buildScenePrompt } from './promptBuilder';
 import { AiError, isOutOfCredits, isRasterDataUrl, PictureFailedError, pictureFailReason, type LiveProvider } from './providers/types';
 import { hashString, newId } from './random';
+import { addNiqqudToPages } from './speechService';
 import { containsHebrew, softenText } from './safety';
 
 /**
@@ -204,6 +205,13 @@ export async function generateStory(hero: Hero, rawSettings: StorySettings, opti
     }
   } else {
     await wait(options.mockDelayMs ?? 2600);
+  }
+
+  if (provider && !usedMock && lang === 'he') {
+    // Niqqud on every page – the child reads it and the voice says it (pages that fail keep the plain text).
+    // The title stays plain: it is also the book's name in lists, file names and share messages.
+    const pointed = await addNiqqudToPages(plan.pages.map((p) => p.text), provider);
+    plan = { ...plan, pages: plan.pages.map((p, i) => ({ ...p, text: pointed[i] })) };
   }
 
   options.onText?.({ title: plan.title, pages: plan.pages.map((p) => p.text) });

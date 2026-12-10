@@ -8,8 +8,9 @@ import { DEFAULT_TTS_VOICE, loadSpeech, saveSpeech, speechKey } from './storage'
  * Returns null when no AI voice is available → the hook uses the device voice instead.
  *
  * Pronunciation: Hebrew without vowels is ambiguous (סֵפֶר / סַפָּר), so every page first gets full niqqud from
- * one small text call (`addNiqqud`). The child still sees the plain text – only the voice gets the vowels.
- * If the AI changed any letter, failed or was slow, the plain text is read as before.
+ * one small text call (`addNiqqud`). New Hebrew books already carry their niqqud (`addNiqqudToPages`, shown to the
+ * child too) – such text goes to the voice as it is, with no second call. If the AI changed any letter, failed or was
+ * slow, the plain text is read as before.
  */
 
 /**
@@ -86,6 +87,27 @@ export async function addNiqqud(text: string, provider: LiveProvider, timeoutMs 
   }
 }
 
+/** How many pages get their niqqud at the same time (keeps well under the server's per-minute limit). */
+const NIQQUD_PARALLEL = 4;
+
+/**
+ * Niqqud for a whole book's pages, shown on the page and read by the voice. A few pages at a time; a page that
+ * failed, was slow or came back with changed letters keeps its plain text (never throws).
+ */
+export async function addNiqqudToPages(texts: readonly string[], provider: LiveProvider, timeoutMs = NIQQUD_TIMEOUT_MS): Promise<string[]> {
+  const out = [...texts];
+  let next = 0;
+  const worker = async () => {
+    while (next < texts.length) {
+      const i = next++;
+      out[i] = await addNiqqud(texts[i], provider, timeoutMs);
+      if (out[i] !== texts[i]) niqqudCache.set(texts[i], out[i]);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(NIQQUD_PARALLEL, texts.length) }, worker));
+  return out;
+}
+
 export function clearSpeechCache(): void {
   cache.forEach((p) => p.then((url) => URL.revokeObjectURL?.(url)).catch(() => {}));
   cache.clear();
@@ -136,6 +158,7 @@ export async function synthesizeSpeech(text: string, options: SpeechOptions = {}
 const niqqudCache = new Map<string, string>();
 
 async function niqqudOnce(text: string, provider: LiveProvider): Promise<string> {
+  if (HAS_NIQQUD.test(text)) return text; // a book page that already carries its niqqud
   const known = niqqudCache.get(text);
   if (known) return known;
   const spoken = await addNiqqud(text, provider);
