@@ -22,7 +22,8 @@ export type ArtStyle = 'comic' | 'pixar' | 'epic' | 'anime' | 'watercolor' | 'cl
 
 /**
  * How the two animals are fused.
- * - top-bottom: animal 1 = head/arms/wings/upper torso, animal 2 = four-legged lower body (centaur-like)
+ * - top-bottom: animal 1 = head/arms/wings/upper torso, animal 2 = the body. The body animal picks the body plan
+ *   (services/bodyPlan.ts): four legs → centaur, an animal that stands up → upright hero, sea → tail / tentacles…
  * - bottom-top: swapped
  * - free: the AI decides
  */
@@ -73,6 +74,19 @@ export interface CharacterBible {
   negativePrompt: string;
 }
 
+/** The moment of the hero picture (services/heroScene.ts) – English prompt words. */
+export interface HeroScene {
+  pose: string;
+  expression: string;
+  camera: string;
+  framing: string;
+  setting: string;
+  /** Time of day / light, when the setting doesn't already say it. */
+  light?: string;
+  /** One small extra in the picture (a sidekick, confetti…). */
+  extra?: string;
+}
+
 export interface Hero extends HeroDraft {
   id: string;
   /** Short, funny bio for the card, in the hero's language. */
@@ -87,6 +101,8 @@ export interface Hero extends HeroDraft {
   variant: number;
   /** True when produced by the mock engine (no real AI). */
   isMock: boolean;
+  /** The moment of the AI picture (pose, camera, setting…) – the next heroes avoid repeating it. Missing on older heroes. */
+  scene?: HeroScene;
   createdAt: ISODateString;
   updatedAt: ISODateString;
 }

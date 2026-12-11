@@ -22,7 +22,8 @@ describe('buildCharacterBible (Hebrew input → English bible)', () => {
   });
 
   it('swaps the body plan for bottom-top and blends for free layout', () => {
-    expect(buildCharacterBible(kikiDraft({ fusionLayout: 'bottom-top' })).visualSummary).toMatch(/upper torso of a deer.*lower body of a parrot/);
+    // bottom-top: the parrot is the body now → it stands upright on bird legs, wings on the back
+    expect(buildCharacterBible(kikiDraft({ fusionLayout: 'bottom-top' })).visualSummary).toMatch(/upright on two legs.*arms of a deer.*legs, feet and markings of a parrot.*parrot wings/);
     expect(buildCharacterBible(kikiDraft({ fusionLayout: 'free' })).visualSummary).toContain('blends a parrot and a deer');
   });
 

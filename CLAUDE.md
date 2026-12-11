@@ -86,8 +86,15 @@ src/
                          live PICTURE (hero or story page) throws PictureFailedError → a Hebrew error (pictureFailMessage),
                          NEVER a demo emoji drawing; the server refunds its credits. Story pages retry busy / 429 twice first
     promptBuilder.ts     Hebrew choices → English CharacterBible; hero / scene / video prompt builders
-    heroScene.ts         Variety for the hero picture: pose (from powers / personality), camera angle and setting (from the
-                         animals), seeded per draft + variant – the CharacterBible is untouched
+    heroScene.ts         Variety for the hero picture (the MOMENT – the CharacterBible is untouched): pose (about half from
+                         powers / personality, half an action that fits the body plan), expression, camera angle, framing
+                         (close / middle / wide), time of day, sometimes one small extra, setting (from the animals); seeded per
+                         draft + variant. The moment LEADS the prompt ("An action moment, not a standing pose…"); it is saved on
+                         the hero (`Hero.scene`) and the user's last 6 heroes' poses / cameras are not repeated
+    bodyPlan.ts          Body plan by the BODY animal (ANIMAL_BODY, a test checks every built-in animal): four legs → centaur,
+                         stands up (bear, monkey, kangaroo, birds, insects; unknown animals too) → upright hero on two legs,
+                         shark / dolphin / whale / seal → merperson tail, octopus / squid / jellyfish → tentacles, snail → shell,
+                         crab → crab legs. New owner-added animals: add them here
     heroEnhancer.ts      Live "Prompt Enhancer": one text call → translations + Hebrew bio + stats (validated)
     storyService.ts      Illustrated story: text plan + per-page SQUARE scenes (fill a book page; hero image as reference)
                          The book's words are written by the STRONGER text model (`quality: 'best'` → VITE_GEMINI_TEXT_FALLBACK_MODEL first,
@@ -236,6 +243,8 @@ Tests live next to the code they test as `*.test.ts(x)`.
   or when the parent-settings "מצב הדגמה" toggle is on.
 - Every hero stores a `characterBible` (English). All image/video prompts are built from it so the
   character stays consistent across scenes.
+- Style anchors never dictate a pose ("natural expressive body language"; epic = "movie still", not "poster") – the pose
+  comes from heroScene. Only the locked pixar sentence keeps "heroic dynamic pose".
 - Every image/video prompt ends with the hero's style anchor (`STYLE_ANCHORS` in `promptBuilder.ts`): `epic` (the creator's default – first tile), `comic`,
   `pixar` (the exact sentence from the ai-character-consistency skill), `anime`, `watercolor`, `clay`, `pixel` or `crayon`. Tests lock the pixar sentence.
 - Exception: coloring-page prompts (`buildColoringPrompt`) end with `COLORING_PAGE_ANCHOR` (black & white
@@ -308,8 +317,9 @@ Tests live next to the code they test as `*.test.ts(x)`.
 
 ## Visual direction (from `Sample/` reference images & videos – decided with the user)
 - **Fusion body layout = the child's choice** (`fusionLayout` on the hero): `top-bottom` (animal 1 gives
-  head/arms/wings/upper torso, animal 2 gives a four-legged centaur-like lower body – the look of all samples),
-  `bottom-top` (swapped), or `free` (AI decides). The chosen layout is written explicitly into the
+  head/arms/wings/upper torso, animal 2 gives the body), `bottom-top` (swapped), or `free` (AI decides, old heroes only).
+  The body animal picks the body plan (services/bodyPlan.ts, Dec 2026): a four-legged animal → centaur (the look of all
+  samples), an animal that stands up → upright hero, sea animals → tail / tentacles. The chosen layout is written explicitly into the
   CharacterBible `visualSummary` so the body plan never drifts between scenes/videos.
 - **Art style = the child's choice** (`artStyle` on the hero), default **epic** ("גיבור על", the first tile – the owner's decision, Dec 2026; it was comic before):
   - `comic` – bold-outline colorful comic/cartoon, saturated rainbow colors, neon city glow, sparks (like "KIKI").

@@ -1,5 +1,5 @@
 import { getLang, type Lang } from '../i18n';
-import type { Hero, HeroDraft } from '../types/hero';
+import type { Hero, HeroDraft, HeroScene } from '../types/hero';
 import { enhanceHero, type HeroEnhancement } from './heroEnhancer';
 import { compressImage } from './imageUtils';
 import { heroArtInput } from './mock/heroArt';
@@ -13,7 +13,7 @@ import { isOutOfCredits, PictureFailedError, pictureFailReason, type LiveProvide
 import { hashString, newId } from './random';
 import { softenList, softenText } from './safety';
 import { accountsEnabled, currentAccessToken, LAB_API } from './auth';
-import { loadSettings } from './storage';
+import { loadHeroes, loadSettings } from './storage';
 
 /**
  * Public AI API used by components.
@@ -139,6 +139,15 @@ export interface GenerateHeroOptions {
   lang?: Lang;
 }
 
+/** The moments of the user's latest AI heroes – a new picture doesn't repeat their pose / camera. */
+function recentScenes(): HeroScene[] {
+  return loadHeroes()
+    .filter((h) => h.scene)
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+    .slice(0, 6)
+    .map((h) => h.scene as HeroScene);
+}
+
 export async function generateHero(rawDraft: HeroDraft, options: GenerateHeroOptions = {}): Promise<Hero> {
   const variant = options.variant ?? 0;
   const softened = softenDraft(rawDraft);
@@ -149,6 +158,7 @@ export async function generateHero(rawDraft: HeroDraft, options: GenerateHeroOpt
 
   let enhancement: HeroEnhancement = {};
   let imageUrl: string | null = null;
+  let scene: HeroScene | undefined;
   // Demo hero = no live provider (or live pictures switched off and the text fell back too). A real picture never is.
   const usedMock = !provider;
 
@@ -168,7 +178,7 @@ export async function generateHero(rawDraft: HeroDraft, options: GenerateHeroOpt
     try {
       const raw = await provider.generateImage({
         // A different moment for every hero (pose / camera / setting that fit it); "new drawing" = a new variant = a new moment.
-        prompt: buildHeroImagePrompt(characterBible, pickHeroScene(draft, seed)),
+        prompt: buildHeroImagePrompt(characterBible, (scene = pickHeroScene(draft, seed, recentScenes()))),
         negativePrompt: characterBible.negativePrompt,
         aspectRatio: '1:1',
       });
@@ -190,6 +200,7 @@ export async function generateHero(rawDraft: HeroDraft, options: GenerateHeroOpt
     characterBible,
     variant,
     isMock: usedMock || (!imageUrl && !enhancement.description),
+    ...(imageUrl && scene ? { scene } : {}),
     createdAt: now,
     updatedAt: now,
   };

@@ -1,4 +1,5 @@
-import type { HeroScene } from './heroScene';
+import type { HeroScene } from '../types/hero';
+import { bodyPlanSentence } from './bodyPlan';
 import { ANIMALS, COLORS, OUTFIT, POWERS } from '../data/options';
 import type { AnimalChoice, ArtStyle, CharacterBible, HeroDraft } from '../types/hero';
 import { containsHebrew, sanitizePrompt, softenText } from './safety';
@@ -16,19 +17,19 @@ export const PIXAR_STYLE_ANCHOR =
 
 export const STYLE_ANCHORS: Record<ArtStyle, string> = {
   comic:
-    'bold-outline colorful comic book cartoon illustration, vibrant saturated rainbow colors, glowing sparkles and light effects, expressive friendly face, heroic dynamic pose, kid-friendly, high detail, clean uncluttered composition',
+    'bold-outline colorful comic book cartoon illustration, vibrant saturated rainbow colors, glowing sparkles and light effects, expressive friendly face, natural expressive body language, kid-friendly, high detail, clean uncluttered composition',
   pixar: PIXAR_STYLE_ANCHOR,
-  epic: 'cinematic semi-realistic superhero movie poster art, bright warm golden-hour lighting, vibrant colors, expressive friendly face, heroic dynamic pose, kid-friendly, high detail, clean uncluttered composition',
+  epic: 'cinematic semi-realistic superhero movie still, bright warm golden-hour lighting, vibrant colors, expressive friendly face, natural expressive body language, kid-friendly, high detail, clean uncluttered composition',
   anime:
-    'bright Japanese anime cartoon style, clean cel shading, big sparkling expressive eyes, vibrant pastel and saturated colors, dynamic speed lines, heroic dynamic pose, kid-friendly, high detail, clean uncluttered composition',
+    'bright Japanese anime cartoon style, clean cel shading, big sparkling expressive eyes, vibrant pastel and saturated colors, dynamic speed lines, natural expressive body language, kid-friendly, high detail, clean uncluttered composition',
   watercolor:
-    "soft watercolor children's picture-book illustration, gentle hand-painted textures, warm cheerful pastel colors, expressive friendly face, heroic pose, kid-friendly, clean uncluttered composition",
+    "soft watercolor children's picture-book illustration, gentle hand-painted textures, warm cheerful pastel colors, expressive friendly face, natural expressive body language, kid-friendly, clean uncluttered composition",
   clay:
-    'cute claymation stop-motion character made of colorful modeling clay, soft rounded shapes, visible fingerprint texture, warm studio lighting, expressive friendly face, heroic pose, kid-friendly, high detail, clean uncluttered composition',
+    'cute claymation stop-motion character made of colorful modeling clay, soft rounded shapes, visible fingerprint texture, warm studio lighting, expressive friendly face, natural expressive body language, kid-friendly, high detail, clean uncluttered composition',
   pixel:
-    'colorful retro 16-bit pixel art video game character, crisp pixels, bright saturated palette, simple pixel background, heroic pose, kid-friendly, clean uncluttered composition',
+    'colorful retro 16-bit pixel art video game character, crisp pixels, bright saturated palette, simple pixel background, natural expressive body language, kid-friendly, clean uncluttered composition',
   crayon:
-    "cheerful child's crayon and colored-pencil drawing on white paper, playful wobbly lines, bright waxy colors, expressive friendly face, heroic pose, kid-friendly, clean uncluttered composition",
+    "cheerful child's crayon and colored-pencil drawing on white paper, playful wobbly lines, bright waxy colors, expressive friendly face, natural expressive body language, kid-friendly, clean uncluttered composition",
 };
 
 export const NEGATIVE_PROMPT =
@@ -38,8 +39,6 @@ export const FALLBACK_ANIMAL = 'magical fantasy creature';
 export const FALLBACK_POWER = 'a secret sparkly super-power';
 export const FALLBACK_GEAR = 'a fun custom gadget';
 export const DEFAULT_PERSONALITY = 'cheerful, brave and a little goofy';
-
-const WINGED = new Set(['eagle', 'parrot', 'owl', 'dragon', 'bee', 'butterfly', 'bat', 'bird', 'dove', 'peacock', 'flamingo', 'ladybug', 'duck', 'swan', 'rooster']);
 
 /**
  * English translations of the child's free-text items, produced by the Live text model.
@@ -121,9 +120,10 @@ export function buildVisualSummary(draft: HeroDraft, t: HeroTranslations = {}): 
   if (draft.fusionLayout === 'free') {
     return `A heroic cartoon hybrid creature that playfully blends a ${first} and a ${second} into one body, mixing the most recognizable features of both animals. It keeps exactly the same body plan, proportions and face in every scene.`;
   }
-  const [top, bottom] = draft.fusionLayout === 'bottom-top' ? [second, first] : [first, second];
-  const wings = WINGED.has(top) ? ', big colorful wings' : '';
-  return `A heroic cartoon hybrid with the head, arms${wings} and upper torso of a ${top}, joined centaur-style onto the athletic four-legged lower body of a ${bottom}. The ${top} face is friendly and expressive, and the creature keeps exactly the same body plan in every scene.`;
+  // The body animal decides the body plan (four legs → centaur, stands up → upright hero, sea → tail / tentacles…).
+  const [headIdx, bodyIdx] = draft.fusionLayout === 'bottom-top' ? [1, 0] : [0, 1];
+  const names = [first, second];
+  return bodyPlanSentence(draft.animals[headIdx], names[headIdx], draft.animals[bodyIdx], names[bodyIdx]);
 }
 
 export function buildCostumeAndGear(draft: HeroDraft, t: HeroTranslations = {}): string {
@@ -132,7 +132,7 @@ export function buildCostumeAndGear(draft: HeroDraft, t: HeroTranslations = {}):
   const parts = [
     gear.length ? `wearing ${joinList(gear)}` : 'wearing a sleek superhero suit',
     `in a ${joinList(colorNamesEn(draft.colors))} color scheme`,
-    'with a round golden star emblem on the chest',
+    'with a small round golden star emblem on the chest',
   ];
   const powerText = powers.length ? ` Shows off ${joinList(powers)} with glowing cartoon magic effects.` : '';
   return `${parts.join(', ')}.${powerText}`;
@@ -151,16 +151,22 @@ export function buildCharacterBible(draft: HeroDraft, t: HeroTranslations = {}):
 
 /* ---------------- Prompts (bible injected verbatim + only the new scene) ---------------- */
 
-/** Hero portrait prompt. */
 /**
- * The hero's main picture. `scene` (pose, camera, setting – see heroScene.ts) makes every hero a different moment;
- * without it (older callers) a classic centered portrait.
+ * The hero's main picture. `scene` (pose, expression, camera, framing, setting – see heroScene.ts) makes every hero a
+ * different moment and leads the prompt; without it (older callers) a classic centered portrait.
  */
 export function buildHeroImagePrompt(bible: CharacterBible, scene?: HeroScene): string {
-  const moment = scene
-    ? `Pose: ${scene.pose}. Camera: ${scene.camera}. Setting: ${scene.setting}. The whole character is visible inside the frame.`
-    : 'Full body hero portrait, centered, facing the viewer.';
-  return sanitizePrompt(`${bible.visualSummary} ${bible.costumeAndGear} Personality: ${bible.personality}. ${moment} ${bible.artStyle}.`);
+  if (!scene) {
+    return sanitizePrompt(
+      `${bible.visualSummary} ${bible.costumeAndGear} Personality: ${bible.personality}. Full body hero portrait, centered, facing the viewer. ${bible.artStyle}.`,
+    );
+  }
+  // The moment comes FIRST (models weigh the start of a prompt most) – otherwise every hero stands the same way.
+  const light = scene.light ? `, ${scene.light}` : '';
+  const extra = scene.extra ? ` In the picture: ${scene.extra}.` : '';
+  return sanitizePrompt(
+    `An action moment, not a standing pose: the hero is ${scene.pose}, ${scene.expression}. ${bible.visualSummary} ${bible.costumeAndGear} Personality: ${bible.personality}. Camera: ${scene.camera}, ${scene.framing}. Setting: ${scene.setting}${light}.${extra} The whole character is visible inside the frame. ${bible.artStyle}.`,
+  );
 }
 
 /** Fixed anchor for printable pages – replaces the color style anchor (a coloring page must have no color). */
