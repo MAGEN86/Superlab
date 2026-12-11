@@ -1,12 +1,12 @@
 import { motion } from 'framer-motion';
 import { useEffect, useRef } from 'react';
 import { useT } from '../../hooks/useLang';
-import { playHeroIntro } from '../../services/heroIntro';
+import { MOVIE_SECONDS, playHeroIntro } from '../../services/heroIntro';
 import { loadSettings } from '../../services/storage';
 import type { Hero } from '../../types/hero';
 
 /**
- * 🎬 Full-screen intro of a NEW hero (8 s, with music) – then `onDone` shows the card. A small "skip" button ends it
+ * 🎬 Full-screen intro of a NEW hero (5 s, with music when the device allows it) – then `onDone` shows the card. A small "skip" button ends it
  * early; a picture that can't be loaded skips it. Nothing to save or share – it just plays.
  */
 export function HeroIntro({ hero, onDone }: { hero: Hero; onDone: () => void }) {
@@ -24,9 +24,12 @@ export function HeroIntro({ hero, onDone }: { hero: Hero; onDone: () => void }) 
     const skip = new AbortController();
     skipRef.current = skip;
     let finished = false;
+    // Safety net: whatever happens on this device, the card shows up after a few seconds at most.
+    const safety = window.setTimeout(() => skip.abort(), (MOVIE_SECONDS + 4) * 1000);
     void playHeroIntro(hero, canvas, { sound: loadSettings().sounds, signal: skip.signal })
       .catch(() => {}) // no picture → straight to the card
       .finally(() => {
+        window.clearTimeout(safety);
         if (finished) return;
         finished = true;
         doneRef.current();
@@ -34,6 +37,7 @@ export function HeroIntro({ hero, onDone }: { hero: Hero; onDone: () => void }) 
     return () => {
       // Unmounted (or StrictMode's test unmount): stop drawing, never call onDone from a dead intro.
       finished = true;
+      window.clearTimeout(safety);
       skip.abort();
     };
   }, [hero]);

@@ -67,7 +67,17 @@ const SPARKS = Array.from({ length: 26 }, (_, i) => ({
 
 function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
   ctx.beginPath();
-  ctx.roundRect(x, y, w, h, r);
+  // Older browsers (Safari < 16, Chrome < 99) have no roundRect – without this fallback the intro froze at the picture.
+  if (typeof ctx.roundRect === 'function') {
+    ctx.roundRect(x, y, w, h, r);
+    return;
+  }
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
 }
 
 export function drawMovieFrame(ctx: CanvasRenderingContext2D, time: number, a: MovieAssets) {
@@ -261,7 +271,11 @@ async function loadPicture(url: string): Promise<HTMLImageElement> {
 /** Loads what the intro needs (the picture, the fonts). Rejects when the picture can't be loaded. */
 async function introAssets(hero: Hero): Promise<MovieAssets> {
   const lang = getLang();
-  await Promise.all([document.fonts?.load('900 64px "Varela Round"'), document.fonts?.load('700 34px "Rubik"')]).catch(() => {});
+  // The fonts are a nicety: never wait for them more than a moment.
+  await Promise.race([
+    Promise.all([document.fonts?.load('900 64px "Varela Round"'), document.fonts?.load('700 34px "Rubik"')]).catch(() => {}),
+    new Promise((resolve) => setTimeout(resolve, 1500)),
+  ]);
   return {
     hero,
     picture: await loadPicture(hero.imageUrl),
@@ -275,37 +289,60 @@ async function introAssets(hero: Hero): Promise<MovieAssets> {
 
 /**
  * Plays the intro on `canvas` once (with music when `sound`), resolves when it ends or when `signal` aborts
- * (the child tapped "skip"). Nothing is recorded or saved.
+ * (the child tapped "skip") – at ANY stage, also while the picture is still loading. Nothing is recorded or saved.
+ *
+ * The music never holds the movie up: a phone that allows sound only right after a tap (iPhone / iPad, some Android)
+ * keeps `AudioContext.resume()` waiting until the next tap – awaiting it left a dark screen and a dead "skip" button.
+ * The movie starts at once; the music joins only if the device lets it start right away.
  */
 export async function playHeroIntro(hero: Hero, canvas: HTMLCanvasElement, { sound, signal }: { sound: boolean; signal?: AbortSignal }): Promise<void> {
-  const assets = await introAssets(hero);
   if (signal?.aborted) return;
+  const skipped = new Promise<void>((resolve) => signal?.addEventListener('abort', () => resolve(), { once: true }));
+  const assets = await Promise.race([introAssets(hero), skipped.then(() => null)]);
+  if (!assets || signal?.aborted) return;
   canvas.width = MOVIE_SIZE;
   canvas.height = MOVIE_SIZE;
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
 
   let ac: AudioContext | null = null;
-  if (sound && typeof AudioContext !== 'undefined') {
-    ac = new AudioContext();
-    await ac.resume().catch(() => {});
-    playMusic(ac, ac.destination);
-  }
   const start = performance.now();
+  if (sound && typeof AudioContext !== 'undefined') {
+    try {
+      const audio = new AudioContext();
+      ac = audio;
+      if (audio.state === 'running') playMusic(audio, audio.destination);
+      else
+        void audio
+          .resume()
+          .then(() => {
+            // Only in time with the picture; a late start (after a tap mid-movie) would be out of step – stay quiet.
+            if (audio.state === 'running' && performance.now() - start < 300) playMusic(audio, audio.destination);
+          })
+          .catch(() => {});
+    } catch {
+      ac = null; // no sound on this device – the movie plays silently
+    }
+  }
   await new Promise<void>((resolve) => {
     let frameId = 0;
     const finish = () => {
       cancelAnimationFrame(frameId);
       resolve();
     };
-    signal?.addEventListener('abort', finish, { once: true });
+    void skipped.then(finish);
     const frame = () => {
       const time = (performance.now() - start) / 1000;
-      drawMovieFrame(ctx, Math.min(time, MOVIE_SECONDS), assets);
+      try {
+        drawMovieFrame(ctx, Math.min(time, MOVIE_SECONDS), assets);
+      } catch {
+        finish(); // a drawing the device can't do → straight to the card, never a frozen screen
+        return;
+      }
       if (time < MOVIE_SECONDS + 0.3) frameId = requestAnimationFrame(frame);
       else finish();
     };
     frameId = requestAnimationFrame(frame);
   });
-  void ac?.close();
+  void ac?.close().catch(() => {});
 }
