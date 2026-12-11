@@ -139,13 +139,35 @@ export function blendNames(a: string, b: string): string {
 
 /**
  * "הצע לי שם": readable, varied hero names – always with a WHOLE animal name (blended syllables looked like
- * gibberish), plus a title, a cool element word or a grand nickname. Seeded, so each tap gives a new idea.
+ * gibberish), plus a title, a cool element word, a grand nickname, a "keeper of …" role or a gadget-style suffix.
+ * The chosen powers flavor most names (flying → "שמיים", ice → "הקפוא"…). Seeded, so each tap gives a new idea.
  */
-const TITLES = ['קפטן', 'סופר', 'דוקטור', 'פרופסור', 'סוכן', 'מאסטר', 'אלוף', 'גנרל', 'נינג׳ה', 'לורד', 'מגה', 'טורבו'];
-const NICKNAMES = ['המופלא', 'הבלתי-נעצר', 'הזוהר', 'האגדי', 'הקסום', 'המבריק', 'האמיץ', 'הסודי', 'הנוצץ', 'הענק', 'המהיר', 'הבלתי-נראה'];
-const ELEMENTS = ['ברק', 'רעם', 'סערה', 'להבה', 'כוכב', 'קרח', 'צל', 'לייזר', 'טורנדו', 'גלקסיה', 'שביט', 'ניאון', 'קשת', 'הוריקן', 'רוח', 'אש'];
+interface NameWords {
+  title: string;
+  nick: string;
+  el: string;
+  role: string;
+  suffix: string;
+}
+type NamePattern = (a: string, b: string, w: NameWords) => string;
 
-const NAME_PATTERNS: ((a: string, b: string, w: { title: string; nick: string; el: string }) => string)[] = [
+const TITLES = [
+  'קפטן', 'סופר', 'דוקטור', 'פרופסור', 'סוכן', 'מאסטר', 'אלוף', 'גנרל', 'נינג׳ה', 'לורד', 'מגה', 'טורבו',
+  'אדמירל', 'בלש', 'ברון', 'קומנדר', 'שריף', 'טייס', 'קוסם', 'רב-חובל', 'הייפר', 'אולטרה',
+];
+const NICKNAMES = [
+  'המופלא', 'הבלתי-נעצר', 'הזוהר', 'האגדי', 'הקסום', 'המבריק', 'האמיץ', 'הסודי', 'הנוצץ', 'הענק', 'המהיר', 'הבלתי-נראה',
+  'המסתורי', 'הנועז', 'הזריז', 'השובב', 'הבלתי-מנוצח', 'העליז', 'הקוסמי', 'החכם', 'האדיר', 'המסנוור', 'הנודד', 'הפלאי',
+];
+const ELEMENTS = [
+  'ברק', 'רעם', 'סערה', 'להבה', 'כוכב', 'קרח', 'צל', 'לייזר', 'טורנדו', 'גלקסיה', 'שביט', 'ניאון', 'קשת', 'הוריקן', 'רוח', 'אש',
+  'מטאור', 'ירח', 'שמש', 'פלזמה', 'קריסטל', 'יהלום', 'ערפל', 'גל', 'אורורה', 'זוהר', 'חלל', 'ענן',
+];
+/** "אריה, רוכב הסערה" – each role + "ה" + an element word. */
+const ROLES = ['שומר', 'אדון', 'רוכב', 'אביר', 'מלך', 'נסיך', 'מגן', 'שליט'];
+const SUFFIXES = ['3000', 'X', 'מקס', 'פרו', '2.0', 'טורבו'];
+
+const NAME_PATTERNS: NamePattern[] = [
   (a, _b, w) => `${w.title} ${a}`,
   (_a, b, w) => `${w.title} ${b}`,
   (a, _b, w) => `ה${a} ${w.nick}`,
@@ -156,13 +178,32 @@ const NAME_PATTERNS: ((a: string, b: string, w: { title: string; nick: string; e
   (a, _b, w) => `${w.title} ${a} ה${w.el}`,
   (_a, b, w) => `${w.title} ${b} ה${w.el}`,
   (a, _b, w) => `${a}-${w.el}`,
+  (a, _b, w) => `${a}, ${w.role} ה${w.el}`,
+  (_a, b, w) => `${b}, ${w.role} ה${w.el}`,
+  (a, _b, w) => `${w.title} ${a} ${w.suffix}`,
+  (a, b, w) => `${w.title} ${a}-${b}`,
+  (_a, b, w) => `${b}-${w.el} ${w.nick}`,
+  (a, _b, w) => `${a}-${w.el} ${w.suffix}`,
 ];
 
-const TITLES_EN = ['Captain', 'Super', 'Doctor', 'Professor', 'Agent', 'Master', 'Champion', 'General', 'Ninja', 'Lord', 'Mega', 'Turbo'];
-const NICKNAMES_EN = ['the Amazing', 'the Unstoppable', 'the Glowing', 'the Legendary', 'the Magical', 'the Brilliant', 'the Brave', 'the Secret', 'the Sparkling', 'the Giant', 'the Speedy', 'the Invisible'];
-const ELEMENTS_EN = ['Lightning', 'Thunder', 'Storm', 'Flame', 'Star', 'Ice', 'Shadow', 'Laser', 'Tornado', 'Galaxy', 'Comet', 'Neon', 'Rainbow', 'Hurricane', 'Wind', 'Fire'];
+const TITLES_EN = [
+  'Captain', 'Super', 'Doctor', 'Professor', 'Agent', 'Master', 'Champion', 'General', 'Ninja', 'Lord', 'Mega', 'Turbo',
+  'Admiral', 'Detective', 'Baron', 'Commander', 'Sheriff', 'Pilot', 'Wizard', 'Skipper', 'Hyper', 'Ultra',
+];
+const NICKNAMES_EN = [
+  'the Amazing', 'the Unstoppable', 'the Glowing', 'the Legendary', 'the Magical', 'the Brilliant', 'the Brave', 'the Secret',
+  'the Sparkling', 'the Giant', 'the Speedy', 'the Invisible', 'the Mysterious', 'the Daring', 'the Swift', 'the Mischievous',
+  'the Unbeatable', 'the Jolly', 'the Cosmic', 'the Wise', 'the Mighty', 'the Dazzling', 'the Wandering', 'the Marvelous',
+];
+const ELEMENTS_EN = [
+  'Lightning', 'Thunder', 'Storm', 'Flame', 'Star', 'Ice', 'Shadow', 'Laser', 'Tornado', 'Galaxy', 'Comet', 'Neon', 'Rainbow',
+  'Hurricane', 'Wind', 'Fire', 'Meteor', 'Moon', 'Sun', 'Plasma', 'Crystal', 'Diamond', 'Mist', 'Wave', 'Aurora', 'Glow',
+  'Space', 'Cloud',
+];
+const ROLES_EN = ['Guardian', 'Lord', 'Rider', 'Knight', 'King', 'Prince', 'Protector', 'Ruler'];
+const SUFFIXES_EN = ['3000', 'X', 'Max', 'Pro', '2.0', 'Turbo'];
 
-const NAME_PATTERNS_EN: ((a: string, b: string, w: { title: string; nick: string; el: string }) => string)[] = [
+const NAME_PATTERNS_EN: NamePattern[] = [
   (a, _b, w) => `${w.title} ${a}`,
   (_a, b, w) => `${w.title} ${b}`,
   (a, _b, w) => `${a} ${w.nick}`,
@@ -173,19 +214,81 @@ const NAME_PATTERNS_EN: ((a: string, b: string, w: { title: string; nick: string
   (a, _b, w) => `${w.title} ${w.el} ${a}`,
   (_a, b, w) => `${w.title} ${w.el} ${b}`,
   (a, _b, w) => `${a}-${w.el}`,
+  (a, _b, w) => `${a}, ${w.role} of the ${w.el}`,
+  (_a, b, w) => `${b}, ${w.role} of the ${w.el}`,
+  (a, _b, w) => `${w.title} ${a} ${w.suffix}`,
+  (a, b, w) => `${w.title} ${a}-${b}`,
+  (_a, b, w) => `${w.el} ${b} ${w.nick}`,
+  (a, _b, w) => `${w.el}-${a} ${w.suffix}`,
 ];
+
+/** Words that fit a chosen power (keyed by the power's Hebrew label, as the draft stores it): element words + nicknames. */
+interface PowerTheme {
+  el: string[];
+  nick: string[];
+  elEn: string[];
+  nickEn: string[];
+}
+export const POWER_NAME_THEMES: Record<string, PowerTheme> = {
+  'תעופה': { el: ['שמיים', 'ענן', 'רוח'], nick: ['המעופף', 'השמימי'], elEn: ['Sky', 'Cloud', 'Wind'], nickEn: ['the Soaring', 'the Skyborn'] },
+  'לייזר מהעיניים': { el: ['לייזר', 'קרן', 'זוהר'], nick: ['המסנוור', 'הזוהר'], elEn: ['Laser', 'Beam', 'Glow'], nickEn: ['the Dazzling', 'the Laser-Eyed'] },
+  'סופר חוזק': { el: ['פלדה', 'סלע', 'רעם'], nick: ['החזק', 'האדיר'], elEn: ['Steel', 'Boulder', 'Thunder'], nickEn: ['the Mighty', 'the Strong'] },
+  'בלתי נראה': { el: ['צל', 'ערפל', 'לילה'], nick: ['הבלתי-נראה', 'השקוף'], elEn: ['Shadow', 'Mist', 'Night'], nickEn: ['the Invisible', 'the Unseen'] },
+  'שליטה באש ומים': { el: ['להבה', 'גל', 'גייזר'], nick: ['הלוהט', 'הסוער'], elEn: ['Flame', 'Wave', 'Geyser'], nickEn: ['the Blazing', 'the Splashy'] },
+  'מהירות על': { el: ['ברק', 'טורבו', 'שביט'], nick: ['המהיר', 'הזריז'], elEn: ['Lightning', 'Turbo', 'Comet'], nickEn: ['the Speedy', 'the Swift'] },
+  'ריקוד מהפנט': { el: ['דיסקו', 'קצב', 'סחרור'], nick: ['הרוקד', 'המהפנט'], elEn: ['Disco', 'Groove', 'Spin'], nickEn: ['the Dancing', 'the Hypnotic'] },
+  'קרח ושלג': { el: ['קרח', 'שלג', 'קרחון'], nick: ['הקפוא', 'הצונן'], elEn: ['Frost', 'Snow', 'Glacier'], nickEn: ['the Frosty', 'the Icy'] },
+  'שיגור': { el: ['פורטל', 'הבזק', 'שיגור'], nick: ['המשתגר', 'הנעלם'], elEn: ['Portal', 'Warp', 'Flash'], nickEn: ['the Vanishing', 'the Warping'] },
+  'מגן כוח': { el: ['מגן', 'בועה', 'מבצר'], nick: ['הבלתי-חדיר', 'המגונן'], elEn: ['Shield', 'Bubble', 'Fortress'], nickEn: ['the Unbreakable', 'the Protector'] },
+  'גדל וקטן': { el: ['ענק', 'מיקרו'], nick: ['הענק', 'הזעיר'], elEn: ['Giant', 'Micro'], nickEn: ['the Giant', 'the Tiny'] },
+  'מדבר עם חיות': { el: ['ג׳ונגל', 'יער', 'להקה'], nick: ['הלוחש לחיות', 'החברותי'], elEn: ['Jungle', 'Forest', 'Pack'], nickEn: ['the Animal Whisperer', 'the Friendly'] },
+  'קפיצת על': { el: ['קפיץ', 'רקטה', 'זינוק'], nick: ['הקופץ', 'המזנק'], elEn: ['Spring', 'Rocket', 'Leap'], nickEn: ['the Bouncy', 'the High-Jumper'] },
+  'פרחים וצמחים': { el: ['פרח', 'ניצן', 'גן'], nick: ['הפורח', 'הירוק'], elEn: ['Blossom', 'Vine', 'Garden'], nickEn: ['the Blooming', 'the Green'] },
+  'שליטה במזג האוויר': { el: ['קשת', 'סערה', 'רוח'], nick: ['הסוער', 'הצבעוני'], elEn: ['Rainbow', 'Storm', 'Breeze'], nickEn: ['the Stormy', 'the Colorful'] },
+  'גוף גמיש': { el: ['גומי', 'קפיץ'], nick: ['הגמיש', 'המתמתח'], elEn: ['Rubber', 'Elastic'], nickEn: ['the Stretchy', 'the Bendy'] },
+  'ריפוי': { el: ['לב', 'נצנוץ', 'ריפוי'], nick: ['הטוב', 'המרפא'], elEn: ['Heart', 'Sparkle', 'Healing'], nickEn: ['the Kind', 'the Healer'] },
+  'כוח מגנט': { el: ['מגנט', 'קוטב', 'מתכת'], nick: ['המושך', 'המגנטי'], elEn: ['Magnet', 'Pole', 'Metal'], nickEn: ['the Magnetic', 'the Polar'] },
+  'שירת קסם': { el: ['מנגינה', 'שיר', 'הד'], nick: ['המזמר', 'המנגן'], elEn: ['Melody', 'Song', 'Echo'], nickEn: ['the Singing', 'the Melodic'] },
+};
+
+/** How often a name takes its element word / nickname from the chosen powers (when there are any it knows). */
+const POWER_THEME_SHARE = 0.6;
 
 const animalNames = (animals: [AnimalChoice, AnimalChoice], lang: Lang) =>
   animals.map((x) => animalName(x, lang).trim() || (lang === 'en' ? 'Hero' : 'גיבור')) as [string, string];
 
-export function suggestName(animals: [AnimalChoice, AnimalChoice], seed: number, lang: Lang = 'he'): string {
+/** The longest hero name the name box takes – suggestions stay within it too, so they can still be edited. */
+export const MAX_HERO_NAME = 24;
+
+export function suggestName(animals: [AnimalChoice, AnimalChoice], seed: number, lang: Lang = 'he', powers: readonly string[] = []): string {
   // Tap after tap the seeds are close together: warm the generator up so every word is a fresh, even pick.
   const rng = createRng(seed);
   for (let i = 0; i < 4; i++) rng();
   const [a, b] = animalNames(animals, lang);
   const en = lang === 'en';
-  const words = { title: pick(rng, en ? TITLES_EN : TITLES), nick: pick(rng, en ? NICKNAMES_EN : NICKNAMES), el: pick(rng, en ? ELEMENTS_EN : ELEMENTS) };
-  return pick(rng, en ? NAME_PATTERNS_EN : NAME_PATTERNS)(a, b, words);
+  const themes = powers.map((p) => POWER_NAME_THEMES[p]).filter((theme): theme is PowerTheme => Boolean(theme));
+  const oneName = () => {
+    const words: NameWords = {
+      title: pick(rng, en ? TITLES_EN : TITLES),
+      nick: pick(rng, en ? NICKNAMES_EN : NICKNAMES),
+      el: pick(rng, en ? ELEMENTS_EN : ELEMENTS),
+      role: pick(rng, en ? ROLES_EN : ROLES),
+      suffix: pick(rng, en ? SUFFIXES_EN : SUFFIXES),
+    };
+    if (themes.length > 0) {
+      const theme = pick(rng, themes);
+      if (rng() < POWER_THEME_SHARE) words.el = pick(rng, en ? theme.elEn : theme.el);
+      if (rng() < POWER_THEME_SHARE) words.nick = pick(rng, en ? theme.nickEn : theme.nick);
+    }
+    return pick(rng, en ? NAME_PATTERNS_EN : NAME_PATTERNS)(a, b, words);
+  };
+  // Long animal names (קרנף-ים, Crocodile) can make a long hero name: try again, keep the shortest at worst.
+  let best = oneName();
+  for (let tries = 0; best.length > MAX_HERO_NAME && tries < 12; tries++) {
+    const next = oneName();
+    if (next.length < best.length) best = next;
+  }
+  return best;
 }
 
 /** Used when the child left the name empty: plain and clear, e.g. "תוכי-צבי" / "Parrot-Deer". */

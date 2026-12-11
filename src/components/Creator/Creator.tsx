@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { visibleAnimals, visibleGear, visiblePersonality, visiblePowers, visibleWear } from '../../data/catalog';
 import { ART_STYLES, GEAR, PERSONALITY_IDEAS, WEAR } from '../../data/options';
 import { suggestHeroName } from '../../services/aiService';
+import { MAX_HERO_NAME } from '../../services/mock/heroTexts';
 import { playSound } from '../../services/sound';
 import { trackStep, type FunnelStep } from '../../services/telemetry';
 import type { ArtStyle, FusionLayout, HeroDraft } from '../../types/hero';
@@ -67,6 +68,9 @@ export function Creator({ initial, onLaunch }: CreatorProps) {
   const customTraits = traits.filter((trait) => !PERSONALITY_IDEAS.includes(trait));
   const personality = traits.join(', ');
   const [nameAttempt, setNameAttempt] = useState(0);
+  // The name the lab filled in or suggested last. While the box still shows it (the child didn't type their own),
+  // the name step fills in a fresh one – the animals or powers may have changed since.
+  const [labName, setLabName] = useState('');
 
   const [first, second] = animals;
   const ready = first !== null && second !== null;
@@ -79,6 +83,7 @@ export function Creator({ initial, onLaunch }: CreatorProps) {
   }, [step, t, bookWarning]);
 
   const goTo = (next: number) => {
+    if (next === STEPS.length - 1) fillName();
     playSound('whoosh');
     setDirection(next > step ? 1 : -1);
     setStep(next);
@@ -113,8 +118,22 @@ export function Creator({ initial, onLaunch }: CreatorProps) {
     const draft = buildDraft();
     if (!draft) return;
     playSound('sparkle');
-    setName(suggestHeroName(draft, nameAttempt));
+    const suggestion = suggestHeroName(draft, nameAttempt);
+    setName(suggestion);
+    setLabName(suggestion);
     setNameAttempt((n) => n + 1);
+  };
+
+  /** Reaching the name step: a name is already there (the child's own is never replaced); "הצע לי שם" gives another. */
+  const fillName = () => {
+    const current = name.trim();
+    if (current && current !== labName) return;
+    const draft = buildDraft();
+    if (!draft) return;
+    const suggestion = suggestHeroName(draft, 0);
+    setName(suggestion);
+    setLabName(suggestion);
+    setNameAttempt(1);
   };
 
   const launch = () => {
@@ -322,7 +341,7 @@ export function Creator({ initial, onLaunch }: CreatorProps) {
                     className="input-kid text-center text-xl"
                     placeholder={t('creator.namePlaceholder')}
                     value={name}
-                    maxLength={24}
+                    maxLength={MAX_HERO_NAME}
                     onChange={(e) => setName(e.target.value)}
                     aria-label={t('creator.nameLabel')}
                   />

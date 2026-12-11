@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { kikiDraft } from '../test/fixtures';
 import { activeProvider, generateHero, isMockMode, softenDraft, suggestHeroName } from './aiService';
-import { blendNames, fixFinalLetters } from './mock/heroTexts';
+import { POWERS } from '../data/options';
+import { blendNames, fixFinalLetters, POWER_NAME_THEMES } from './mock/heroTexts';
 import { AiError, pictureFailMessage, PictureFailedError, type LiveProvider } from './providers/types';
 import { containsHebrew } from './safety';
 import { saveSettings } from './storage';
@@ -160,8 +161,34 @@ describe('"הצע לי שם"', () => {
   it('gives many different readable names, each with a whole animal name', () => {
     const draft = kikiDraft();
     const names = Array.from({ length: 30 }, (_, i) => suggestHeroName(draft, i));
-    expect(new Set(names).size).toBeGreaterThanOrEqual(20);
+    expect(new Set(names).size).toBeGreaterThanOrEqual(26);
     names.forEach((n) => expect(n.includes('תוכי') || n.includes('אייל')).toBe(true));
+    names.forEach((n) => expect(n).toBe(n.trim().replace(/\s+/g, ' ')));
+  });
+
+  it('every built-in power has its own name words, in Hebrew and English', () => {
+    for (const power of POWERS) {
+      const theme = POWER_NAME_THEMES[power.labelHe];
+      expect(theme, power.labelHe).toBeDefined();
+      [theme.el, theme.nick, theme.elEn, theme.nickEn].forEach((words) => expect(words.length).toBeGreaterThan(0));
+      [...theme.elEn, ...theme.nickEn].forEach((word) => expect(containsHebrew(word)).toBe(false));
+    }
+  });
+
+  it('the chosen powers flavor the names (ice → קרח / שלג / הקפוא…), in both languages', () => {
+    const draft = kikiDraft({ powers: ['קרח ושלג'] });
+    const ice = POWER_NAME_THEMES['קרח ושלג'];
+    const he = Array.from({ length: 40 }, (_, i) => suggestHeroName(draft, i, 'he'));
+    expect(he.filter((n) => [...ice.el, ...ice.nick].some((w) => n.includes(w))).length).toBeGreaterThanOrEqual(10);
+    const en = Array.from({ length: 40 }, (_, i) => suggestHeroName(draft, i, 'en'));
+    expect(en.filter((n) => [...ice.elEn, ...ice.nickEn].some((w) => n.includes(w))).length).toBeGreaterThanOrEqual(10);
+    en.forEach((n) => expect(containsHebrew(n)).toBe(false));
+  });
+
+  it('powers it does not know (the child\'s own words) change nothing', () => {
+    const plain = kikiDraft({ powers: [] });
+    const own = kikiDraft({ powers: ['עושה פיצות'] });
+    expect(Array.from({ length: 10 }, (_, i) => suggestHeroName(own, i))).toEqual(Array.from({ length: 10 }, (_, i) => suggestHeroName(plain, i)));
   });
 });
 
