@@ -4,7 +4,7 @@ import { LogOut, RefreshCw } from 'lucide-react';
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { recheckAccess, signInWithEmail, signInWithGoogle, signOut, watchAccess, type AccessState, type LabUser } from '../services/auth';
 import { applyCachedConfig, loadAppConfig } from '../services/appConfig';
-import { closeUserData, openUserData } from '../services/cloud';
+import { closeUserData, openUserData, watchCloud } from '../services/cloud';
 import { hydrateStorage } from '../services/storage';
 import { SecretLabBackdrop } from './ui/SecretLab';
 import { useT } from '../hooks/useLang';
@@ -203,6 +203,8 @@ export function AuthGate() {
       return;
     }
     let alive = true;
+    // A phone app comes back from the background without starting again: look for news in the cloud then too.
+    const stopWatching = watchCloud(approvedId);
     const hadConfig = applyCachedConfig();
     const config = loadAppConfig();
     void (async () => {
@@ -215,6 +217,7 @@ export function AuthGate() {
     })();
     return () => {
       alive = false;
+      stopWatching();
     };
   }, [approvedId]);
 

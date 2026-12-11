@@ -79,6 +79,8 @@ src/
                          `approvedUser`, re-checked in the background); the cloud copy arrives in the background
                          (storage startCloudPull: changes saved meanwhile are kept; subscribeLocalData → the screen re-reads).
                          Only a device that never had the account (or the config) waits for them.
+                         BACK ON THE SCREEN (a phone app resumes without restarting): watchCloud → refreshFromCloud – a
+                         light look (ids + updated_at, no pictures, at most every 20 s); the whole copy only when it changed.
     aiService.ts         Public AI API; picks Live (Gemini/OpenAI) or Mock. Picture model = `gemini-nano-banana-3` (Dec 2026,
                          the owner's decision: ~⅓ cheaper, better scenes; slower, and it may not keep the 3D pixar look). Live TEXT falls back to Mock texts, but a failed
                          live PICTURE (hero or story page) throws PictureFailedError → a Hebrew error (pictureFailMessage),

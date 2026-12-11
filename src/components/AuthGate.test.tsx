@@ -14,6 +14,7 @@ vi.mock('../services/auth', async (original) => ({
 const cloud = vi.hoisted(() => ({ local: true, resolveCloud: (_ok: boolean) => {} }));
 vi.mock('../services/cloud', () => ({
   closeUserData: vi.fn(),
+  watchCloud: vi.fn(() => () => {}),
   openUserData: vi.fn(async () => ({ local: cloud.local, cloud: new Promise<boolean>((resolve) => (cloud.resolveCloud = resolve)) })),
 }));
 const config = vi.hoisted(() => ({ cached: true }));
