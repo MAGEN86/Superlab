@@ -136,9 +136,10 @@ src/
     source.ts            📣 Where new users come from: a link's `?src=` / `utm_source` is kept on the device on the first visit
                          (settings `source`, survives the Google sign-in) and sent once with request-access → activity
                          `source` + "📣" in the new-user Telegram → admin "📣 מאיפה הגיעו" (SourcesChart, admin-sources).
-                         Share messages end with a SHORT link, no invite text (the owner's decision – WhatsApp has no hidden
-                         links): superlab-app.com/h · /b · /c (hero / book / coloring) → vercel.json redirects to
-                         `/?src=share-hero / share-book / share-coloring` (captureSource also reads the short path).
+                         Share messages end with the CLEAN site link https://superlab-app.com (shareLink), no invite text and
+                         no source (the owner's decision, Dec 2026 – no need to count share sign-ups for now). Older messages
+                         used superlab-app.com/h · /b · /c: vercel.json still redirects them to `/?src=share-hero / share-book
+                         / share-coloring` (captureSource reads them too) – keep that, those links are out in chats.
                          Never the vercel.app address. cleanSource is duplicated in api/lab.ts.
     heroIntro.ts         🎬 a NEW hero's intro movie (5 s, no words in it, square canvas + synthesized music, obeys `sounds`): plays full
                          screen right after a hero is made / redrawn (HeroCard/HeroIntro, "דלגו ⏭️" to skip), THEN the card.

@@ -36,10 +36,10 @@ describe('source (📣 where new users come from)', () => {
     expect(location.pathname).toBe('/');
   });
 
-  it('share links are short and carry their source; the old vercel.app address points to the real site', () => {
-    expect(shareLink('share-hero', 'https://superlab-app.com')).toBe('https://superlab-app.com/h');
-    expect(shareLink('share-book', 'https://superlab-omega.vercel.app')).toBe(`${SITE_URL}/b`);
-    expect(shareLink('share-coloring', 'http://localhost:5173')).toBe('http://localhost:5173/c');
-    expect(shareLink('share-hero', '')).toBe('');
+  it('share links are the clean site address (no "/" and letter); the old vercel.app address points to the real site', () => {
+    expect(shareLink('https://superlab-app.com')).toBe('https://superlab-app.com');
+    expect(shareLink('https://superlab-omega.vercel.app')).toBe(SITE_URL);
+    expect(shareLink('http://localhost:5173')).toBe('http://localhost:5173');
+    expect(shareLink('')).toBe('');
   });
 });

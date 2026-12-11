@@ -21,6 +21,13 @@ describe('share messages', () => {
     expect(text).not.toContain('גיבורה מצחיקה');
   });
 
+  it('the link is the clean site address – no "/" and a letter after it', async () => {
+    const { shareLink } = await import('./source');
+    for (const text of [heroShareText(hero, shareLink('https://superlab-app.com')), storyShareText(story, hero, shareLink('https://superlab-app.com'))]) {
+      expect(text.endsWith('https://superlab-app.com')).toBe(true);
+    }
+  });
+
   it('coloring page and book', () => {
     expect(coloringShareText(hero, '')).toContain('דף צביעה של קיקי');
     expect(storyShareText(story, hero, '')).toContain('"קיקי והגלידה"');

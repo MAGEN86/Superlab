@@ -31,18 +31,18 @@ export type ShareResult = 'shared' | 'cancelled' | 'downloaded';
 
 /**
  * Short and clean (the owner's choice): name + the two animals, one line about the lab, and a SHORT link
- * (superlab-app.com/h – no invite text; WhatsApp has no hidden links, so the address itself stays short).
+ * (https://superlab-app.com – no invite text; WhatsApp has no hidden links, so the address itself stays short and clean).
  */
-export function heroShareText(hero: Hero, link = shareLink('share-hero')): string {
+export function heroShareText(hero: Hero, link = shareLink()): string {
   const [a, b] = hero.animals.map((animal) => `${animal.emoji} ${animalName(animal, getLang())}`);
   return `${t('share.heroText', { name: hero.name, a, b })}${link ? `\n${link}` : ''}`;
 }
 
-export function coloringShareText(hero: Hero, link = shareLink('share-coloring')): string {
+export function coloringShareText(hero: Hero, link = shareLink()): string {
   return `${t('share.coloringText', { name: hero.name })}${link ? `\n🧪 ${link}` : ''}`;
 }
 
-export function storyShareText(story: Story, hero: Hero, link = shareLink('share-book')): string {
+export function storyShareText(story: Story, hero: Hero, link = shareLink()): string {
   const names = story.friend ? twoNames(hero.name, story.friend.name, getLang()) : hero.name;
   return `${t('share.storyText', { title: story.title, names, pages: story.pages.length })}${link ? `\n🧪 ${link}` : ''}`;
 }

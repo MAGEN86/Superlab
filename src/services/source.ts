@@ -12,8 +12,9 @@ import { loadSettings, saveSettings } from './storage';
 export const SITE_URL = 'https://superlab-app.com';
 
 /**
- * Short share addresses (a long `?src=` link looks suspicious in a chat): superlab-app.com/h → the site with
- * ?src=share-hero. vercel.json redirects them on the server; captureSource reads them too (local dev).
+ * The short share addresses of older messages (superlab-app.com/h → the site with ?src=share-hero). New shares use the
+ * clean site address (shareLink); these stay so links already sent in chats keep working and are still counted.
+ * vercel.json redirects them on the server; captureSource reads them too (local dev).
  */
 export const SHARE_PATHS = { 'share-hero': 'h', 'share-book': 'b', 'share-coloring': 'c' } as const;
 export type ShareSource = keyof typeof SHARE_PATHS;
@@ -42,9 +43,11 @@ export function savedSource(): string | undefined {
   return loadSettings().source;
 }
 
-/** The short site link for a share message (superlab-app.com/b). Local development keeps its own address. */
-export function shareLink(source: ShareSource, origin = typeof location === 'undefined' ? '' : location.origin): string {
+/**
+ * The site link for a share message: the clean address, https://superlab-app.com – no path, no source (the owner's
+ * choice, Dec 2026: no need to count where users come from for now). Local development keeps its own address.
+ */
+export function shareLink(origin = typeof location === 'undefined' ? '' : location.origin): string {
   if (!origin) return '';
-  const base = /\.vercel\.app$/.test(new URL(origin).hostname) ? SITE_URL : origin;
-  return `${base}/${SHARE_PATHS[source]}`;
+  return /\.vercel\.app$/.test(new URL(origin).hostname) ? SITE_URL : new URL(origin).origin;
 }
