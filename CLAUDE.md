@@ -74,7 +74,11 @@ src/
     appConfig.ts         The owner's settings + content (admin page): loaded at start-up from /api/lab?action=config,
                          applied to the option lists (data/catalog.ts); adminApi = the admin page's server calls
     auth.ts              Supabase Google sign-in, access state (off / signed-out / pending / approved), session token
-    cloud.ts             Pull the user's data on sign-in, push every change (RLS-protected tables)
+    cloud.ts             Pull the user's data on sign-in, push every change (RLS-protected tables). FAST OPEN: the lab opens with
+                         this device's copy + the last config (settings `configCache`) + the last approval (settings
+                         `approvedUser`, re-checked in the background); the cloud copy arrives in the background
+                         (storage startCloudPull: changes saved meanwhile are kept; subscribeLocalData → the screen re-reads).
+                         Only a device that never had the account (or the config) waits for them.
     aiService.ts         Public AI API; picks Live (Gemini/OpenAI) or Mock. Picture model = `gemini-nano-banana-3` (Dec 2026,
                          the owner's decision: ~⅓ cheaper, better scenes; slower, and it may not keep the 3D pixar look). Live TEXT falls back to Mock texts, but a failed
                          live PICTURE (hero or story page) throws PictureFailedError → a Hebrew error (pictureFailMessage),
@@ -193,7 +197,8 @@ src/
     AdventureHub.tsx     Stage-2 menu (story / video) + the hero's saved stories
     AuthGate.tsx         Sign-in with Google / waiting-for-approval / loading screens (secret-lab door) → App per user
   test/setup.ts          Vitest setup (jest-dom, cleanup, localStorage reset)
-api/lab.ts               THE SERVER (one Vercel Function): Gemini proxy for approved users, request-access → Telegram
+api/lab.ts               THE SERVER (one Vercel Function, region bom1 = Mumbai, next to the Supabase database – vercel.json `regions`;
+                         in iad1 every database step crossed the world): Gemini proxy for approved users, request-access → Telegram
                          alert to the owner, signed approve link (HMAC), status. Secrets only here. Tests: api/_tests.
                          Served locally by a Vite dev middleware (vite.config.ts). Deploy steps: DEPLOY.md
 supabase/schema.sql      profiles (approved flag, set only by the server), heroes / stories / coloring_pages (JSON per

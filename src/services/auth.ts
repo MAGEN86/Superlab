@@ -1,6 +1,7 @@
 import { createClient, type Session, type SupabaseClient } from '@supabase/supabase-js';
 import { t } from '../i18n';
 import { savedSource } from './source';
+import { loadSettings, saveSettings } from './storage';
 
 /**
  * Google sign-in + approval (Supabase). The ONLY module that talks to Supabase Auth / the lab server's
@@ -112,6 +113,13 @@ async function resolve(session: Session | null): Promise<AccessState> {
   return approved ? { status: 'approved', user } : { status: 'pending', user };
 }
 
+/** Keeps "this account is approved" on the device (settings `approvedUser`) – or forgets it. */
+function rememberApproval(state: AccessState, userId: string | null): void {
+  const saved = loadSettings().approvedUser;
+  if (state.status === 'approved' && saved !== state.user.id) saveSettings({ approvedUser: state.user.id });
+  else if (state.status !== 'approved' && saved && saved === userId) saveSettings({ approvedUser: undefined });
+}
+
 /** Subscribes to sign-in changes; calls back with the access state. Returns unsubscribe. */
 export function watchAccess(onChange: (state: AccessState) => void): () => void {
   const sb = supabase();
@@ -126,7 +134,14 @@ export function watchAccess(onChange: (state: AccessState) => void): () => void 
     const userId = session?.user.id ?? null;
     if (userId === lastUserId) return; // token refresh only – nothing to re-check
     lastUserId = userId;
-    void resolve(session).then((state) => alive && onChange(state));
+    // Approved last time on this device: in at once (one database round trip less before the lab opens); the
+    // check below still runs and sends a blocked user to the waiting screen. The server checks every AI call anyway.
+    if (session && loadSettings().approvedUser === session.user.id) onChange({ status: 'approved', user: toUser(session) });
+    void resolve(session).then((state) => {
+      if (!alive) return;
+      rememberApproval(state, userId);
+      onChange(state);
+    });
   };
   void sb.auth.getSession().then(({ data }) => emit(data.session));
   const { data } = sb.auth.onAuthStateChange((_event, session) => emit(session));

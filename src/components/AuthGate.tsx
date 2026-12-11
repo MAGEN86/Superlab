@@ -3,7 +3,7 @@ import { motion } from 'framer-motion';
 import { LogOut, RefreshCw } from 'lucide-react';
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { recheckAccess, signInWithEmail, signInWithGoogle, signOut, watchAccess, type AccessState, type LabUser } from '../services/auth';
-import { loadAppConfig } from '../services/appConfig';
+import { applyCachedConfig, loadAppConfig } from '../services/appConfig';
 import { closeUserData, openUserData } from '../services/cloud';
 import { hydrateStorage } from '../services/storage';
 import { SecretLabBackdrop } from './ui/SecretLab';
@@ -194,7 +194,8 @@ export function AuthGate() {
     };
   }, [isLocal]);
 
-  // Approved → load this user's heroes from the cloud before showing the lab.
+  // Approved → open the lab with this device's copy of the user's heroes and the last config; the cloud copy and the
+  // current config come in the background. Only on a device that has neither yet does the lab wait for them.
   const approvedId = access.status === 'approved' ? access.user.id : null;
   useEffect(() => {
     if (!approvedId) {
@@ -202,11 +203,16 @@ export function AuthGate() {
       return;
     }
     let alive = true;
-    void Promise.allSettled([openUserData(approvedId), loadAppConfig()]).finally(() => {
+    const hadConfig = applyCachedConfig();
+    const config = loadAppConfig();
+    void (async () => {
+      const { local, cloud } = await openUserData(approvedId);
+      await Promise.allSettled([local ? null : cloud, hadConfig ? null : config]);
       if (alive) setReadyUser(approvedId);
+      await Promise.allSettled([cloud, config]);
       // 🛒 Credits paid for but never received (the app closed mid-purchase…) are added now.
       void restorePurchases();
-    });
+    })();
     return () => {
       alive = false;
     };

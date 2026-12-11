@@ -172,6 +172,66 @@ describe('accounts: per-user storage and cloud sync', () => {
   });
 });
 
+describe('the lab opens with the device copy; the cloud copy arrives later', () => {
+  const hero = (id: string) => ({ id, name: id, imageUrl: 'data:image/svg+xml,x', animals: [] }) as unknown as Hero;
+  const story = (id: string, heroId: string) => ({ id, heroId, pages: [] }) as unknown as Story;
+
+  it("keeps what the child saved or deleted while the cloud copy was on its way, and tells the screen", async () => {
+    const s = await import('./storage');
+    s.setStorageScope('maya');
+    s.saveHero(hero('old'));
+    s.saveHero(hero('gone'));
+    s.saveStory(story('gone-book', 'gone'));
+    const seen = vi.fn();
+    const stop = s.subscribeLocalData(seen);
+
+    s.startCloudPull();
+    s.saveHero(hero('new')); // made while the cloud copy was downloading
+    s.deleteHero('gone'); // deleted meanwhile
+    s.saveStory(story('new-book', 'new'));
+    s.saveColoring('new', 0, 'data:image/png;base64,N');
+    s.replaceLocalData({
+      heroes: [hero('other-device'), hero('old'), hero('gone')],
+      stories: [story('gone-book', 'gone'), story('cloud-book', 'old')],
+      coloring: { 'gone|0': 'data:image/png;base64,G', 'old|0': 'data:image/png;base64,O' },
+    });
+
+    expect(s.loadHeroes().map((h) => h.id)).toEqual(['new', 'other-device', 'old']);
+    expect(s.loadStories().map((b) => b.id)).toEqual(['new-book', 'cloud-book']);
+    expect(s.loadColoring('new', 0)).toBe('data:image/png;base64,N');
+    expect(s.loadColoring('old', 0)).toBe('data:image/png;base64,O');
+    expect(s.loadColoring('gone', 0)).toBeNull();
+    expect(seen).toHaveBeenCalledTimes(1);
+
+    // The next cloud copy (no pull under way) simply replaces the device copy.
+    s.replaceLocalData({ heroes: [hero('only')], stories: [], coloring: {} });
+    expect(s.loadHeroes().map((h) => h.id)).toEqual(['only']);
+    stop();
+    s.setStorageScope('');
+  });
+
+  it('a failed cloud read stops the noting: the next cloud copy (already holding those changes) replaces as before', async () => {
+    const s = await import('./storage');
+    s.setStorageScope('tal');
+    s.startCloudPull();
+    s.saveHero(hero('mine')); // pushed to the cloud by the sync handler
+    s.endCloudPull();
+    expect(s.loadHeroes().map((h) => h.id)).toEqual(['mine']); // the device copy is untouched
+    s.replaceLocalData({ heroes: [hero('mine'), hero('cloud')], stories: [], coloring: {} });
+    expect(s.loadHeroes().map((h) => h.id)).toEqual(['mine', 'cloud']);
+    s.setStorageScope('');
+  });
+
+  it('knows whether this account has a copy on the device', async () => {
+    const s = await import('./storage');
+    s.setStorageScope('first-time');
+    expect(s.hasLocalData()).toBe(false);
+    s.saveHero(hero('x'));
+    expect(s.hasLocalData()).toBe(true);
+    s.setStorageScope('');
+  });
+});
+
 describe('big local store (IndexedDB) – no 5 MB ceiling', () => {
   const hero = (id: string) => ({ id, name: id, imageUrl: 'data:image/jpeg;base64,x', animals: [] }) as unknown as import('../types/hero').Hero;
 

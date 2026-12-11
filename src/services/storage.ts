@@ -34,6 +34,10 @@ export interface AppSettings {
   storyInviteSeen?: boolean;
   /** 📣 The `?src=` of the first link that brought this device (services/source.ts) – sent with the sign-up. */
   source?: string;
+  /** The owner's settings + content as the server last sent them (services/appConfig.ts) – the lab opens with them at once. */
+  configCache?: unknown;
+  /** The last account the server said is approved: it opens the lab at once next time, checked again in the background. */
+  approvedUser?: string;
 }
 
 /**
@@ -51,6 +55,9 @@ let scope = '';
 export function setStorageScope(userId: string): void {
   scope = userId;
 }
+
+/** The signed-in user whose data storage holds now ('' = none / local development). */
+export const storageScope = (): string => scope;
 
 type DataKey = 'heroes' | 'stories' | 'coloring';
 const dataKey = (name: DataKey) => (scope ? `${STORAGE_KEYS[name]}:${scope}` : STORAGE_KEYS[name]);
@@ -70,11 +77,68 @@ export function setSyncHandler(handler: SyncHandler | null): void {
   sync = handler;
 }
 
-/** Replaces this user's local copy with the cloud data (on sign-in). */
+/**
+ * The lab opens with this device's copy while the cloud copy is still on its way (services/cloud.ts). What the child
+ * saves or deletes meanwhile is noted here, so the cloud copy that arrives later never undoes it.
+ * null value = deleted; coloring is noted per hero (one page per hero).
+ */
+interface PullChanges {
+  heroes: Map<string, Hero | null>;
+  stories: Map<string, Story | null>;
+  coloring: Map<string, { variant: number; url: string } | null>;
+}
+let pullChanges: PullChanges | null = null;
+
+/** The cloud copy is being fetched: note this device's changes from now on (see replaceLocalData). */
+export function startCloudPull(): void {
+  pullChanges = { heroes: new Map(), stories: new Map(), coloring: new Map() };
+}
+
+/** The cloud copy could not be read: stop noting changes (this device's copy stays as it is). */
+export function endCloudPull(): void {
+  pullChanges = null;
+}
+
+const dataListeners = new Set<() => void>();
+
+/** Called when the heroes / books / coloring pages were replaced from the cloud (the screen re-reads them). */
+export function subscribeLocalData(listener: () => void): () => void {
+  dataListeners.add(listener);
+  return () => dataListeners.delete(listener);
+}
+
+/** There is a copy of this user's heroes on this device (after hydrateStorage) – the lab can open with it. */
+export function hasLocalData(): boolean {
+  const key = dataKey('heroes');
+  return backend ? memory.has(key) : localStorage.getItem(key) !== null;
+}
+
+/** Newest first, the way the lists are kept: changes noted during the pull go on top of the cloud list. */
+function mergeList<T extends { id: string }>(cloud: T[], changes: Map<string, T | null>, keep: (item: T) => boolean = () => true): T[] {
+  const saved = [...changes.values()].filter((item): item is T => item !== null).reverse();
+  return [...saved, ...cloud.filter((item) => !changes.has(item.id))].filter(keep);
+}
+
+/** Replaces this user's local copy with the cloud data (on sign-in), keeping what was saved here meanwhile. */
 export function replaceLocalData(data: { heroes: Hero[]; stories: Story[]; coloring: Record<string, string> }): void {
-  writeData('heroes', data.heroes);
-  writeData('stories', data.stories);
-  writeData('coloring', data.coloring);
+  const changes = pullChanges;
+  pullChanges = null;
+  if (!changes) {
+    writeData('heroes', data.heroes);
+    writeData('stories', data.stories);
+    writeData('coloring', data.coloring);
+  } else {
+    const deletedHeroes = new Set([...changes.heroes].filter(([, hero]) => hero === null).map(([id]) => id));
+    writeData('heroes', mergeList(data.heroes, changes.heroes));
+    writeData('stories', mergeList(data.stories, changes.stories, (story) => !deletedHeroes.has(story.heroId)));
+    const coloring = { ...data.coloring };
+    for (const [heroId, page] of changes.coloring) {
+      for (const key of Object.keys(coloring)) if (key.startsWith(`${heroId}|`)) delete coloring[key];
+      if (page) coloring[coloringKey(heroId, page.variant)] = page.url;
+    }
+    writeData('coloring', coloring);
+  }
+  dataListeners.forEach((listener) => listener());
 }
 
 /* ---------- big local store (IndexedDB + memory copy) ---------- */
@@ -228,6 +292,7 @@ export function loadHeroes(): Hero[] {
 /** Insert or update (by id). Newest heroes first. */
 export function saveHero(hero: Hero): boolean {
   const rest = loadHeroes().filter((h) => h.id !== hero.id);
+  pullChanges?.heroes.set(hero.id, hero);
   sync?.heroSaved(hero);
   return writeData('heroes', [hero, ...rest]);
 }
@@ -247,6 +312,8 @@ export function deleteHero(id: string): boolean {
     loadStories().filter((s) => s.heroId !== id),
   );
   deleteColoring(id);
+  pullChanges?.heroes.set(id, null);
+  pullChanges?.coloring.set(id, null);
   sync?.heroDeleted(id);
   return ok;
 }
@@ -267,6 +334,7 @@ export function saveColoring(heroId: string, variant: number, url: string): bool
   const store = readData<ColoringStore>('coloring', {});
   const next = Object.fromEntries(Object.entries(store ?? {}).filter(([k]) => !k.startsWith(`${heroId}|`)));
   next[coloringKey(heroId, variant)] = url;
+  pullChanges?.coloring.set(heroId, { variant, url });
   sync?.coloringSaved(heroId, variant, url);
   return writeData('coloring', next);
 }
@@ -289,11 +357,13 @@ export function loadStories(heroId?: string): Story[] {
 
 export function saveStory(story: Story): boolean {
   const rest = loadStories().filter((s) => s.id !== story.id);
+  pullChanges?.stories.set(story.id, story);
   sync?.storySaved(story);
   return writeData('stories', [story, ...rest]);
 }
 
 export function deleteStory(id: string): boolean {
+  pullChanges?.stories.set(id, null);
   sync?.storyDeleted(id);
   return writeData(
     'stories',

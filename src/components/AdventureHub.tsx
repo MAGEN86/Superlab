@@ -1,9 +1,9 @@
 import { motion } from 'framer-motion';
 import { ArrowRight, Trash2 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { FEATURES } from '../config/features';
 import { downloadStoryPdf } from '../services/download';
-import { deleteStory, loadHeroes, loadStories } from '../services/storage';
+import { deleteStory, loadHeroes, loadStories, subscribeLocalData } from '../services/storage';
 import type { Hero, Story } from '../types/hero';
 import { StoryStudio } from './StoryStudio/StoryStudio';
 import { Button3D } from './ui/Button3D';
@@ -26,6 +26,8 @@ export function AdventureHub({ hero, onBack }: AdventureHubProps) {
   const [mode, setMode] = useState<Mode>(() => (stories.length === 0 ? { name: 'story' } : { name: 'menu' }));
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const refresh = () => setStories(loadStories(hero.id));
+  // Books from the cloud copy (it arrives a moment after the lab opens) join the shelf.
+  useEffect(() => subscribeLocalData(() => setStories(loadStories(hero.id))), [hero.id]);
   const backToMenu = () => {
     const list = loadStories(hero.id);
     setStories(list);

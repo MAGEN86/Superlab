@@ -2,6 +2,7 @@ import { applyCatalog } from '../data/catalog';
 import { DEFAULT_APP_CONFIG, type AppConfig } from '../types/appConfig';
 import type { Hero, Story } from '../types/hero';
 import { currentAccessToken, LAB_API } from './auth';
+import { loadSettings, saveSettings } from './storage';
 import { t } from '../i18n';
 
 /**
@@ -74,7 +75,18 @@ export function normalizeConfig(raw: unknown): AppConfig {
   };
 }
 
-/** Called before the lab opens. Never throws: without the server the built-in defaults are used. */
+/**
+ * The config the server sent last time, applied at once – so the lab can open without waiting for the server
+ * (loadAppConfig then brings the current one). false = none saved on this device yet.
+ */
+export function applyCachedConfig(): boolean {
+  const cached = loadSettings().configCache;
+  if (cached === undefined || cached === null) return false;
+  setConfig(normalizeConfig(cached));
+  return true;
+}
+
+/** Called when the lab opens. Never throws: without the server the built-in defaults are used. */
 export async function loadAppConfig(): Promise<void> {
   try {
     const res = await fetch(`${LAB_API}?action=config`, { headers: authHeaders() });
@@ -84,6 +96,7 @@ export async function loadAppConfig(): Promise<void> {
     billing = data.billing === true;
     credits = typeof data.credits === 'number' ? data.credits : null;
     setConfig(normalizeConfig(data.config));
+    if (data.config !== undefined) saveSettings({ configCache: data.config });
     if (credits !== null) receiveGift(data.gift);
   } catch {
     // offline / local dev without the server → defaults

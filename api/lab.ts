@@ -811,10 +811,18 @@ async function generate(request: Request, env: LabEnv, deps: LabDeps): Promise<R
 
 async function getConfig(request: Request, env: LabEnv, deps: LabDeps): Promise<Response> {
   const user = await sessionUser(request, env, deps);
-  const config = await loadConfig(env, deps);
-  if (user) await giveWelcomeCredits(user, config, env, deps);
-  if (user) await noteVisit(user, env, deps);
-  const state = user ? await creditState(user, env, deps) : { credits: null, gift: 0 };
+  // Two independent lines at once (every database step is a round trip, and the lab waits for this answer):
+  // config → welcome gift → balance (the gift first, so a new user's first balance already has it), and the visit log
+  // + Telegram notice beside it.
+  const [{ config, state }] = await Promise.all([
+    (async () => {
+      const config = await loadConfig(env, deps);
+      if (user) await giveWelcomeCredits(user, config, env, deps);
+      const state = user ? await creditState(user, env, deps) : { credits: null, gift: 0 };
+      return { config, state };
+    })(),
+    user ? noteVisit(user, env, deps).catch(() => undefined) : undefined,
+  ]);
   // billing: the server can verify Google Play purchases – only then does the Play app show "🛒 buy credits".
   return json(200, { config, admin: isAdminUser(user, env), credits: state.credits, gift: state.gift, billing: Boolean(user && playServiceAccount(env)) });
 }

@@ -1,6 +1,17 @@
 import type { Hero, Story } from '../types/hero';
 import { currentAccessToken, LAB_API, signOut, supabase } from './auth';
-import { flushStorage, hydrateStorage, replaceLocalData, setStorageScope, setSyncHandler, type SyncHandler } from './storage';
+import {
+  endCloudPull,
+  flushStorage,
+  hasLocalData,
+  hydrateStorage,
+  replaceLocalData,
+  setStorageScope,
+  setSyncHandler,
+  startCloudPull,
+  storageScope,
+  type SyncHandler,
+} from './storage';
 
 /**
  * Cloud copy of each user's heroes, books and coloring pages (Supabase tables, see supabase/schema.sql).
@@ -32,37 +43,61 @@ export function cloudSyncHandler(): SyncHandler {
   };
 }
 
+export interface OpenedUserData {
+  /** This user had a copy on this device: the lab can open with it right away. */
+  local: boolean;
+  /** The cloud copy is in (true) or could not be read (false – the device copy is used meanwhile). */
+  cloud: Promise<boolean>;
+}
+
 /**
- * Signs the local storage into this user: loads their cloud data into the local copy and starts syncing.
- * Returns false when the cloud could not be read (the local copy of this user is used meanwhile).
+ * Signs the local storage into this user: their copy on this device first (works offline too), then the cloud copy
+ * in the background – it replaces the device copy, keeping what the child saved meanwhile (storage.ts startCloudPull),
+ * and the screen re-reads it (subscribeLocalData). Every local change is pushed to the cloud from the start.
+ * Downloading every picture of every hero and book took seconds – the lab no longer waits for it.
  */
-export async function openUserData(userId: string): Promise<boolean> {
+export async function openUserData(userId: string): Promise<OpenedUserData> {
   const sb = supabase();
   setStorageScope(userId);
-  await hydrateStorage(); // this user's copy on this device first (works offline too)
-  if (!sb) return false;
-  const [heroes, stories, coloring] = await Promise.all([
-    sb.from('heroes').select('data').order('updated_at', { ascending: false }),
-    sb.from('stories').select('data').order('updated_at', { ascending: false }),
-    sb.from('coloring_pages').select('hero_id, variant, url'),
-  ]);
+  await hydrateStorage();
+  const local = hasLocalData();
+  if (!sb) return { local, cloud: Promise.resolve(false) };
   setSyncHandler(cloudSyncHandler());
-  if (heroes.error || stories.error || coloring.error) return false;
-  replaceLocalData({
-    heroes: (heroes.data ?? []).map((r) => (r as { data: Hero }).data),
-    stories: (stories.data ?? []).map((r) => (r as { data: Story }).data),
-    coloring: Object.fromEntries(
-      (coloring.data ?? []).map((r) => {
-        const row = r as { hero_id: string; variant: number; url: string };
-        return [`${row.hero_id}|${row.variant}`, row.url];
-      }),
-    ),
-  });
-  return true;
+  startCloudPull();
+  const cloud = (async () => {
+    try {
+      const [heroes, stories, coloring] = await Promise.all([
+        sb.from('heroes').select('data').order('updated_at', { ascending: false }),
+        sb.from('stories').select('data').order('updated_at', { ascending: false }),
+        sb.from('coloring_pages').select('hero_id, variant, url'),
+      ]);
+      if (storageScope() !== userId) return false; // signed out (or another account) meanwhile – never mix accounts
+      if (heroes.error || stories.error || coloring.error) {
+        endCloudPull();
+        return false;
+      }
+      replaceLocalData({
+        heroes: (heroes.data ?? []).map((r) => (r as { data: Hero }).data),
+        stories: (stories.data ?? []).map((r) => (r as { data: Story }).data),
+        coloring: Object.fromEntries(
+          (coloring.data ?? []).map((r) => {
+            const row = r as { hero_id: string; variant: number; url: string };
+            return [`${row.hero_id}|${row.variant}`, row.url];
+          }),
+        ),
+      });
+      return true;
+    } catch {
+      endCloudPull();
+      return false;
+    }
+  })();
+  return { local, cloud };
 }
 
 /** Signed out: stop syncing and leave the user's scope. */
 export function closeUserData(): void {
+  endCloudPull();
   setSyncHandler(null);
   setStorageScope('');
 }
