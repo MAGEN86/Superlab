@@ -162,10 +162,11 @@ export const COLORS: readonly ColorOption[] = [
 
 export const MAX_COLORS = 3;
 
+/** The creator's style tiles, in order – the first one (גיבור על) is also the new hero's default style. */
 export const ART_STYLES: readonly { id: ArtStyle; labelHe: string; emoji: string; hintHe: string }[] = [
+  { id: 'epic', labelHe: 'גיבור על', emoji: '⚡', hintHe: 'כמו בסרט גיבורים' },
   { id: 'comic', labelHe: 'קומיקס', emoji: '🎨', hintHe: 'צבעוני ומצויר' },
   { id: 'pixar', labelHe: 'סרט מצויר', emoji: '🧸', hintHe: 'תלת-ממד רך וחמוד' },
-  { id: 'epic', labelHe: 'גיבור על', emoji: '⚡', hintHe: 'כמו בסרט גיבורים' },
   { id: 'anime', labelHe: 'יפני', emoji: '🌸', hintHe: 'עיניים גדולות ונוצצות' },
   { id: 'watercolor', labelHe: 'צבעי מים', emoji: '🖌️', hintHe: 'כמו בספר ילדים' },
   { id: 'clay', labelHe: 'פלסטלינה', emoji: '🧱', hintHe: 'עגול ורך' },

@@ -74,6 +74,24 @@ describe('Creator – the name step already has a name', () => {
   });
 });
 
+describe('Creator – art style', () => {
+  const styleTiles = () => [...document.querySelectorAll('button[aria-pressed]')].filter((b) => b.textContent?.includes('גיבור על') || b.textContent?.includes('קומיקס'));
+  const pressedStyle = () => styleTiles().find((b) => b.getAttribute('aria-pressed') === 'true')?.textContent ?? '';
+
+  it('"גיבור על" is the first style tile and a new hero starts with it', async () => {
+    open({ ...kikiDraft({ name: '' }), artStyle: undefined } as unknown as HeroDraft); // no style yet, like a new hero
+    await toNameStep();
+    expect(styleTiles()[0].textContent).toContain('גיבור על');
+    expect(pressedStyle()).toContain('גיבור על');
+  });
+
+  it('a hero being edited keeps its own style', async () => {
+    open(kikiDraft({ artStyle: 'comic' }));
+    await toNameStep();
+    expect(pressedStyle()).toContain('קומיקס');
+  });
+});
+
 describe('suggested names fit the name box', () => {
   it(`stay within ${MAX_HERO_NAME} characters, even with long animal names`, () => {
     const long = kikiDraft({ animals: [animal('crocodile'), animal('kangaroo')] });

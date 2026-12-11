@@ -17,7 +17,7 @@ export interface AnimalChoice {
   emoji: string;
 }
 
-/** Image art style – chosen by the child, default "comic". */
+/** Image art style – chosen by the child; a new hero starts as "epic" (גיבור על – the first tile, ART_STYLES[0]). */
 export type ArtStyle = 'comic' | 'pixar' | 'epic' | 'anime' | 'watercolor' | 'clay' | 'pixel' | 'crayon';
 
 /**

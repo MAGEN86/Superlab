@@ -51,7 +51,7 @@ export function Creator({ initial, onLaunch }: CreatorProps) {
   const [direction, setDirection] = useState(1);
   const [animals, setAnimals] = useState<AnimalSlots>(initial?.animals ?? [null, null]);
   const [fusionLayout, setFusionLayout] = useState<FusionLayout>(initial?.fusionLayout ?? 'top-bottom');
-  const [artStyle, setArtStyle] = useState<ArtStyle>(initial?.artStyle ?? 'comic');
+  const [artStyle, setArtStyle] = useState<ArtStyle>(initial?.artStyle ?? ART_STYLES[0].id); // a new hero starts as "גיבור על"
   const [name, setName] = useState(initial?.name ?? '');
   const [powers, setPowers] = useState<string[]>(initial?.powers ?? []);
   const [outfit, setOutfit] = useState<string[]>(initial?.outfit ?? []);

@@ -235,8 +235,8 @@ Tests live next to the code they test as `*.test.ts(x)`.
   or when the parent-settings "מצב הדגמה" toggle is on.
 - Every hero stores a `characterBible` (English). All image/video prompts are built from it so the
   character stays consistent across scenes.
-- Every image/video prompt ends with the hero's style anchor (`STYLE_ANCHORS` in `promptBuilder.ts`): `comic` (default),
-  `pixar` (the exact sentence from the ai-character-consistency skill) `epic`, `anime`, `watercolor`, `clay`, `pixel` or `crayon`. Tests lock the pixar sentence.
+- Every image/video prompt ends with the hero's style anchor (`STYLE_ANCHORS` in `promptBuilder.ts`): `epic` (the creator's default – first tile), `comic`,
+  `pixar` (the exact sentence from the ai-character-consistency skill), `anime`, `watercolor`, `clay`, `pixel` or `crayon`. Tests lock the pixar sentence.
 - Exception: coloring-page prompts (`buildColoringPrompt`) end with `COLORING_PAGE_ANCHOR` (black & white
   line art) instead of the color style anchor.
 - Empty hero name → plain `defaultHeroName` ("תוכי-צבי"), never a blended made-up word. "הצע לי שם" uses whole animal names.
@@ -310,7 +310,7 @@ Tests live next to the code they test as `*.test.ts(x)`.
   head/arms/wings/upper torso, animal 2 gives a four-legged centaur-like lower body – the look of all samples),
   `bottom-top` (swapped), or `free` (AI decides). The chosen layout is written explicitly into the
   CharacterBible `visualSummary` so the body plan never drifts between scenes/videos.
-- **Art style = the child's choice** (`artStyle` on the hero), default **comic**:
+- **Art style = the child's choice** (`artStyle` on the hero), default **epic** ("גיבור על", the first tile – the owner's decision, Dec 2026; it was comic before):
   - `comic` – bold-outline colorful comic/cartoon, saturated rainbow colors, neon city glow, sparks (like "KIKI").
   - `pixar` – the skill's fixed 3D Pixar anchor sentence.
   - `epic` – cinematic semi-realistic hero art, but kept bright & friendly (never dark/grim).
