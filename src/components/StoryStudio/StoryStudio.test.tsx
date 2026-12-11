@@ -24,6 +24,22 @@ vi.mock('../../services/speechService', async (original) => ({
 
 const { StoryStudio } = await import('./StoryStudio');
 
+/*
+ * Plain DOM lookup for the busiest test: getByRole(…, { name }) works out the accessible name of every tile button on
+ * the form on each call – ~1.5 s for this test alone, past the 5 s limit when the whole suite runs in parallel.
+ */
+function buttonNamed(name: string | RegExp, pressed?: boolean): HTMLButtonElement {
+  const matches = (text: string | null | undefined) =>
+    text != null && (typeof name === 'string' ? text.trim() === name : name.test(text));
+  const found = [...document.querySelectorAll('button')].find(
+    (b) =>
+      (matches(b.getAttribute('aria-label')) || (!b.hasAttribute('aria-label') && matches(b.textContent))) &&
+      (pressed === undefined || b.getAttribute('aria-pressed') === String(pressed)),
+  );
+  if (!found) throw new Error(`no button ${String(name)}`);
+  return found;
+}
+
 describe('StoryStudio – bring a friend', () => {
   it('picks another gallery hero (folded, optional) and sends it to the story writer', async () => {
     const hero = await generateHero(kikiDraft(), { mockDelayMs: 0, provider: null });
@@ -33,7 +49,7 @@ describe('StoryStudio – bring a friend', () => {
     generateStory.mockRejectedValue(new Error('stop here'));
 
     render(<StoryStudio hero={hero} onBack={() => {}} />);
-    fireEvent.click(screen.getByRole('button', { name: /להביא חבר לסיפור/ }));
+    fireEvent.click(buttonNamed(/להביא חבר לסיפור/));
     // the hero itself is not offered as its own friend
     const choices = screen.getAllByRole('button', { pressed: false }).filter((b) => b.querySelector('img'));
     expect(choices.map((b) => b.textContent)).toEqual(['בובו']);
@@ -41,15 +57,15 @@ describe('StoryStudio – bring a friend', () => {
     expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('קיקי ובובו');
     // only the chosen friend stays; tapping it opens the list again
     expect(document.querySelectorAll('img')).toHaveLength(1);
-    fireEvent.click(screen.getByRole('button', { name: /בובו – לחצו כדי להחליף/ }));
-    expect(screen.getByRole('button', { name: 'בובו', pressed: true })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'בובו', pressed: true })); // tap again = no friend
+    fireEvent.click(buttonNamed(/בובו – לחצו כדי להחליף/));
+    expect(buttonNamed('בובו', true)).toBeInTheDocument();
+    fireEvent.click(buttonNamed('בובו', true)); // tap again = no friend
     expect(screen.getByRole('heading', { level: 2 })).not.toHaveTextContent('בובו');
-    expect(screen.getByRole('button', { name: /להביא חבר לסיפור/ })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /להביא חבר לסיפור/ }));
-    fireEvent.click(screen.getByRole('button', { name: 'בובו' }));
+    expect(buttonNamed(/להביא חבר לסיפור/)).toBeInTheDocument();
+    fireEvent.click(buttonNamed(/להביא חבר לסיפור/));
+    fireEvent.click(buttonNamed('בובו'));
 
-    fireEvent.click(screen.getByRole('button', { name: /צרו את הספר/ }));
+    fireEvent.click(buttonNamed(/צרו את הספר/));
     await screen.findByText(/הסיפור התבלבל/);
     expect(generateStory.mock.calls[0][2]).toMatchObject({ friend: { id: friend.id } });
   });

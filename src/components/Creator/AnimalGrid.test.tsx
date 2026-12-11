@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render } from '@testing-library/react';
 import { useState } from 'react';
 import { describe, expect, it } from 'vitest';
 import type { FusionLayout } from '../../types/hero';
@@ -15,8 +15,19 @@ function Grid() {
   );
 }
 
-const tap = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
-const slots = () => screen.getByRole('status').textContent;
+/*
+ * Plain DOM lookups on purpose: getByRole(…, { name }) works out the accessible name of every one of the ~60 animal
+ * buttons on each call – ~1.5 s for one test alone, and past the 5 s test limit when the whole suite runs in parallel.
+ */
+const buttons = () => [...document.querySelectorAll('button')];
+/** A button by its aria-label, or an animal tile by the animal's name. */
+const button = (name: string) => {
+  const found = buttons().find((b) => b.getAttribute('aria-label') === name || b.querySelector('span:nth-of-type(2)')?.textContent === name);
+  if (!found) throw new Error(`no button "${name}"`);
+  return found;
+};
+const tap = (name: string) => fireEvent.click(button(name));
+const slots = () => document.querySelector('output')?.textContent;
 
 describe('AnimalGrid – which flask a tapped animal goes into', () => {
   it('fills flask 1, then flask 2, then replaces them in turn (the older pick)', () => {
@@ -49,10 +60,10 @@ describe('AnimalGrid – which flask a tapped animal goes into', () => {
 describe('AnimalGrid – head / body', () => {
   it('shows which flask is the head and which the body before any animal is chosen, and ⇄ swaps them', () => {
     render(<Grid />);
-    expect(screen.getByRole('button', { name: 'חיה 1 – עוד לא נבחרה (ראש)' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'חיה 2 – עוד לא נבחרה (גוף)' })).toBeInTheDocument();
+    expect(button('חיה 1 – עוד לא נבחרה (ראש)')).toBeInTheDocument();
+    expect(button('חיה 2 – עוד לא נבחרה (גוף)')).toBeInTheDocument();
     tap('להחליף בין הראש לגוף');
-    expect(screen.getByRole('button', { name: 'חיה 1 – עוד לא נבחרה (גוף)' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'חיה 2 – עוד לא נבחרה (ראש)' })).toBeInTheDocument();
+    expect(button('חיה 1 – עוד לא נבחרה (גוף)')).toBeInTheDocument();
+    expect(button('חיה 2 – עוד לא נבחרה (ראש)')).toBeInTheDocument();
   });
 });

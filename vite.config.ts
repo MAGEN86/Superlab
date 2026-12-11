@@ -75,6 +75,9 @@ export default defineConfig(({ mode }) => {
       setupFiles: ['./src/test/setup.ts'],
       include: ['src/**/*.test.{ts,tsx}', 'api/_tests/**/*.test.ts'],
       passWithNoTests: true,
+      // The UI tests (big tile grids in jsdom) take ~1 s alone but several times that when the whole suite runs in
+      // parallel – the default 5 s limit failed one now and then. A real hang still fails, just later.
+      testTimeout: 15_000,
       // Never let a real .env.local key reach unit tests: no live API calls, no cost.
       env: {
         VITE_AI_PROVIDER: '',
