@@ -38,10 +38,41 @@ export const WINGED_IDS: ReadonlySet<string> = new Set([
   'eagle', 'parrot', 'owl', 'dragon', 'bee', 'butterfly', 'bat', 'peacock', 'flamingo', 'ladybug', 'duck', 'swan', 'rooster',
 ]);
 
-/** Body animals whose tail is part of the look (an upright hero keeps it). */
-const TAILED_IDS: ReadonlySet<string> = new Set([
-  'kangaroo', 'monkey', 'squirrel', 'beaver', 'raccoon', 'otter', 'dinosaur', 'peacock', 'rooster', 'mouse',
-]);
+/**
+ * What makes an upright hero's BODY animal recognizable (legs, feet, tail, belly, wings…). Without it the model draws
+ * the head animal with a plain body (a lion+kangaroo came out as just a lion). A test checks every legs2 animal has one.
+ */
+export const UPRIGHT_BODY_TRAITS: Readonly<Record<string, string>> = {
+  bear: 'a big round furry bear belly, thick bear legs and huge padded bear paws as feet',
+  panda: 'a round black-and-white panda body with a white belly, short black panda legs and fluffy black panda paws as feet',
+  koala: 'a chubby grey koala body, fluffy grey fur and soft koala paws as feet',
+  raccoon: 'a grey raccoon body and a big fluffy ringed black-and-grey raccoon tail',
+  squirrel: 'a small reddish-brown squirrel body and a huge bushy curled squirrel tail',
+  mouse: 'a small grey mouse body, little pink mouse feet and a long thin pink mouse tail',
+  hamster: 'a round fluffy golden hamster body and tiny pink hamster feet',
+  rabbit: 'a fluffy rabbit body, long rabbit feet and a round cotton-ball rabbit tail',
+  kangaroo: 'big powerful kangaroo hind legs with long kangaroo feet, a kangaroo pouch on the belly and a thick long kangaroo tail',
+  monkey: 'a brown monkey body, monkey feet that can grab, and a long curly monkey tail',
+  gorilla: 'a huge broad black gorilla body with a silver back and short strong gorilla legs',
+  beaver: 'a brown beaver body, webbed beaver feet and a big flat paddle-shaped beaver tail',
+  otter: 'a sleek brown otter body, webbed otter feet and a long thick otter tail',
+  frog: 'a green frog body with a pale belly and long bent frog legs with big webbed frog feet',
+  sloth: 'a shaggy brown sloth body with long sloth limbs and long curved sloth claws',
+  eagle: 'a feathered brown eagle body, yellow eagle legs with big talons and white eagle tail feathers',
+  parrot: 'a bright feathered parrot body, grey parrot feet and long colorful parrot tail feathers',
+  owl: 'a round fluffy feathered owl body, feathery owl legs with little talons',
+  penguin: 'a round black-and-white penguin body with a white belly and orange webbed penguin feet',
+  flamingo: 'a pink feathered flamingo body and very long thin pink flamingo legs',
+  peacock: 'a blue feathered peacock body and a huge open fan of shimmering peacock tail feathers',
+  rooster: 'a feathered rooster body, yellow rooster legs and a tall arched tail of shiny rooster feathers',
+  duck: 'a feathered duck body and orange webbed duck feet',
+  swan: 'a white feathered swan body and black webbed swan feet',
+  dinosaur: 'big powerful green T-rex legs with three-toed dinosaur feet and a long thick dinosaur tail',
+  bee: 'a round striped yellow-and-black bee body with a fuzzy bee belly and thin bee legs',
+  ladybug: 'a round red ladybug shell with black spots on the back and little black ladybug legs',
+  butterfly: 'a slim butterfly body with thin butterfly legs',
+  bat: 'a furry dark bat body and little clawed bat feet',
+};
 
 export const bodyKindOf = (animal: AnimalChoice): BodyKind => ANIMAL_BODY[animal.id] ?? 'legs2';
 
@@ -69,8 +100,8 @@ export function bodyPlanSentence(headAnimal: AnimalChoice, head: string, bodyAni
       return `A heroic cartoon hybrid with the head, arms${headWings ? ', big colorful wings' : ''} and upper torso of a ${head}, rising out of the soft body and big spiral shell of a ${body}, gliding along instead of walking. ${end}`;
     case 'legs2': {
       const wings = headWings || bodyWings ? `, with big colorful ${bodyWings ? `${body} ` : ''}wings on the back` : '';
-      const tail = TAILED_IDS.has(bodyAnimal.id) ? ', tail' : '';
-      return `A heroic cartoon hybrid that stands upright on two legs like a superhero: the head, face and arms of a ${head}, and the body, legs, feet${tail} and markings of a ${body}${wings}. ${end}`;
+      const traits = UPRIGHT_BODY_TRAITS[bodyAnimal.id] ?? `the body, legs, feet and markings of a ${body}`;
+      return `A heroic cartoon hybrid that stands upright on two legs like a superhero, clearly half ${head} and half ${body}: the head, face and arms of a ${head}, and below the shoulders ${traits}${wings}. ${end}`;
     }
   }
 }

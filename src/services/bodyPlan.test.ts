@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ANIMALS } from '../data/options';
 import { animal } from '../test/fixtures';
 import { kikiDraft } from '../test/fixtures';
-import { ANIMAL_BODY, bodyKindOf } from './bodyPlan';
+import { ANIMAL_BODY, bodyKindOf, UPRIGHT_BODY_TRAITS } from './bodyPlan';
 import { buildCharacterBible } from './promptBuilder';
 
 const summary = (head: string, body: string) => buildCharacterBible(kikiDraft({ animals: [animal(head), animal(body)] })).visualSummary;
@@ -12,6 +12,11 @@ describe('body plan follows the body animal', () => {
     expect(ANIMALS.filter((a) => !ANIMAL_BODY[a.id]).map((a) => a.id)).toEqual([]);
   });
 
+  it('every upright body animal has the traits that make it recognizable', () => {
+    const upright = Object.entries(ANIMAL_BODY).filter(([, kind]) => kind === 'legs2').map(([id]) => id);
+    expect(upright.filter((id) => !UPRIGHT_BODY_TRAITS[id])).toEqual([]);
+  });
+
   it('four legs → centaur', () => {
     expect(summary('eagle', 'lion')).toContain('joined centaur-style onto the athletic four-legged lower body of a lion');
   });
@@ -19,7 +24,9 @@ describe('body plan follows the body animal', () => {
   it('an animal that stands up → upright hero (no centaur)', () => {
     const s = summary('lion', 'kangaroo');
     expect(s).toContain('stands upright on two legs');
-    expect(s).toContain('body, legs, feet, tail and markings of a kangaroo');
+    expect(s).toContain('clearly half lion and half kangaroo');
+    expect(s).toContain('kangaroo hind legs');
+    expect(s).toContain('kangaroo tail');
     expect(s).not.toContain('centaur');
     expect(summary('lion', 'eagle')).toContain('eagle wings on the back');
   });
