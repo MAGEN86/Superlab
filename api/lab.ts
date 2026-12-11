@@ -19,7 +19,7 @@ import { createHash, createHmac, createSign, timingSafeEqual } from 'node:crypto
  *  POST /api/lab?action=hero-created                 → Telegram photo of a new hero to the owner (approved users,
  *                                                      rate-limited; the owner's own heroes are not reported)
  *  POST /api/lab?action=story-created                → the same for a new book: title, heroes, pages + a page picture
- *  POST /api/lab?action=request-credits              → "I need more credits": Telegram to the owner with +5 / +14 / +30
+ *  POST /api/lab?action=request-credits              → "I need more credits": Telegram to the owner with +5 / +10 / +20
  *                                                      buttons (once an hour per user)
  *  GET  /api/lab?action=grant-credits&user&amount&t&sig → the owner's Telegram button (signed, works once per request)
  *  POST /api/lab?action=purchase {productId, purchaseToken} → 🛒 a Google Play credit purchase (the Play app): verified
@@ -37,7 +37,7 @@ import { createHash, createHmac, createSign, timingSafeEqual } from 'node:crypto
  *
  * CREDITS: every AI picture costs `config.credits.perImage` credits (a coloring page is free – isColoringRequest), taken on the server BEFORE the picture is drawn
  * (atomic `spend_credits`) and given back if drawing fails. Text and read-aloud are free. Not enough → 402.
- * OWNER GRANTS (admin page add / set up, Telegram +5 / +14 / +30) are also noted as an unseen gift on the profile
+ * OWNER GRANTS (admin page add / set up, Telegram +5 / +10 / +20) are also noted as an unseen gift on the profile
  * (`note_credit_gift`); config / credits return it as `gift` and the app shows "🎉 קיבלתם N קרדיטים!" once, then calls
  * credit-gift-seen. The welcome gift and refunds of failed pictures are NOT gifts.
  *
@@ -292,8 +292,10 @@ export function creditSignature(userId: string, amount: number, requestedAt: num
   return createHmac('sha256', secret).update(`credits:${userId}:${amount}:${requestedAt}`).digest('hex');
 }
 
-/** The amounts the owner can add with one tap (5 = a book of 5 pages, 14 = two books, 30 = a lot). */
-export const CREDIT_BUTTONS = [5, 14, 30] as const;
+/** The amounts the owner can add with one tap (the owner's choice, Dec 2026: 5 / 10 / 20). */
+export const CREDIT_BUTTONS = [5, 10, 20] as const;
+/** Amounts of the older buttons (+14 / +30) – messages already in Telegram keep working (still once per request). */
+const OLD_CREDIT_BUTTONS = [14, 30] as const;
 const CREDIT_REQUEST_EVERY_MS = 60 * 60_000;
 
 /* ---------- app config (admin page: content + settings) ---------- */
@@ -1280,7 +1282,7 @@ async function grantCredits(request: Request, env: LabEnv, deps: LabDeps): Promi
     userId &&
     env.APPROVE_SECRET &&
     authReady(env) &&
-    (CREDIT_BUTTONS as readonly number[]).includes(amount) &&
+    ([...CREDIT_BUTTONS, ...OLD_CREDIT_BUTTONS] as readonly number[]).includes(amount) &&
     Number.isFinite(t) &&
     safeEqual(sig, creditSignature(userId, amount, t, env.APPROVE_SECRET));
   if (!valid) return html(403, '⛔ קישור לא תקין', 'אפשר להוסיף קרדיטים רק מהכפתור בהודעת הטלגרם.');

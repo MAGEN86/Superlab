@@ -627,42 +627,51 @@ describe('lab server – asking the owner for more credits', () => {
     db.profiles['kid-1'].credits = 0;
   });
 
-  it('sends ONE Telegram message with +5 / +14 / +30 buttons; asking again within the hour does not spam', async () => {
+  it('sends ONE Telegram message with +5 / +10 / +20 buttons; asking again within the hour does not spam', async () => {
     expect(await (await ask()).json()).toEqual({ sent: true });
     expect(db.telegram).toHaveLength(1);
     expect(db.telegram[0].text).toContain('Noa');
     expect(db.telegram[0].urls).toHaveLength(3);
-    expect(db.telegram[0].urls[1]).toContain('amount=14');
+    expect(db.telegram[0].urls[1]).toContain('amount=10');
     expect(await (await ask()).json()).toEqual({ sent: false, alreadyAsked: true });
     expect(db.telegram).toHaveLength(1);
   });
 
   it('a button adds the credits once; a second tap or a forged link adds nothing', async () => {
     await ask();
-    const plus14 = db.telegram[0].urls[1];
-    const first = await open(plus14);
+    const plus10 = db.telegram[0].urls[1];
+    const first = await open(plus10);
     expect(first.status).toBe(200);
-    expect(await first.text()).toContain('14');
-    expect(db.profiles['kid-1'].credits).toBe(14);
-    expect(db.profiles['kid-1'].credit_gift).toBe(14); // the kid sees "🎉 קיבלתם 14 קרדיטים!" next time
-    await open(plus14); // second tap
+    expect(await first.text()).toContain('10');
+    expect(db.profiles['kid-1'].credits).toBe(10);
+    expect(db.profiles['kid-1'].credit_gift).toBe(10); // the kid sees "🎉 קיבלתם 10 קרדיטים!" next time
+    await open(plus10); // second tap
     await open(db.telegram[0].urls[2]); // another button of the same request
-    expect(db.profiles['kid-1'].credits).toBe(14);
+    expect(db.profiles['kid-1'].credits).toBe(10);
     const t = Date.now();
     const forged = await open(`https://lab.test/api/lab?action=grant-credits&user=kid-1&amount=30&t=${t}&sig=${creditSignature('kid-1', 30, t, 'wrong-secret')}`);
     expect(forged.status).toBe(403);
     const oddAmount = await open(`https://lab.test/api/lab?action=grant-credits&user=kid-1&amount=999&t=${t}&sig=${creditSignature('kid-1', 999, t, 'approve-secret')}`);
     expect(oddAmount.status).toBe(403);
+    expect(db.profiles['kid-1'].credits).toBe(10);
+  });
+
+  it('an older +14 button already sent in Telegram still works (once)', async () => {
+    await ask();
+    const t = Number(new URL(db.telegram[0].urls[0]).searchParams.get('t'));
+    const old = `https://lab.test/api/lab?action=grant-credits&user=kid-1&amount=14&t=${t}&sig=${creditSignature('kid-1', 14, t, 'approve-secret')}`;
+    expect((await open(old)).status).toBe(200);
+    await open(old);
     expect(db.profiles['kid-1'].credits).toBe(14);
   });
 
   it('two taps arriving at the same moment (Telegram opening the link twice) still add the credits only once', async () => {
     await ask();
-    const plus14 = db.telegram[0].urls[1];
-    const pages = await Promise.all([open(plus14), open(plus14), open(plus14)]);
-    expect(db.profiles['kid-1'].credits).toBe(14);
-    expect(db.profiles['kid-1'].credit_gift).toBe(14);
-    expect(db.activity.filter((a) => a.kind === 'credits' && a.detail?.startsWith('+14'))).toHaveLength(1);
+    const plus10 = db.telegram[0].urls[1];
+    const pages = await Promise.all([open(plus10), open(plus10), open(plus10)]);
+    expect(db.profiles['kid-1'].credits).toBe(10);
+    expect(db.profiles['kid-1'].credit_gift).toBe(10);
+    expect(db.activity.filter((a) => a.kind === 'credits' && a.detail?.startsWith('+10'))).toHaveLength(1);
     const texts = await Promise.all(pages.map((p) => p.text()));
     expect(texts.filter((t) => t.includes('נוספו קרדיטים'))).toHaveLength(1);
     expect(texts.filter((t) => t.includes('כבר טופל'))).toHaveLength(2);

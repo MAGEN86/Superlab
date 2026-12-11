@@ -174,6 +174,8 @@ src/
   hooks/                 useHeroes (storage-backed state), useSpeech (he-IL TTS)
   components/
     ui/                  Shared kid-UI primitives (Button3D, Chip, StarRating, Loader…)
+                         ConfirmBubble: a small "are you sure?" speech bubble above the tapped buttons (gallery 🗑️ delete,
+                         every admin credit change); ConfirmDialog = the full-screen version (redraw / edit)
                          LabLoader (hero wait: spinning animals + 🧪 + messages; `expectedMs` adds a neon tube filling BY TIME –
                          tubeProgress.ts eases toward 92%, never full before the hero is in; no "ready" text, the intro movie follows;
                          a book passes `steps` = write + every page + voice, each a real share of the tube, BOOK_STEP_MS per step)
@@ -268,7 +270,7 @@ Tests live next to the code they test as `*.test.ts(x)`.
   shows prices (`CreditCost`) and the balance (`CreditBalance`), never turns a 402 into a mock hero. New users get
   `signupGift` (default 5) once (`grant_welcome`). The owner changes anyone's credits (own too) on the admin page.
   "🙋 לבקש עוד קרדיטים" (`RequestCreditsButton`: in `NoCreditsNotice` and the header balance) → `request-credits` →
-  Telegram to the owner with +5 / +14 / +30 buttons (`grant-credits`, HMAC-signed, valid once per request: an atomic
+  Telegram to the owner with +5 / +10 / +20 buttons (`grant-credits`, HMAC-signed, valid once per request: an atomic
   claim (PATCH only while `credit_request_at` still holds the request time) – a double-loaded link never adds twice) via
   `profiles.credit_request_at`; at most one request an hour.
   BUYING CREDITS (Google Play Billing, only inside the Play app – TWA v4+): packs `src/data/creditPacks.ts` = `CREDIT_PACKS` in

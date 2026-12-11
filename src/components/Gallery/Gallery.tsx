@@ -1,11 +1,12 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { Trash2 } from 'lucide-react';
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { useAppConfig } from '../../hooks/useAppConfig';
 import { downloadHeroImage } from '../../services/download';
 import type { Hero } from '../../types/hero';
 import { DownloadButton } from '../ui/DownloadButton';
 import { Button3D } from '../ui/Button3D';
+import { ConfirmBubble } from '../ui/ConfirmBubble';
 import { useLang, useT } from '../../hooks/useLang';
 import { animalName } from '../../i18n/options';
 
@@ -17,12 +18,13 @@ interface GalleryProps {
   onCreate: () => void;
 }
 
-/** Grid of saved heroes with open / adventure / two-step delete. */
+/** Grid of saved heroes with open / adventure / delete (a speech bubble asks "are you sure?" first). */
 export function Gallery({ heroes, onOpen, onAdventure, onDelete, onCreate }: GalleryProps) {
   const t = useT();
   const lang = useLang();
   const { features } = useAppConfig();
   const [confirmId, setConfirmId] = useState<string | null>(null);
+  const closeConfirm = useCallback(() => setConfirmId(null), []);
 
   if (heroes.length === 0) {
     return (
@@ -69,32 +71,35 @@ export function Gallery({ heroes, onOpen, onAdventure, onDelete, onCreate }: Gal
               <p className="truncate text-center text-xs font-bold min-[400px]:text-sm sm:text-lg">
                 {hero.animals[0].emoji} {animalName(hero.animals[0], lang)} ➕ {hero.animals[1].emoji} {animalName(hero.animals[1], lang)}
               </p>
-              <div className="flex flex-wrap gap-2 sm:flex-nowrap">
+              <ConfirmBubble
+                open={confirmId === hero.id}
+                question={t('gallery.deleteQuestion', { name: hero.name })}
+                confirmLabel={t('gallery.deleteYes')}
+                cancelLabel={t('common.cancel')}
+                onConfirm={() => {
+                  setConfirmId(null);
+                  onDelete(hero);
+                }}
+                onCancel={closeConfirm}
+                tail="end"
+                className="flex flex-wrap gap-2 sm:flex-nowrap"
+              >
                 {features.story && (
                   <Button3D variant="pink" onClick={() => onAdventure(hero)} className="basis-full px-2 sm:flex-1 sm:basis-auto">
                     {t('gallery.story')}
                   </Button3D>
                 )}
                 <DownloadButton label={t('common.download')} compact className="flex-1 px-2 sm:flex-none sm:px-5" onDownload={() => downloadHeroImage(hero)} />
-                {confirmId === hero.id ? (
-                  <Button3D
-                    variant="orange"
-                    onClick={() => {
-                      onDelete(hero);
-                      setConfirmId(null);
-                    }}
-                    onBlur={() => setConfirmId(null)}
-                    aria-label={t('gallery.sureDelete', { name: hero.name })}
-                    className="flex-1 px-2 sm:flex-none sm:px-5"
-                  >
-                    {t('common.sure')}
-                  </Button3D>
-                ) : (
-                  <Button3D variant="white" onClick={() => setConfirmId(hero.id)} aria-label={t('gallery.delete', { name: hero.name })} className="flex-1 px-2 sm:flex-none sm:px-5">
-                    <Trash2 className="size-6" aria-hidden />
-                  </Button3D>
-                )}
-              </div>
+                <Button3D
+                  variant="white"
+                  onClick={() => setConfirmId(confirmId === hero.id ? null : hero.id)}
+                  aria-label={t('gallery.delete', { name: hero.name })}
+                  aria-expanded={confirmId === hero.id}
+                  className="flex-1 px-2 sm:flex-none sm:px-5"
+                >
+                  <Trash2 className="size-6" aria-hidden />
+                </Button3D>
+              </ConfirmBubble>
             </motion.li>
           ))}
         </AnimatePresence>
