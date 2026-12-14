@@ -148,14 +148,18 @@ src/
                          for a key still drawing waits up to 45 s). kept-done deletes them after saving; older than a day are
                          deleted too. No table → works as before. screenHold.ts: while a hero / book is made the phone's
                          back button stays on the loader ("⏳ עוד רגע!") – a guard history entry, App asks handleGuardPop() first.
-    profile.ts           "🧑‍🔬 הפרופיל שלי" (ui/ProfileDialog – from the home greeting pill and the account menu): a NICKNAME (🎲
+    profile.ts           "🧑‍🔬 הפרופיל שלי" (ui/ProfileDialog – from the account menu only; no greeting line on the home screen – the owner's decision): a NICKNAME (🎲
                          suggests one; cleanProfileName refuses rude / violent words), a PICTURE = a lab emoji only (PROFILE_EMOJIS –
                          the owner's decision: no heroes, never an uploaded photo; Google's photo shows until one is picked), girl / boy / either, age
                          4-6 / 7-9 / 10+. Stored per user (storage `profile`, types/profile.ts) + cloud table `lab_profiles` (newer
-                         copy wins). Used by: the owl's home greeting (gendered Hebrew), the header picture + name, the book cover
+                         copy wins). Used by: the header picture + name, the book cover
                          "✍️ מאת …" (`Story.author`, screen + PDF), and the book writer: `reader` {age, gender} + STORY_READER_RULE
                          (reading level / Hebrew forms) – only when set, so no profile = the exact old instructions. The nickname is
                          never sent to the AI.
+    certificate.ts       🏅 "התעודה שלי" (account menu → ui/CertificateDialog): an A4 landscape lab certificate on a canvas – the
+                         nickname + emoji, gendered Hebrew title / text (certificateText, pure + tested), heroes / books counts, the 3
+                         newest heroes, the date, פרופסור ינשופי's signature, a gold seal. Print / PDF download / share; APP language.
+                         Needs a nickname ("🧑‍🔬 לבחור כינוי" opens the profile). Free – no AI, no credits.
     parentGate.ts        PARENT GATE (Google Play Families): a multiplication question (4–9 × 4–9) before grown-up actions;
                          one right answer keeps it open 5 minutes (memory only). hooks/useParentGate → `ask(action)` + `gate`
                          (ui/ParentGate = the dialog with its own number pad). Guards: 🙋 credit requests, sign-out, privacy

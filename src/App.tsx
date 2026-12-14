@@ -13,6 +13,7 @@ import { CreditBalance, NoCreditsNotice } from './components/ui/CreditCost';
 import { CreditGiftNotice } from './components/ui/CreditGift';
 import { LabLoader } from './components/ui/LabLoader';
 import { ProfileDialog } from './components/ui/ProfileDialog';
+import { CertificateDialog } from './components/ui/CertificateDialog';
 import { SecretLabBackdrop } from './components/ui/SecretLab';
 import { useAppConfig } from './hooks/useAppConfig';
 import { useHeroes } from './hooks/useHeroes';
@@ -79,6 +80,7 @@ export default function App({ account }: AppProps = {}) {
   const { heroes, save, remove } = useHeroes();
   const { profile, save: saveProfile } = useProfile();
   const [profileOpen, setProfileOpen] = useState(false);
+  const [certificateOpen, setCertificateOpen] = useState(false);
   const [view, setView] = useState<View>({ name: 'home' });
   // Screens go into the browser history, so the phone's back button (and the "back" arrows) return to the
   // previous screen instead of leaving the lab. The views themselves stay in memory (they hold heroes).
@@ -251,6 +253,17 @@ export default function App({ account }: AppProps = {}) {
         {profileOpen && (
           <ProfileDialog profile={profile} photoUrl={account?.user.avatarUrl} onSave={saveProfile} onClose={() => setProfileOpen(false)} />
         )}
+        {certificateOpen && (
+          <CertificateDialog
+            profile={profile}
+            heroes={heroes}
+            onPickName={() => {
+              setCertificateOpen(false);
+              setProfileOpen(true);
+            }}
+            onClose={() => setCertificateOpen(false)}
+          />
+        )}
       </AnimatePresence>
       {(view.name === 'create' || view.name === 'home') && <SecretLabBackdrop />}
       <header ref={headerRef} className="sticky top-0 z-40 border-b-[3px] pt-[env(safe-area-inset-top)] border-lab-neon/60 bg-lab-night/95 text-white shadow-[0_4px_24px_rgb(34_211_238_/_0.25)] backdrop-blur">
@@ -312,6 +325,7 @@ export default function App({ account }: AppProps = {}) {
                 user={account.user}
                 profile={profile}
                 onProfile={() => setProfileOpen(true)}
+                onCertificate={() => setCertificateOpen(true)}
                 onSignOut={account.onSignOut}
                 sounds={settings.sounds}
                 onToggleSounds={() => updateSettings({ sounds: !settings.sounds })}
@@ -357,9 +371,6 @@ export default function App({ account }: AppProps = {}) {
             onLab={() => go({ name: 'create' })}
             onGallery={() => go({ name: 'gallery' })}
             onStories={features.story ? () => go({ name: 'stories' }) : undefined}
-            profile={profile}
-            photoUrl={account?.user.avatarUrl}
-            onProfile={() => setProfileOpen(true)}
           />
         )}
 

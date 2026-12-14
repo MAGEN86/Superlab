@@ -17,6 +17,8 @@ interface AccountChipProps {
   /** "הפרופיל שלי": the child's nickname and picture replace Google's in the header. */
   profile?: KidProfile;
   onProfile?: () => void;
+  /** 🏅 "התעודה שלי" (a printable lab certificate). */
+  onCertificate?: () => void;
   /** Phones: sound and the admin page live in this menu, so the header stays one row on narrow screens. */
   sounds: boolean;
   onToggleSounds: () => void;
@@ -30,7 +32,7 @@ interface AccountChipProps {
  * screen – privacy policy, account deletion and sign-out live here (grown-up things, out of the kids' way).
  * Phones also get sound, the language and the admin page in the menu (bigger screens have their own header buttons for those).
  */
-export function AccountChip({ user, onSignOut, profile = {}, onProfile, sounds, onToggleSounds, onAdmin, canDelete = true }: AccountChipProps) {
+export function AccountChip({ user, onSignOut, profile = {}, onProfile, onCertificate, sounds, onToggleSounds, onAdmin, canDelete = true }: AccountChipProps) {
   const [menu, setMenu] = useState(false);
   const [asking, setAsking] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -99,6 +101,22 @@ export function AccountChip({ user, onSignOut, profile = {}, onProfile, sounds, 
                     🧑‍🔬
                   </span>
                   {t('account.profile')}
+                </button>
+              )}
+              {onCertificate && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setMenu(false);
+                    onCertificate();
+                  }}
+                  className={item}
+                >
+                  <span className="w-6 text-center text-2xl" aria-hidden>
+                    🏅
+                  </span>
+                  {t('account.certificate')}
                 </button>
               )}
               {/* Phones only – bigger screens have header buttons for sound and the admin page. */}
