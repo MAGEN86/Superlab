@@ -323,8 +323,8 @@ Tests live next to the code they test as `*.test.ts(x)`.
   BUYING CREDITS (Google Play Billing, only inside the Play app – TWA v4+): packs `src/data/creditPacks.ts` = `CREDIT_PACKS` in
   api/lab.ts (credits_5 / 12 / 25 / 50, a test keeps them equal; prices come from Google). services/billing.ts: Digital Goods API
   + Payment Request (`https://play.google.com/billing`); `canBuyCredits()` = inside the TWA AND config `billing` (the server has
-  `GOOGLE_PLAY_SERVICE_ACCOUNT`). ui/BuyCredits ("🛒 לקנות קרדיטים", behind the PARENT GATE) sits before "🙋 לבקש" in
-  NoCreditsNotice and the balance popover. `purchase` action: verify the token with the Play Developer API (service-account
+  `GOOGLE_PLAY_SERVICE_ACCOUNT`). ui/BuyCredits ("🛒 לקנות קרדיטים", behind the PARENT GATE) REPLACES "🙋 לבקש" in
+  NoCreditsNotice and the balance popover (the owner's decision: the Play app = buy only; useCanBuy null while checking → neither). `purchase` action: verify the token with the Play Developer API (service-account
   JWT), `record_purchase` (table `purchases`, unique token → credits added ONCE; -2 = already), then acknowledge + consume;
   Telegram "🛒" (license-tester buys marked 🧪). AuthGate calls `restorePurchases()` after sign-in (a purchase whose server call
   was lost is granted then). Admin tab "🛒 קניות" (PurchasesPanel, `admin-purchases`; net ≈ price / 1.18 × 0.85). Setup: DEPLOY.md.
