@@ -85,8 +85,12 @@ export function PuzzleBoard({ hero }: { hero: Hero }) {
   const startPeek = (e: PointerEvent<HTMLButtonElement>) => {
     if (e.button > 0) return;
     // Keep the press on the button even if the finger slides a little – it ends only when the finger lifts.
-    e.currentTarget.setPointerCapture?.(e.pointerId);
     setPeek(true);
+    try {
+      e.currentTarget.setPointerCapture?.(e.pointerId);
+    } catch {
+      // No capture (an unknown pointer) – the peek still works, it just ends if the finger leaves the button.
+    }
   };
   const stopPeek = () => setPeek(false);
   const peekKey = (down: boolean) => (e: KeyboardEvent) => {
@@ -227,13 +231,8 @@ export function PuzzleBoard({ hero }: { hero: Hero }) {
         </motion.div>
       ) : (
         <div className="flex flex-wrap items-center justify-center gap-2">
-          <span className="rounded-2xl border-[3px] border-lab-ink bg-white px-3 py-2 text-base font-bold sm:text-lg">
-            <span aria-hidden>⭐</span> {t('puzzle.placed', { placed, total })}
-          </span>
-          <span className="rounded-2xl border-[3px] border-lab-ink bg-white px-3 py-2 text-base font-bold sm:text-lg">
-            <span aria-hidden>🔄</span> {t('puzzle.moves', { moves: game.moves })}
-          </span>
-          {/* Hold to peek: the full picture shows only while the button is held down. The label never changes and
+          {/* First in the row, so it is always in the top row of buttons (right under the board).
+              Hold to peek: the full picture shows only while the button is held down. The label never changes and
               the button doesn't scale, so nothing on the screen moves. */}
           <Button3D
             variant="sky"
@@ -253,6 +252,12 @@ export function PuzzleBoard({ hero }: { hero: Hero }) {
             <Eye className="size-6" aria-hidden />
             {t('puzzle.peek')}
           </Button3D>
+          <span className="rounded-2xl border-[3px] border-lab-ink bg-white px-3 py-2 text-base font-bold sm:text-lg">
+            <span aria-hidden>⭐</span> {t('puzzle.placed', { placed, total })}
+          </span>
+          <span className="rounded-2xl border-[3px] border-lab-ink bg-white px-3 py-2 text-base font-bold sm:text-lg">
+            <span aria-hidden>🔄</span> {t('puzzle.moves', { moves: game.moves })}
+          </span>
           <Button3D variant="white" onClick={() => start(game.level)}>
             <Shuffle className="size-6" aria-hidden />
             {t('puzzle.shuffle')}
