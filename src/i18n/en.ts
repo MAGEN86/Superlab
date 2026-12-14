@@ -145,7 +145,7 @@ export const en: Record<MessageKey, string> = {
   'share.busy': 'Preparing...',
   'share.downloaded': '⬇️ The picture was downloaded – attach it in WhatsApp',
   'share.failed': '😕 Sharing didn’t work. Try again.',
-  'share.heroText': '🦸 Meet {name} – {a} + {b}!\nThe superhero I invented in the Superhero Lab 🧪',
+  'share.heroText': '🦸 Meet {name}\n{a} + {b}!\nThe superhero I invented in the Superhero Lab 🧪',
   'share.coloringText': '🖍️ A coloring page of {name} – the superhero I invented in the Superhero Lab. Print it and color it!',
   'share.storyText': '📖 "{title}" – a book we wrote with {names} in the Superhero Lab ({pages} pages).',
   'share.storyFile': 'story',

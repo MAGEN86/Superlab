@@ -147,7 +147,7 @@ export const he = {
   'share.busy': 'מכינים...',
   'share.downloaded': '⬇️ התמונה ירדה – צרפו אותה בוואטסאפ',
   'share.failed': '😕 לא הצלחנו לשתף. נסו שוב.',
-  'share.heroText': '🦸 הכירו את {name} – {a} + {b}!\nגיבור-העל שהמצאתי במעבדת גיבורי-העל 🧪',
+  'share.heroText': '🦸 הכירו את {name}\n{a} + {b}!\nגיבור-העל שהמצאתי במעבדת גיבורי-העל 🧪',
   'share.coloringText': '🖍️ דף צביעה של {name} – גיבור-העל שהמצאתי במעבדת גיבורי-העל. להדפיס ולצבוע!',
   'share.storyText': '📖 "{title}" – ספר שכתבנו עם {names} במעבדת גיבורי-העל ({pages} עמודים).',
   'share.storyFile': 'סיפור',

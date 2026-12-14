@@ -77,7 +77,7 @@ describe('English AI content', () => {
       expect(heroShareText(hero, 'https://x')).toContain('הכירו את Kiki');
       setLang('en');
       const text = heroShareText(hero, 'https://x');
-      expect(text).toBe('🦸 Meet Kiki – 🦜 Parrot + 🦌 Deer!\nThe superhero I invented in the Superhero Lab 🧪\nhttps://x');
+      expect(text).toBe('🦸 Meet Kiki\n🦜 Parrot + 🦌 Deer!\nThe superhero I invented in the Superhero Lab 🧪\nhttps://x');
       expect(containsHebrew(coloringShareText(hero, ''))).toBe(false);
       const story = await generateStory(hero, { arena: 'space', tone: 'funny', pageCount: 3 }, { mockDelayMs: 0, provider: null, lang: 'en' });
       expect(storyShareText(story, hero, '')).toContain('(3 pages)');

@@ -17,7 +17,7 @@ describe('share messages', () => {
   it('hero: short – name, both animals, one line and the link (no long bio)', () => {
     const [x, y] = hero.animals;
     const text = heroShareText(hero, 'https://lab.test');
-    expect(text).toBe(`🦸 הכירו את קיקי – ${x.emoji} ${x.nameHe} + ${y.emoji} ${y.nameHe}!\nגיבור-העל שהמצאתי במעבדת גיבורי-העל 🧪\nhttps://lab.test`);
+    expect(text).toBe(`🦸 הכירו את קיקי\n${x.emoji} ${x.nameHe} + ${y.emoji} ${y.nameHe}!\nגיבור-העל שהמצאתי במעבדת גיבורי-העל 🧪\nhttps://lab.test`);
     expect(text).not.toContain('גיבורה מצחיקה');
   });
 
