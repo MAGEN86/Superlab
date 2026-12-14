@@ -158,7 +158,7 @@ src/
                          never sent to the AI.
     certificate.ts       🏅 "התעודה שלי" (account menu → ui/CertificateDialog): an A4 landscape lab certificate on a canvas – the
                          nickname + emoji, gendered Hebrew title / text (certificateText, pure + tested), heroes / books counts, the 3
-                         newest heroes, the date, פרופסור ינשופי's signature, a gold seal. Print / PDF download / share; APP language.
+                         newest heroes, the date, פרופסור ינשופי's signature, a gold seal. PDF download / share only (no print – the owner's decision); APP language.
                          Needs a nickname ("🧑‍🔬 לבחור כינוי" opens the profile). Free – no AI, no credits.
     parentGate.ts        PARENT GATE (Google Play Families): a multiplication question (4–9 × 4–9) before grown-up actions;
                          one right answer keeps it open 5 minutes (memory only). hooks/useParentGate → `ask(action)` + `gate`

@@ -79,7 +79,6 @@ export const en: Record<MessageKey, string> = {
   'cert.pickName': '🧑‍🔬 Pick a nickname',
   'cert.making': 'Making your certificate...',
   'cert.failed': 'Oops, the certificate didn’t work. Try again.',
-  'cert.print': '🖨️ Print',
   'cert.download': '⬇️ Download (PDF)',
   'cert.share': '📤 Share',
   'cert.shareText': '{name}’s certificate from the Superhero Lab 🏅',

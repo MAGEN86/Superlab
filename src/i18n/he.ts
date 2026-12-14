@@ -81,7 +81,6 @@ export const he = {
   'cert.pickName': '🧑‍🔬 לבחור כינוי',
   'cert.making': 'מכינים את התעודה...',
   'cert.failed': 'אוי, התעודה לא הצליחה. נסו שוב.',
-  'cert.print': '🖨️ הדפסה',
   'cert.download': '⬇️ הורדה (PDF)',
   'cert.share': '📤 שיתוף',
   'cert.shareText': 'התעודה של {name} ממעבדת גיבורי-העל 🏅',

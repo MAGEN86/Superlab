@@ -3,7 +3,6 @@ import { useEffect, useState } from 'react';
 import { useLang, useT } from '../../hooks/useLang';
 import { certificateImage, certificatePdf, certificateText, drawCertificate } from '../../services/certificate';
 import { safeFileName, saveFile } from '../../services/download';
-import { printImage } from '../../services/print';
 import { shareFiles } from '../../services/share';
 import { shareLink } from '../../services/source';
 import { playSound } from '../../services/sound';
@@ -21,7 +20,7 @@ interface CertificateDialogProps {
   onClose: () => void;
 }
 
-/** 🏅 "התעודה שלי": the certificate (services/certificate.ts) with print / PDF download / share. Free – no AI. */
+/** 🏅 "התעודה שלי": the certificate (services/certificate.ts) with PDF download / share. Free – no AI. */
 export function CertificateDialog({ profile, heroes, onPickName, onClose }: CertificateDialogProps) {
   const t = useT();
   const lang = useLang();
@@ -112,10 +111,7 @@ export function CertificateDialog({ profile, heroes, onPickName, onClose }: Cert
         ) : (
           <>
             <img src={image} alt={t('cert.alt', { name })} draggable={false} className="w-full rounded-2xl border-[3px] border-lab-ink/20 shadow-soft" />
-            <div className="grid w-full gap-2 sm:grid-cols-3">
-              <Button3D variant="yellow" disabled={busy} onClick={run(() => printImage(image, t('cert.alt', { name })))}>
-                {t('cert.print')}
-              </Button3D>
+            <div className="grid w-full gap-2 sm:grid-cols-2">
               <Button3D variant="sky" disabled={busy} onClick={run(async () => saveFile(await pdf(drawn!.canvas), `${fileBase}.pdf`))}>
                 {t('cert.download')}
               </Button3D>
