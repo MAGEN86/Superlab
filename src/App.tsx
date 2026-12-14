@@ -25,7 +25,7 @@ import { loadSettings, saveSettings, type AppSettings } from './services/storage
 import { useT } from './hooks/useLang';
 import { useParentGate } from './hooks/useParentGate';
 import { LanguageButton } from './components/ui/LanguageButton';
-import type { Hero, HeroDraft } from './types/hero';
+import type { Hero, HeroDraft, Story } from './types/hero';
 import { t as textNow } from './i18n';
 import { loadScreen } from './services/appUpdate';
 import { handleGuardPop, holdScreen } from './services/screenHold';
@@ -40,6 +40,7 @@ const HERO_EXPECTED_MS = 16_000;
 // Heavier screens load on demand (keeps the first load small).
 const ActivityStudio = lazy(loadScreen(() => import('./components/Activities/ActivityStudio').then((m) => ({ default: m.ActivityStudio }))));
 const AdventureHub = lazy(loadScreen(() => import('./components/AdventureHub').then((m) => ({ default: m.AdventureHub }))));
+const StoriesShelf = lazy(loadScreen(() => import('./components/StoriesShelf').then((m) => ({ default: m.StoriesShelf }))));
 const AdminPage = lazy(loadScreen(() => import('./components/Admin/AdminPage').then((m) => ({ default: m.AdminPage }))));
 
 const ScreenLoading = () => (
@@ -55,7 +56,10 @@ type View =
   | { name: 'create'; draft?: HeroDraft; heroId?: string }
   | { name: 'card'; hero: Hero }
   | { name: 'gallery' }
-  | { name: 'adventure'; hero: Hero }
+  /** `pick` = "who is the story's hero?" before a new story. */
+  | { name: 'stories'; pick?: boolean }
+  /** `story` = open that book right away; `direct` = the new-story form right away (both from "📚 my stories"). */
+  | { name: 'adventure'; hero: Hero; story?: Story; direct?: boolean }
   | { name: 'activity'; hero: Hero; kind: 'color' | 'puzzle' | 'maze' }
   | { name: 'admin' };
 
@@ -104,7 +108,7 @@ export default function App({ account }: AppProps = {}) {
   const [missingCredits, setMissingCredits] = useState<number | null>(null);
   const [settings, setSettings] = useState<AppSettings>(loadSettings);
   const mock = isMockMode();
-  const { announcement } = useAppConfig();
+  const { announcement, features } = useAppConfig();
   const showAdmin = Boolean(account) && isAdmin();
   const t = useT();
   const { ask: askParent, gate: parentGate } = useParentGate();
@@ -337,7 +341,12 @@ export default function App({ account }: AppProps = {}) {
         </AnimatePresence>
 
         {view.name === 'home' && (
-          <Home heroes={heroes} onLab={() => go({ name: 'create' })} onGallery={() => go({ name: 'gallery' })} />
+          <Home
+            heroes={heroes}
+            onLab={() => go({ name: 'create' })}
+            onGallery={() => go({ name: 'gallery' })}
+            onStories={features.story ? () => go({ name: 'stories' }) : undefined}
+          />
         )}
 
         {view.name === 'create' && (
@@ -388,8 +397,28 @@ export default function App({ account }: AppProps = {}) {
 
           {view.name === 'admin' && showAdmin && <AdminPage />}
 
+          {view.name === 'stories' && (
+            <StoriesShelf
+              key={view.pick ? 'pick' : 'shelf'}
+              heroes={heroes}
+              onRead={(story, hero) => go({ name: 'adventure', hero, story })}
+              onNewStory={(hero) => go({ name: 'adventure', hero, direct: true })}
+              onCreateHero={() => go({ name: 'create' })}
+              picking={view.pick}
+              onPick={() => go({ name: 'stories', pick: true })}
+              onBack={goBack}
+            />
+          )}
+
           {view.name === 'adventure' && (
-            <AdventureHub key={view.hero.id} hero={view.hero} onBack={goBack} onOpenHero={(hero) => go({ name: 'adventure', hero })} />
+            <AdventureHub
+              key={`${view.hero.id}|${view.story?.id ?? ''}|${view.direct ? 'new' : ''}`}
+              hero={view.hero}
+              initialStory={view.story}
+              direct={view.direct}
+              onBack={goBack}
+              onOpenHero={(hero) => go({ name: 'adventure', hero })}
+            />
           )}
         </Suspense>
       </main>

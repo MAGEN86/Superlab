@@ -218,6 +218,10 @@ src/
                          books, coloring pages, activity), activity log, content editor (add / hide animals, powers,
                          wear, gear, personality), settings (feature switches, AI limits, announcement banner)
     AdventureHub.tsx     Stage-2 menu (story / video) + the hero's saved stories
+    StoriesShelf.tsx     "📚 הסיפורים שלי" – the home screen's third door (wide, under the two doors; a shorter row on phones;
+                         hidden when features.story is off): every book of the gallery heroes (read + read-aloud, PDF, 🗑️ with
+                         ConfirmBubble) and "📖 סיפור חדש!" → first "מי הגיבור של הסיפור?" (pick a hero) → the usual story form.
+                         Opens AdventureHub with `initialStory` / `direct` – its back button returns to the shelf
     AuthGate.tsx         Sign-in with Google / waiting-for-approval / loading screens (secret-lab door) → App per user
   test/setup.ts          Vitest setup (jest-dom, cleanup, localStorage reset)
 api/lab.ts               THE SERVER (one Vercel Function, region bom1 = Mumbai, next to the Supabase database – vercel.json `regions`;

@@ -17,16 +17,22 @@ interface AdventureHubProps {
   onBack: () => void;
   /** Open another hero's books (its book is still being made and goes on there). */
   onOpenHero?: (hero: Hero) => void;
+  /** Came from "📚 my stories": open this book right away … */
+  initialStory?: Story;
+  /** … or the new-story form right away; "back" then returns to the shelf (not to this hero's menu). */
+  direct?: boolean;
 }
 
 type Mode = { name: 'menu' } | { name: 'story'; story?: Story } | { name: 'video' };
 
 /** The hero's stories: start a new picture book or reopen a saved one. (Video is frozen – see FEATURES.) */
-export function AdventureHub({ hero, onBack, onOpenHero }: AdventureHubProps) {
+export function AdventureHub({ hero, onBack, onOpenHero, initialStory, direct = false }: AdventureHubProps) {
   const t = useT();
   const [stories, setStories] = useState<Story[]>(() => loadStories(hero.id));
   // No saved stories yet → go straight to "new story" (one less screen). A book of this hero still being made → there too.
-  const [mode, setMode] = useState<Mode>(() => (stories.length === 0 || pendingBook()?.heroId === hero.id ? { name: 'story' } : { name: 'menu' }));
+  const [mode, setMode] = useState<Mode>(() =>
+    initialStory ? { name: 'story', story: initialStory } : direct || stories.length === 0 || pendingBook()?.heroId === hero.id ? { name: 'story' } : { name: 'menu' },
+  );
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const refresh = () => setStories(loadStories(hero.id));
   // Books from the cloud copy (it arrives a moment after the lab opens) join the shelf.
@@ -34,7 +40,7 @@ export function AdventureHub({ hero, onBack, onOpenHero }: AdventureHubProps) {
   const backToMenu = () => {
     const list = loadStories(hero.id);
     setStories(list);
-    if (list.length === 0) onBack();
+    if (direct || initialStory || list.length === 0) onBack();
     else setMode({ name: 'menu' });
   };
 
