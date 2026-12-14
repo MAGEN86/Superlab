@@ -6,7 +6,7 @@ import { generateHero } from './aiService';
 import { mockStoryPlan } from './mock/storyTexts';
 import { AiError, PictureFailedError, type LiveProvider } from './providers/types';
 import { containsHebrew } from './safety';
-import { bookSpeechTexts, endSpeech, generateStory, parseStoryPlan, STORY_INSTRUCTIONS } from './storyService';
+import { bookSpeechTexts, endSpeech, generateStory, parseStoryPlan, STORY_INSTRUCTIONS, STORY_READER_RULE } from './storyService';
 
 const settings = (overrides: Partial<StorySettings> = {}): StorySettings => ({
   arena: 'future-city',
@@ -345,5 +345,27 @@ describe('generateStory – a book cut off half way goes on (pendingWork)', () =
     expect(story.pages[0].imageUrl).toBe(cut.pages[0].imageUrl);
     expect(story.id).toBe(cut.jobId);
     expect(progress).toEqual([1, 2, 3]);
+  });
+});
+
+describe('generateStory – "הפרופיל שלי"', () => {
+  it('a reader adds the reading-level rule + reader to the writer; the nickname goes only on the book', async () => {
+    const generateJson = vi.fn<LiveProvider['generateJson']>().mockResolvedValue(JSON.stringify({ title: 'קיקי', pages: [{ text: 'א' }, { text: 'ב' }, { text: 'ג' }] }));
+    const provider: LiveProvider = { name: 'gemini', canGenerateImages: false, generateJson, generateImage: vi.fn() };
+    const story = await generateStory(await makeHero(), settings({ pageCount: 3 }), { provider, author: 'נועה', reader: { age: '4-6', gender: 'girl' } });
+    const [instructions, input] = generateJson.mock.calls[0];
+    expect(instructions).toBe(STORY_INSTRUCTIONS + STORY_READER_RULE);
+    expect(JSON.parse(input).reader).toEqual({ age: '4-6', gender: 'girl' });
+    expect(input).not.toContain('נועה');
+    expect(story.author).toBe('נועה');
+  });
+
+  it('no profile → the writer gets exactly the old instructions and the book has no author', async () => {
+    const generateJson = vi.fn<LiveProvider['generateJson']>().mockResolvedValue(JSON.stringify({ title: 'קיקי', pages: [{ text: 'א' }, { text: 'ב' }, { text: 'ג' }] }));
+    const provider: LiveProvider = { name: 'gemini', canGenerateImages: false, generateJson, generateImage: vi.fn() };
+    const story = await generateStory(await makeHero(), settings({ pageCount: 3 }), { provider });
+    expect(generateJson.mock.calls[0][0]).toBe(STORY_INSTRUCTIONS);
+    expect(JSON.parse(generateJson.mock.calls[0][1])).not.toHaveProperty('reader');
+    expect(story).not.toHaveProperty('author');
   });
 });

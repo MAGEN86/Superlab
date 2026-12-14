@@ -2,6 +2,8 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { LogOut, ShieldCheck, Volume2, VolumeX } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { LabUser } from '../../services/auth';
+import type { KidProfile } from '../../types/profile';
+import { ProfileAvatar } from './ProfileAvatar';
 import { useT } from '../../hooks/useLang';
 import { useParentGate } from '../../hooks/useParentGate';
 import { ConfirmDialog } from './ConfirmDialog';
@@ -12,6 +14,9 @@ import { inDialog } from './dialogLayer';
 interface AccountChipProps {
   user: LabUser;
   onSignOut: () => void;
+  /** "הפרופיל שלי": the child's nickname and picture replace Google's in the header. */
+  profile?: KidProfile;
+  onProfile?: () => void;
   /** Phones: sound and the admin page live in this menu, so the header stays one row on narrow screens. */
   sounds: boolean;
   onToggleSounds: () => void;
@@ -25,7 +30,7 @@ interface AccountChipProps {
  * screen – privacy policy, account deletion and sign-out live here (grown-up things, out of the kids' way).
  * Phones also get sound, the language and the admin page in the menu (bigger screens have their own header buttons for those).
  */
-export function AccountChip({ user, onSignOut, sounds, onToggleSounds, onAdmin, canDelete = true }: AccountChipProps) {
+export function AccountChip({ user, onSignOut, profile = {}, onProfile, sounds, onToggleSounds, onAdmin, canDelete = true }: AccountChipProps) {
   const [menu, setMenu] = useState(false);
   const [asking, setAsking] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -47,13 +52,9 @@ export function AccountChip({ user, onSignOut, sounds, onToggleSounds, onAdmin, 
     };
   }, [menu]);
 
-  const picture = user.avatarUrl ? (
-    <img src={user.avatarUrl} alt="" referrerPolicy="no-referrer" className="size-9 rounded-full border-2 border-white/70" />
-  ) : (
-    <span className="text-2xl" aria-hidden>
-      🧑‍🔬
-    </span>
-  );
+  const picture = <ProfileAvatar profile={profile} photoUrl={user.avatarUrl} />;
+  /** The child's nickname when they chose one, else the account's name. */
+  const shownName = profile.name ?? user.name;
 
   const item = 'flex min-h-12 w-full items-center gap-3 rounded-2xl px-3 text-start text-lg font-bold hover:bg-lab-mist';
   /** Grown-up links: smaller and quieter than the kid items. */
@@ -67,11 +68,11 @@ export function AccountChip({ user, onSignOut, sounds, onToggleSounds, onAdmin, 
           onClick={() => setMenu((m) => !m)}
           aria-expanded={menu}
           aria-haspopup="menu"
-          aria-label={t('account.menu', { name: user.name })}
+          aria-label={t('account.menu', { name: shownName })}
           className="flex h-11 min-w-11 items-center justify-center gap-2 rounded-2xl border-[3px] border-lab-neon/50 bg-white/10 px-0.5 text-white hover:bg-white/20 sm:h-[52px] sm:min-w-[52px] xl:px-2"
         >
           {picture}
-          <span className="hidden max-w-[9rem] truncate text-sm font-bold xl:inline">{user.name}</span>
+          <span className="hidden max-w-[9rem] truncate text-sm font-bold xl:inline">{shownName}</span>
         </button>
         <AnimatePresence>
           {menu && (
@@ -83,7 +84,23 @@ export function AccountChip({ user, onSignOut, sounds, onToggleSounds, onAdmin, 
               transition={{ duration: 0.15 }}
               className="absolute top-full end-0 z-50 mt-2 flex w-60 flex-col gap-1 rounded-3xl border-[3px] border-lab-ink bg-white p-2 text-lab-ink shadow-soft"
             >
-              <p className="truncate px-3 pt-1 text-sm font-bold text-lab-ink/60">{user.name}</p>
+              <p className="truncate px-3 pt-1 text-sm font-bold text-lab-ink/60">{shownName}</p>
+              {onProfile && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setMenu(false);
+                    onProfile();
+                  }}
+                  className={item}
+                >
+                  <span className="w-6 text-center text-2xl" aria-hidden>
+                    🧑‍🔬
+                  </span>
+                  {t('account.profile')}
+                </button>
+              )}
               {/* Phones only – bigger screens have header buttons for sound and the admin page. */}
               <button type="button" role="menuitemcheckbox" aria-checked={sounds} onClick={onToggleSounds} className={`${item} sm:hidden`}>
                 {sounds ? <Volume2 className="size-6" aria-hidden /> : <VolumeX className="size-6 text-lab-ink/50" aria-hidden />}

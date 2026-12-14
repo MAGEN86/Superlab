@@ -12,6 +12,7 @@ import { AiError, isOutOfCredits, isRasterDataUrl, PictureFailedError, pictureFa
 import { hashString, newId } from './random';
 import { speakableText } from './speakable';
 import { addNiqqudToPages, primeNiqqud } from './speechService';
+import type { storyReader } from './profile';
 import { containsHebrew, softenText } from './safety';
 
 /**
@@ -41,10 +42,30 @@ export const STORY_INSTRUCTIONS_EN = STORY_INSTRUCTIONS.replace('stories in Hebr
 
 export const storyInstructions = (lang: Lang): string => (lang === 'en' ? STORY_INSTRUCTIONS_EN : STORY_INSTRUCTIONS);
 
+/**
+ * Added only when the child filled in "הפרופיל שלי" (services/profile.ts storyReader) – without it the writer's
+ * instructions stay exactly as before. The child's nickname is never sent to the writer.
+ */
+export const STORY_READER_RULE = `
+"reader" tells you about the child who will read the book. reader.age sets the reading level and overrides the
+"2-3 short sentences" rule: "4-6" = 1-2 very short sentences a page, simple everyday words, lots of sounds and repetition;
+"7-9" = 2-3 short sentences a page; "10+" = 3-4 sentences a page, richer words and a little more plot and humor.
+Hebrew only: when a sentence speaks to the reader directly ("you"), use the forms for reader.gender ("girl" = feminine,
+"boy" = masculine); with no gender use the plural forms.`;
+
+/** The writer's instructions for this book: with the reader rule only when there is a reader. */
+export const storyInstructionsFor = (lang: Lang, reader?: StoryReader): string => storyInstructions(lang) + (reader ? STORY_READER_RULE : '');
+
+export type StoryReader = NonNullable<ReturnType<typeof storyReader>>;
+
 /** Text in the book's language: Hebrew has Hebrew letters; English has letters and no Hebrew at all. */
 const inLanguage = (text: string, lang: Lang) => (lang === 'en' ? /\p{L}/u.test(text) && !containsHebrew(text) : containsHebrew(text));
 
 export interface StoryOptions {
+  /** The child's nickname ("הפרופיל שלי") – the cover says "מאת …". Never sent to the AI. */
+  author?: string;
+  /** The child's age / gender ("הפרופיל שלי") – the writer fits the reading level and Hebrew forms to them. */
+  reader?: StoryReader;
   provider?: LiveProvider | null;
   mockDelayMs?: number;
   /** A second hero from the gallery who joins the adventure (both appear on every page). */
@@ -167,6 +188,7 @@ async function writeStoryPlan(
   lang: Lang,
   provider: LiveProvider | null,
   mockDelayMs?: number,
+  reader?: StoryReader,
 ): Promise<{ plan: StoryPlan; usedMock: boolean }> {
   const basePlan = mockStoryPlan(hero, settings, lang);
   const mockPlan = friend ? withFriend(basePlan, hero, friend, lang) : basePlan;
@@ -191,10 +213,11 @@ async function writeStoryPlan(
         plot: settings.plot ?? '',
         tone: settings.tone,
         pageCount: settings.pageCount,
+        ...(reader ? { reader } : {}),
       });
       // The stronger text model writes the book (the owner's decision after a side-by-side test: it understands the
       // fused hero, keeps the tone and writes natural Hebrew; ~10 s slower, a fraction of a cent). Busy / slow → the light one.
-      const write = async () => parseStoryPlan(await provider.generateJson(storyInstructions(lang), input, { quality: 'best' }), mockPlan, lang);
+      const write = async () => parseStoryPlan(await provider.generateJson(storyInstructionsFor(lang, reader), input, { quality: 'best' }), mockPlan, lang);
       plan = await write();
       if (plan !== mockPlan && storyPlanGarbled(plan, lang)) {
         // Foreign letters slipped into the Hebrew – ask once more (text is free); otherwise clean them out.
@@ -244,7 +267,7 @@ export async function generateStory(hero: Hero, rawSettings: StorySettings, opti
   const friend = options.friend && options.friend.id !== hero.id ? options.friend : null;
   const lang = resume?.lang ?? options.lang ?? getLang();
   const jobId = resume?.jobId ?? newId();
-  const { plan, usedMock } = resume ? { plan: resume.plan, usedMock: resume.usedMock } : await writeStoryPlan(hero, friend, settings, lang, provider, options.mockDelayMs);
+  const { plan, usedMock } = resume ? { plan: resume.plan, usedMock: resume.usedMock } : await writeStoryPlan(hero, friend, settings, lang, provider, options.mockDelayMs, options.reader);
 
   const book: PendingBook = resume
     ? { ...resume, pages: [...resume.pages] }
@@ -320,6 +343,7 @@ export async function generateStory(hero: Hero, rawSettings: StorySettings, opti
     ...(friend ? { friend: { heroId: friend.id, name: friend.name } } : {}),
     lang,
     title: plan.title,
+    ...(options.author?.trim() ? { author: options.author.trim() } : {}),
     settings,
     pages,
     isMock: usedMock,

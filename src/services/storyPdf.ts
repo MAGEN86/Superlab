@@ -309,9 +309,14 @@ async function drawCover(book: BookContext): Promise<HTMLCanvasElement> {
   ctx.fillStyle = '#ffffff';
   ctx.font = `700 ${pt(20)}px ${BODY}`;
   const label = book.story.friend ? translate(lang, 'book.heroesOf', { names }) : translate(lang, 'book.heroOf', { name: names });
-  wrap(ctx, label, W - mm(50))
-    .slice(0, 2)
-    .forEach((line, i) => centerText(ctx, line, picCy + r + mm(22) + i * pt(28)));
+  const labelLines = wrap(ctx, label, W - mm(50)).slice(0, 2);
+  labelLines.forEach((line, i) => centerText(ctx, line, picCy + r + mm(22) + i * pt(28)));
+  if (book.story.author) {
+    // "מאת …" – the child's nickname from their profile, in gold under the heroes' names
+    ctx.font = `700 ${pt(16)}px ${BODY}`;
+    ctx.fillStyle = '#facc15';
+    centerText(ctx, `✍️ ${translate(lang, 'book.by', { name: book.story.author })}`, picCy + r + mm(22) + labelLines.length * pt(28) + mm(2));
+  }
 
   ctx.font = `500 ${pt(13)}px ${BODY}`;
   ctx.fillStyle = 'rgb(255 255 255 / 0.85)';

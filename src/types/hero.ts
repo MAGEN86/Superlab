@@ -159,6 +159,8 @@ export interface Story {
   lang?: Lang;
   /** Title in the book's language. */
   title: string;
+  /** The child's nickname when the book was made ("הפרופיל שלי") – the cover says "מאת …". Missing = no line. */
+  author?: string;
   settings: StorySettings;
   pages: StoryPage[];
   isMock: boolean;

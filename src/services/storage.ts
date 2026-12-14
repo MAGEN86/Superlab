@@ -1,6 +1,8 @@
 import type { Lang } from '../i18n';
 import type { Hero, Story } from '../types/hero';
 import type { PendingWork } from '../types/pending';
+import type { KidProfile } from '../types/profile';
+import { newerProfile, normalizeProfile } from './profile';
 import { openIndexedDb, type KvBackend } from './localDb';
 
 /**
@@ -26,6 +28,8 @@ export const STORAGE_KEYS = {
   pending: 'superhero-lab:pending:v1',
   /** Which version (cloud updated_at) of each row this device already has: { "h:<id>" | "s:<id>" | "c:<hero>|<variant>": time }. */
   cloudMarks: 'superhero-lab:cloud-marks:v1',
+  /** "הפרופיל שלי" (types/profile.ts): nickname, picture, how to address the child, age – synced to the cloud. */
+  profile: 'superhero-lab:profile:v1',
 } as const;
 
 export interface AppSettings {
@@ -64,7 +68,7 @@ export function setStorageScope(userId: string): void {
 /** The signed-in user whose data storage holds now ('' = none / local development). */
 export const storageScope = (): string => scope;
 
-type DataKey = 'heroes' | 'stories' | 'coloring' | 'pending' | 'cloudMarks';
+type DataKey = 'heroes' | 'stories' | 'coloring' | 'pending' | 'cloudMarks' | 'profile';
 const dataKey = (name: DataKey) => (scope ? `${STORAGE_KEYS[name]}:${scope}` : STORAGE_KEYS[name]);
 
 export interface SyncHandler {
@@ -74,6 +78,7 @@ export interface SyncHandler {
   storySaved(story: Story): void;
   storyDeleted(id: string): void;
   coloringSaved(heroId: string, variant: number, url: string): void;
+  profileSaved(profile: KidProfile): void;
 }
 
 let sync: SyncHandler | null = null;
@@ -170,7 +175,7 @@ export async function hydrateStorage(customBackend?: KvBackend | null): Promise<
   const db = backend;
   if (!db) return;
   await pending;
-  for (const name of ['heroes', 'stories', 'coloring', 'pending', 'cloudMarks'] as const) {
+  for (const name of ['heroes', 'stories', 'coloring', 'pending', 'cloudMarks', 'profile'] as const) {
     const key = dataKey(name);
     if (memory.has(key)) continue; // already loaded – memory is always the newest copy
     try {
@@ -417,6 +422,36 @@ export function loadCloudMarks(): CloudMarks {
 
 export function saveCloudMarks(marks: CloudMarks): void {
   writeData('cloudMarks', marks);
+}
+
+/* ---------- "הפרופיל שלי" (per user, synced) ---------- */
+
+export function loadProfile(): KidProfile {
+  return normalizeProfile(readData<unknown>('profile', {}));
+}
+
+/** Saves the child's own change (stamped now) and sends it to the cloud. */
+export function saveProfile(profile: KidProfile, now = new Date()): KidProfile {
+  const next = normalizeProfile({ ...profile, updatedAt: now.toISOString() });
+  writeData('profile', next);
+  sync?.profileSaved(next);
+  dataListeners.forEach((listener) => listener());
+  return next;
+}
+
+/** The cloud copy arrived: kept only when it is newer than this device's (services/cloud.ts). true = it replaced it. */
+export function receiveCloudProfile(value: unknown): boolean {
+  const local = loadProfile();
+  const cloud = normalizeProfile(value);
+  if (newerProfile(local, cloud) !== cloud) return false;
+  writeData('profile', cloud);
+  dataListeners.forEach((listener) => listener());
+  return true;
+}
+
+/** The account was deleted: this device forgets the profile too (nothing is sent to the cloud). */
+export function clearProfile(): void {
+  writeData('profile', {});
 }
 
 /* ---------- Settings ---------- */

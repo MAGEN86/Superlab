@@ -17,6 +17,8 @@ import type { PendingBook } from '../../types/pending';
 import { ConfirmBubble } from '../ui/ConfirmBubble';
 import { bookSpeechTexts, generateStory, twoNames } from '../../services/storyService';
 import type { Hero, Story, StoryArenaId, StorySettings, StoryTone } from '../../types/hero';
+import { useProfile } from '../../hooks/useProfile';
+import { storyReader } from '../../services/profile';
 import { Button3D } from '../ui/Button3D';
 import { CreditCost, NoCreditsNotice } from '../ui/CreditCost';
 import { LabLoader } from '../ui/LabLoader';
@@ -119,6 +121,7 @@ export function StoryStudio({ hero, initialStory, onBack, onSaved, onOpenPending
   /** The book being made now: its friend (loader emojis) and its number of pages (loader tube). */
   const [making, setMaking] = useState<{ friend: Hero | null; pages: number } | null>(null);
   const [confirmDrop, setConfirmDrop] = useState(false);
+  const { profile } = useProfile(); // "הפרופיל שלי": the cover's "מאת …" and the reading level
   const [pageCount, setPageCount] = useState<StorySettings['pageCount']>(() => defaultPageCount()); // 3 when only a first small book fits
   const [story, setStory] = useState<Story | null>(initialStory ?? null);
   const [progress, setProgress] = useState<string | null>(null);
@@ -162,6 +165,8 @@ export function StoryStudio({ hero, initialStory, onBack, onSaved, onOpenPending
           friend: bookFriend,
           lang,
           resume,
+          author: profile.name,
+          reader: storyReader(profile),
           // Kept on this device after the words and after every page: a book cut off half way goes on later.
           onCheckpoint: (book) => {
             if (!jobId) markRunning((jobId = book.jobId));

@@ -42,6 +42,7 @@ export function CoverPage({ story, hero, friend }: { story: Story; hero: Hero; f
       <p className="text-[max(0.9rem,4.5cqw)] font-bold opacity-90">
         {story.friend ? translate(lang, 'book.heroesOf', { names: heroNames(story, hero) }) : translate(lang, 'book.heroOf', { name: hero.name })}
       </p>
+      {story.author && <p className="-mt-[2cqw] text-[max(0.8rem,3.8cqw)] font-bold text-lab-yellow">✍️ {translate(lang, 'book.by', { name: story.author })}</p>}
     </div>
   );
 }

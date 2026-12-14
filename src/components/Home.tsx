@@ -4,6 +4,8 @@ import { useT } from '../hooks/useLang';
 import { playSound } from '../services/sound';
 import { loadStories, subscribeLocalData } from '../services/storage';
 import type { Hero, Story } from '../types/hero';
+import type { KidProfile } from '../types/profile';
+import { ProfileAvatar } from './ui/ProfileAvatar';
 
 interface HomeProps {
   heroes: Hero[];
@@ -11,6 +13,10 @@ interface HomeProps {
   onGallery: () => void;
   /** "📚 my stories" (no door when stories are switched off on the admin page). */
   onStories?: () => void;
+  /** "הפרופיל שלי": the owl greets the child by their nickname; the greeting opens the profile. */
+  profile?: KidProfile;
+  photoUrl?: string;
+  onProfile?: () => void;
 }
 
 /** The books whose main hero is still in the gallery. */
@@ -177,7 +183,7 @@ function SideDoor({
  * Bigger screens: the lab door on the start side, the two doors stacked beside it.
  * Sits on the dark secret-lab backdrop (App draws it), so its own texts are light.
  */
-export function Home({ heroes, onLab, onGallery, onStories }: HomeProps) {
+export function Home({ heroes, onLab, onGallery, onStories, profile = {}, photoUrl, onProfile }: HomeProps) {
   const t = useT();
   const reduceMotion = useReducedMotion();
   // Read from storage on every render (a memory copy – cheap); `version` re-renders when the stored books change.
@@ -217,7 +223,24 @@ export function Home({ heroes, onLab, onGallery, onStories }: HomeProps) {
             {t('app.title')}
           </h1>
         </div>
-        <p className="max-w-xl text-sm font-semibold text-cyan-100 max-sm:[@media(max-height:700px)]:hidden sm:text-xl">{t('home.welcome')}</p>
+        {!profile.name && <p className="max-w-xl text-sm font-semibold text-cyan-100 max-sm:[@media(max-height:700px)]:hidden sm:text-xl">{t('home.welcome')}</p>}
+        {onProfile && (
+          <button
+            type="button"
+            onClick={onProfile}
+            aria-label={t('profile.open', { name: profile.name ?? t('profile.noName') })}
+            className={`flex min-h-11 max-w-full items-center gap-2 rounded-full border-2 border-lab-neon/60 bg-white/10 py-1 ps-1 pe-4 font-bold text-white shadow-[0_0_14px_rgb(34_211_238_/_0.35)] hover:bg-white/20 ${
+              profile.name ? 'text-base sm:text-xl' : 'text-sm sm:text-base'
+            }`}
+          >
+            <ProfileAvatar profile={profile} photoUrl={photoUrl} className="size-9 border-2 border-white/70 sm:size-10" />
+            <span className="truncate">
+              {profile.name
+                ? t(profile.gender === 'girl' ? 'profile.helloGirl' : profile.gender === 'boy' ? 'profile.helloBoy' : 'profile.hello', { name: profile.name })
+                : t('profile.setUp')}
+            </span>
+          </button>
+        )}
       </div>
 
       <div

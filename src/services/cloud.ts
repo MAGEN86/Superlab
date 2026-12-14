@@ -1,6 +1,7 @@
 import type { Hero, Story } from '../types/hero';
 import { currentAccessToken, LAB_API, signOut, supabase } from './auth';
 import {
+  clearProfile,
   endCloudPull,
   flushStorage,
   hasLocalData,
@@ -8,7 +9,9 @@ import {
   loadAllColoring,
   loadCloudMarks,
   loadHeroes,
+  loadProfile,
   loadStories,
+  receiveCloudProfile,
   replaceLocalData,
   saveCloudMarks,
   setStorageScope,
@@ -53,6 +56,8 @@ export function cloudSyncHandler(): SyncHandler {
     storyDeleted: (id) => void sb.from('stories').delete().eq('id', id).then(warn('delete story')),
     coloringSaved: (heroId, variant, url) =>
       void sb.from('coloring_pages').upsert({ hero_id: heroId, variant, url, updated_at: now() }).then(warn('save coloring')),
+    // (no table yet on an older database → only a console warning; the device copy keeps working)
+    profileSaved: (profile) => void sb.from('lab_profiles').upsert({ user_id: storageScope(), data: profile, updated_at: profile.updatedAt ?? now() }).then(warn('save profile')),
   };
 }
 
@@ -235,6 +240,27 @@ function pullCloud(sb: Supabase, userId: string): Promise<boolean> {
 }
 
 /**
+ * "הפרופיל שלי" from the cloud (one tiny row): kept when it is newer than this device's copy. A profile changed only on
+ * this device (e.g. offline, or made before the table existed) is sent up instead. Never throws.
+ */
+export async function pullProfile(userId: string): Promise<void> {
+  const sb = supabase();
+  if (!sb) return;
+  try {
+    const { data, error } = await sb.from('lab_profiles').select('data').maybeSingle();
+    if (error || storageScope() !== userId) return;
+    const cloud = (data as { data?: unknown } | null)?.data;
+    if (!receiveCloudProfile(cloud ?? {})) {
+      const local = loadProfile();
+      const cloudTime = (cloud as { updatedAt?: unknown } | undefined)?.updatedAt;
+      if (local.updatedAt && local.updatedAt !== cloudTime) cloudSyncHandler().profileSaved(local);
+    }
+  } catch {
+    // offline – the device copy stays; the next look tries again
+  }
+}
+
+/**
  * Signs the local storage into this user: their copy on this device first (works offline too), then the cloud copy
  * in the background – it replaces the device copy, keeping what the child saved meanwhile (storage.ts startCloudPull),
  * and the screen re-reads it (subscribeLocalData). Every local change is pushed to the cloud from the start.
@@ -248,6 +274,7 @@ export async function openUserData(userId: string): Promise<OpenedUserData> {
   const local = hasLocalData();
   if (!sb) return { local, cloud: Promise.resolve(false) };
   setSyncHandler(cloudSyncHandler());
+  void pullProfile(userId);
   return { local, cloud: pullCloud(sb, userId) };
 }
 
@@ -259,6 +286,7 @@ export async function openUserData(userId: string): Promise<OpenedUserData> {
 export async function refreshFromCloud(userId: string): Promise<boolean> {
   const sb = supabase();
   if (!sb || pulling || storageScope() !== userId) return false; // a download is already under way
+  void pullProfile(userId);
   try {
     const [heroes, stories, coloring] = await Promise.all([
       sb.from('heroes').select('id, updated_at'),
@@ -315,6 +343,7 @@ export async function deleteMyAccount(): Promise<boolean> {
   }
   setSyncHandler(null); // the cloud copy is already gone – don't push the wipe
   replaceLocalData({ heroes: [], stories: [], coloring: {} });
+  clearProfile();
   await flushStorage();
   closeUserData();
   await signOut();

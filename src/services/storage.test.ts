@@ -159,6 +159,7 @@ describe('accounts: per-user storage and cloud sync', () => {
       storySaved: (s) => calls.push(`story+${s.id}`),
       storyDeleted: (id) => calls.push(`story-${id}`),
       coloringSaved: (id, v) => calls.push(`color+${id}|${v}`),
+      profileSaved: (p) => calls.push(`profile+${p.name ?? ''}`),
     });
     setStorageScope('noa');
     saveHero(hero('dragon'));
@@ -319,5 +320,29 @@ describe('read-aloud recordings are kept on the device', () => {
     expect(speechKey('Kore', 'שלום')).toBe(speechKey('Kore', 'שלום'));
     expect(speechKey('Kore', 'שלום')).not.toBe(speechKey('Puck', 'שלום'));
     expect(speechKey('Kore', 'שלום')).not.toBe(speechKey('Kore', 'שלום!'));
+  });
+});
+
+describe('"הפרופיל שלי"', () => {
+  it('is kept per user, reported to the cloud, and a cloud copy replaces it only when newer', async () => {
+    const { setStorageScope, setSyncHandler, saveProfile, loadProfile, receiveCloudProfile, clearProfile } = await import('./storage');
+    const sent: string[] = [];
+    setSyncHandler({ heroSaved: vi.fn(), heroDeleted: vi.fn(), storySaved: vi.fn(), storyDeleted: vi.fn(), coloringSaved: vi.fn(), profileSaved: (p) => sent.push(p.name ?? '') });
+    setStorageScope('noa');
+    saveProfile({ name: 'נועה', age: '7-9' }, new Date('2026-12-10T00:00:00Z'));
+    setStorageScope('ben');
+    expect(loadProfile()).toEqual({});
+    setStorageScope('noa');
+    expect(loadProfile()).toMatchObject({ name: 'נועה', age: '7-9', updatedAt: '2026-12-10T00:00:00.000Z' });
+    expect(sent).toEqual(['נועה']);
+
+    expect(receiveCloudProfile({ name: 'ישן', updatedAt: '2026-12-01T00:00:00.000Z' })).toBe(false);
+    expect(loadProfile().name).toBe('נועה');
+    expect(receiveCloudProfile({ name: 'חדש', updatedAt: '2026-12-11T00:00:00.000Z' })).toBe(true);
+    expect(loadProfile().name).toBe('חדש');
+    clearProfile();
+    expect(loadProfile()).toEqual({});
+    setSyncHandler(null);
+    setStorageScope('');
   });
 });

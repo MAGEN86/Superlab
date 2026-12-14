@@ -517,3 +517,18 @@ returns jsonb language sql stable security definer set search_path = public as $
 $$;
 revoke all on function public.admin_overview() from public, anon, authenticated;
 grant execute on function public.admin_overview() to service_role;
+
+-- ===================== "הפרופיל שלי" (Dec 2026) =====================
+-- One row per user: nickname, picture (a hero id or a lab emoji – never a photo), how to address the child, age.
+-- Same rule as the heroes: own row only, and only once approved. Deleted with the account (cascade).
+create table if not exists public.lab_profiles (
+  user_id uuid primary key references auth.users (id) on delete cascade default auth.uid(),
+  data jsonb not null default '{}'::jsonb,
+  updated_at timestamptz not null default now()
+);
+alter table public.lab_profiles enable row level security;
+drop policy if exists "own profile" on public.lab_profiles;
+create policy "own profile" on public.lab_profiles
+  for all to authenticated
+  using (auth.uid() = user_id and private.is_approved())
+  with check (auth.uid() = user_id and private.is_approved());
