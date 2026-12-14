@@ -82,10 +82,12 @@ describe('generateHero – Live Mode', () => {
 
   it('uses the provider text + image and sends an English-only prompt', async () => {
     const generateImage = vi.fn<LiveProvider['generateImage']>().mockResolvedValue('data:image/png;base64,AAAA');
-    const provider: LiveProvider = { name: 'gemini', canGenerateImages: true, generateJson: vi.fn().mockResolvedValue(liveJson), generateImage };
+    const generateJson = vi.fn<LiveProvider['generateJson']>().mockResolvedValue(liveJson);
+    const provider: LiveProvider = { name: 'gemini', canGenerateImages: true, generateJson, generateImage };
 
     const hero = await generateHero(kikiDraft(), { provider });
     expect(hero.isMock).toBe(false);
+    expect(generateJson.mock.calls[0][2]).toEqual({ quality: 'best', thinking: 'low' }); // the stronger text model, low thinking
     expect(hero.description).toBe('קיקי הוא תוכי-אייל שעף מהר!');
     expect(hero.stats.speed).toBe(5);
     expect(hero.imageUrl).toBe('data:image/png;base64,AAAA');

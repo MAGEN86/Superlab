@@ -96,5 +96,8 @@ export async function enhanceHero(provider: LiveProvider, draft: HeroDraft, lang
     outfit: draft.outfit.map((o) => heroItemName(o, 'outfit', lang)),
     personality: personalityText(draft.personality ?? '', lang),
   });
-  return parseEnhancement(await provider.generateJson(enhancerInstructions(lang), input), draft, lang);
+  // The stronger text model, LOW thinking (the owner's decision after a side-by-side test, Dec 2026): natural Hebrew, it uses
+  // the child's personality / wear / powers – the light one made Hebrew mistakes; ~3 s instead of ~1 s (full thinking ~5.6 s).
+  // Busy / slow → the light one, as before.
+  return parseEnhancement(await provider.generateJson(enhancerInstructions(lang), input, { quality: 'best', thinking: 'low' }), draft, lang);
 }
