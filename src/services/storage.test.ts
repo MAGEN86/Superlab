@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Hero, Story } from '../types/hero';
-import { deleteHero, deleteStory, getHero, loadHeroes, loadSettings, loadStories, saveHero, saveSettings, saveStory, STORAGE_KEYS } from './storage';
+import { addStorySpeech, deleteHero, deleteStory, getHero, loadHeroes, loadSettings, loadStories, saveHero, saveSettings, saveStory, STORAGE_KEYS } from './storage';
 
 const hero = (id: string, variant = 0): Hero => ({
   id,
@@ -73,6 +73,12 @@ describe('storage', () => {
     expect(loadStories('b')).toHaveLength(2);
     deleteStory('s3');
     deleteHero('a');
+    expect(loadStories().map((s) => s.id)).toEqual(['s2']);
+    // Read-aloud niqqud is kept on the user's own book only (the admin page shows other users' books).
+    expect(addStorySpeech('s2', { 'שלום': 'שָׁלוֹם' })).toBe(true);
+    expect(addStorySpeech('s2', { 'ים': 'יָם' })).toBe(true);
+    expect(loadStories()[0].speech).toEqual({ 'שלום': 'שָׁלוֹם', 'ים': 'יָם' });
+    expect(addStorySpeech('someone-elses', { 'שלום': 'שָׁלוֹם' })).toBe(false);
     expect(loadStories().map((s) => s.id)).toEqual(['s2']);
   });
 

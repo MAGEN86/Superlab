@@ -162,6 +162,11 @@ export interface Story {
   settings: StorySettings;
   pages: StoryPage[];
   isMock: boolean;
+  /**
+   * Read-aloud niqqud of texts the book shows without it (the title, the end page; an old book's pages): plain
+   * read-aloud text → the same text with niqqud. Made with the book (or on its first reading) → no text call again.
+   */
+  speech?: Record<string, string>;
   createdAt: ISODateString;
 }
 

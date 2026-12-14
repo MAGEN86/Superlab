@@ -111,6 +111,10 @@ src/
                          NEW HEBREW BOOKS SHOW THE NIQQUD: generateStory points every page (addNiqqudToPages, 4 at a time) after
                          the words are written, before onText – the stored page text carries it (shown in the book + PDF, read
                          as is: text that already has niqqud gets no second call). Title stays plain (lists, file names, shares).
+                         The title's and end page's niqqud is made in the same queue and kept for the voice only (`Story.speech`:
+                         plain read-aloud text → pointed; StoryBook primeNiqqud) – reading a new book makes NO text call. An old
+                         book's niqqud asked for on its first reading is kept on it (onNiqqudAdded → storage addStorySpeech, own
+                         books only). speakableText lives in services/speakable.ts.
                          A page that fails / is slow keeps its plain text. Old books and demo / English books: no niqqud.
                          Voice: Erinome for everyone (DEFAULT_TTS_VOICE, chosen by ear) + languageCode he-IL on every call
                          (without it the accent drifts to American from page to page).

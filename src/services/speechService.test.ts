@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { getLiveProvider, getSpeechProvider } from './aiService';
 import type { LiveProvider } from './providers/types';
-import { addNiqqud, addNiqqudToPages, isSameTextWithNiqqud, liveSpeechAvailable, prefetchAllSpeech, synthesizeSpeech } from './speechService';
+import { addNiqqud, addNiqqudToPages, clearSpeechCache, isSameTextWithNiqqud, liveSpeechAvailable, onNiqqudAdded, prefetchAllSpeech, primeNiqqud, synthesizeSpeech } from './speechService';
 
 type SpeechFn = NonNullable<LiveProvider['generateSpeech']>;
 
@@ -76,6 +76,31 @@ describe('speechService', () => {
     await synthesizeSpeech('הַסֵּפֶר שֶׁל דָּנִי.', { provider, voice: 'Kore' });
     expect(json).not.toHaveBeenCalled();
     expect(impl.mock.calls[0][0].text).toBe('הַסֵּפֶר שֶׁל דָּנִי.');
+  });
+
+  it("a book's saved niqqud (title / end page) is read with no text call; a wrong entry is ignored", async () => {
+    clearSpeechCache();
+    const { provider, impl } = providerWithSpeech();
+    const json = vi.fn<LiveProvider['generateJson']>().mockResolvedValue('{}');
+    provider.generateJson = json;
+    primeNiqqud({ 'הסוף. כל הכבוד, קיקי!': 'הַסּוֹף. כׇּל הַכָּבוֹד, קִיקִי!', 'קיקי בים': 'שָׁלוֹם' });
+    await synthesizeSpeech('הסוף. כל הכבוד, קיקי!', { provider, voice: 'Kore' });
+    expect(json).not.toHaveBeenCalled();
+    expect(impl.mock.calls[0][0].text).toBe('הַסּוֹף. כׇּל הַכָּבוֹד, קִיקִי!');
+    await synthesizeSpeech('קיקי בים', { provider, voice: 'Kore' }); // not the same letters → asked for
+    expect(json).toHaveBeenCalledTimes(1);
+  });
+
+  it('niqqud the voice had to ask for is announced once (an old book keeps it)', async () => {
+    clearSpeechCache();
+    const { provider } = providerWithSpeech();
+    provider.generateJson = vi.fn<LiveProvider['generateJson']>().mockResolvedValue(JSON.stringify({ text: 'דָּג קָטָן' }));
+    const heard = vi.fn();
+    const stop = onNiqqudAdded(heard);
+    await synthesizeSpeech('דג קטן', { provider, voice: 'Kore' });
+    await synthesizeSpeech('דג קטן', { provider, voice: 'Puck' });
+    stop();
+    expect(heard.mock.calls).toEqual([['דג קטן', 'דָּג קָטָן']]);
   });
 
   it('addNiqqudToPages: every page in its place, at most 4 at a time; a failed page stays plain', async () => {

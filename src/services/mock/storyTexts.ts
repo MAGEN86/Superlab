@@ -23,6 +23,8 @@ export interface StoryPlan {
   pages: StoryPlanPage[];
   villainEmoji: string;
   powerEmoji: string;
+  /** The read-aloud niqqud of the title and end page (`Story.speech`), kept so a resumed book has it too. */
+  speech?: Record<string, string>;
 }
 
 const POWER_ACTIONS: Record<string, { he: string; en: string }> = {

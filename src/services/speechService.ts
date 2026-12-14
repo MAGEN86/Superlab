@@ -9,7 +9,9 @@ import { DEFAULT_TTS_VOICE, loadSpeech, saveSpeech, speechKey } from './storage'
  *
  * Pronunciation: Hebrew without vowels is ambiguous (סֵפֶר / סַפָּר), so every page first gets full niqqud from
  * one small text call (`addNiqqud`). New Hebrew books already carry their niqqud (`addNiqqudToPages`, shown to the
- * child too) – such text goes to the voice as it is, with no second call. If the AI changed any letter, failed or was
+ * child too) – such text goes to the voice as it is, with no second call. The title and the end page are pointed with
+ * the book too (`Story.speech`, read-aloud only); an old book keeps what it was pointed on its
+ * first reading (`onNiqqudAdded` → storage `addStorySpeech`) – so reading a book never asks for text twice. If the AI changed any letter, failed or was
  * slow, the plain text is read as before.
  */
 
@@ -162,8 +164,31 @@ async function niqqudOnce(text: string, provider: LiveProvider): Promise<string>
   const known = niqqudCache.get(text);
   if (known) return known;
   const spoken = await addNiqqud(text, provider);
-  if (spoken !== text) niqqudCache.set(text, spoken); // the plain fallback is not kept – next time may work
+  if (spoken !== text) {
+    niqqudCache.set(text, spoken); // the plain fallback is not kept – next time may work
+    niqqudListeners.forEach((listener) => listener(text, spoken));
+  }
   return spoken;
+}
+
+/**
+ * A book's saved niqqud (`Story.speech`: plain read-aloud text → the same text with niqqud) → the read-aloud uses
+ * it with no text call. Only entries that really are the same text with niqqud are taken.
+ */
+export function primeNiqqud(speech: Readonly<Record<string, string>> | undefined): void {
+  for (const [plain, pointed] of Object.entries(speech ?? {})) {
+    if (isSameTextWithNiqqud(plain, pointed)) niqqudCache.set(plain, pointed);
+  }
+}
+
+const niqqudListeners = new Set<(plain: string, pointed: string) => void>();
+
+/** Hears every niqqud the read-aloud had to ask the AI for (an old book keeps it, so it is asked only once). */
+export function onNiqqudAdded(listener: (plain: string, pointed: string) => void): () => void {
+  niqqudListeners.add(listener);
+  return () => {
+    niqqudListeners.delete(listener);
+  };
 }
 
 /** Saves the new recording on this device (best effort). */

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { liveSpeechAvailable, synthesizeSpeech } from '../services/speechService';
+import { speakableText } from '../services/speakable';
 import type { Lang } from '../i18n';
 import type { StoryTone } from '../types/hero';
 
@@ -32,14 +33,8 @@ function playUrl(audio: HTMLAudioElement, url: string, onDone: () => void): Prom
   return audio.play();
 }
 
-/** Text for TTS: no emoji, no stage quotes that some engines read aloud. */
-export function speakableText(text: string): string {
-  return text
-    .replace(/\p{Extended_Pictographic}|️|‍/gu, '')
-    .replace(/["״]/g, '')
-    .replace(/\s{2,}/g, ' ')
-    .trim();
-}
+/** Text for TTS (services/speakable.ts – the speech service needs it too, for a book's saved niqqud). */
+export { speakableText };
 
 export interface UseSpeechOptions {
   tone?: StoryTone;

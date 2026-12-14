@@ -6,7 +6,8 @@ import { useFullscreen } from '../../hooks/useFullscreen';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { speakableText, useSpeech } from '../../hooks/useSpeech';
 import { downloadImage, downloadStoryPdf } from '../../services/download';
-import { prefetchAllSpeech, prefetchSpeech } from '../../services/speechService';
+import { onNiqqudAdded, prefetchAllSpeech, prefetchSpeech, primeNiqqud } from '../../services/speechService';
+import { addStorySpeech } from '../../services/storage';
 import type { Hero, Story } from '../../types/hero';
 import { Button3D } from '../ui/Button3D';
 import { DownloadButton } from '../ui/DownloadButton';
@@ -141,14 +142,29 @@ export function StoryBook({ story, hero, friend, onNewStory, onBack }: StoryBook
 
   // Prepare the voice of the whole book as soon as it opens, so "הקרא לי" starts right away on every page.
   const speakTexts = useMemo(() => spreads.map((s) => speakableText(s.speak)), [spreads]);
+  // The niqqud saved with the book is used as is; niqqud the voice still had to ask for (an old book) is kept on the
+  // book – only on a reader's own book (not the admin page) – so the next reading, on any device, asks no text again.
+  const ownBook = Boolean(onNewStory);
   useEffect(() => {
     if (!readAloud) return;
+    primeNiqqud(story.speech);
     let cancelled = false;
-    void prefetchAllSpeech(speakTexts, { tone: story.settings.tone }, () => cancelled);
+    const wanted = new Set(speakTexts);
+    let found: Record<string, string> = {};
+    const stopListening = onNiqqudAdded((plain, pointed) => {
+      if (wanted.has(plain)) found[plain] = pointed;
+    });
+    const keep = () => {
+      if (ownBook && Object.keys(found).length) addStorySpeech(story.id, found);
+      found = {};
+    };
+    void prefetchAllSpeech(speakTexts, { tone: story.settings.tone }, () => cancelled).then(keep);
     return () => {
       cancelled = true;
+      stopListening();
+      keep();
     };
-  }, [readAloud, speakTexts, story.settings.tone]);
+  }, [readAloud, speakTexts, story.settings.tone, story.speech, story.id, ownBook]);
   const current = spreads[Math.min(index, last)];
   useEffect(() => {
     indexRef.current = index;

@@ -166,6 +166,21 @@ describe('generateStory – Live Mode', () => {
     expect(generateJson.mock.calls.find((c) => c[1] === 'דג קטן')?.[2]).toMatchObject({ quality: 'best', thinking: 'low' });
   });
 
+  it('the title and end page get their read-aloud niqqud with the book (kept apart; the title shown stays plain)', async () => {
+    const hero = await makeHero();
+    const end = endSpeech(hero.name);
+    const generateJson = vi.fn<LiveProvider['generateJson']>(async (instructions, input) => {
+      if (instructions === STORY_INSTRUCTIONS) return JSON.stringify({ title: 'קיקי בים 🌊', pages: [{ text: 'א' }, { text: 'ב' }, { text: 'ג' }] });
+      if (input === 'קיקי בים') return JSON.stringify({ text: 'קִיקִי בַּיָּם' }); // read-aloud text: no emoji
+      if (input === end) return JSON.stringify({ text: end.replace('הסוף', 'הַסּוֹף') });
+      return '{}';
+    });
+    const provider: LiveProvider = { name: 'gemini', canGenerateImages: false, generateJson, generateImage: vi.fn() };
+    const story = await generateStory(hero, settings({ pageCount: 3 }), { provider });
+    expect(story.title).toBe('קיקי בים 🌊');
+    expect(story.speech).toEqual({ 'קיקי בים': 'קִיקִי בַּיָּם', [end]: end.replace('הסוף', 'הַסּוֹף') });
+  });
+
   it('English books and demo texts get no niqqud call', async () => {
     const generateJson = vi.fn<LiveProvider['generateJson']>().mockResolvedValue(JSON.stringify({ title: 'Kiki at sea', pages: [{ text: 'One.' }, { text: 'Two.' }, { text: 'Three.' }] }));
     const provider: LiveProvider = { name: 'gemini', canGenerateImages: false, generateJson, generateImage: vi.fn() };

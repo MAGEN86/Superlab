@@ -373,6 +373,16 @@ export function saveStory(story: Story): boolean {
   return writeData('stories', [story, ...rest]);
 }
 
+/**
+ * Keeps read-aloud niqqud on one of the user's own books (`Story.speech`). A book that is not theirs (the admin page
+ * shows other users' books) is left alone. Returns whether it was saved.
+ */
+export function addStorySpeech(id: string, entries: Readonly<Record<string, string>>): boolean {
+  const story = loadStories().find((s) => s.id === id);
+  if (!story || Object.keys(entries).length === 0) return false;
+  return saveStory({ ...story, speech: { ...story.speech, ...entries } });
+}
+
 export function deleteStory(id: string): boolean {
   pullChanges?.stories.set(id, null);
   sync?.storyDeleted(id);

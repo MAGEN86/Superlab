@@ -10,7 +10,8 @@ import { mockStoryPlan, type StoryPlan } from './mock/storyTexts';
 import { buildDuoScenePrompt, buildScenePrompt } from './promptBuilder';
 import { AiError, isOutOfCredits, isRasterDataUrl, PictureFailedError, pictureFailReason, type LiveProvider } from './providers/types';
 import { hashString, newId } from './random';
-import { addNiqqudToPages } from './speechService';
+import { speakableText } from './speakable';
+import { addNiqqudToPages, primeNiqqud } from './speechService';
 import { containsHebrew, softenText } from './safety';
 
 /**
@@ -215,9 +216,15 @@ async function writeStoryPlan(
 
   if (provider && !usedMock && lang === 'he') {
     // Niqqud on every page – the child reads it and the voice says it (pages that fail keep the plain text).
-    // The title stays plain: it is also the book's name in lists, file names and share messages.
-    const pointed = await addNiqqudToPages(plan.pages.map((p) => p.text), provider);
-    plan = { ...plan, pages: plan.pages.map((p, i) => ({ ...p, text: pointed[i] })) };
+    // The title stays plain: it is also the book's name in lists, file names and share messages. Its niqqud and the
+    // end page's are kept for the voice only (`speech`) – reading the book never needs a text call.
+    const names = friend ? twoNames(hero.name, friend.name, lang) : hero.name;
+    // One queue for all of them (a few at a time, under the server's per-minute limit).
+    const forVoice = [plan.title, endSpeech(names, lang)].map(speakableText);
+    const pointed = await addNiqqudToPages([...plan.pages.map((p) => p.text), ...forVoice], provider);
+    const spoken = pointed.slice(plan.pages.length);
+    const speech = Object.fromEntries(forVoice.map((t, i) => [t, spoken[i]] as const).filter(([t, p]) => p !== t));
+    plan = { ...plan, pages: plan.pages.map((p, i) => ({ ...p, text: pointed[i] })), ...(Object.keys(speech).length ? { speech } : {}) };
   }
   return { plan, usedMock };
 }
@@ -255,6 +262,7 @@ export async function generateStory(hero: Hero, rawSettings: StorySettings, opti
       };
   options.onCheckpoint?.({ ...book, pages: [...book.pages] });
 
+  primeNiqqud(plan.speech); // a resumed book: the voice recorded meanwhile reuses it
   options.onText?.({ title: plan.title, pages: plan.pages.map((p) => p.text) });
   const art = heroArtInput(hero, hero.variant);
   const pages: StoryPage[] = book.pages;
@@ -315,6 +323,7 @@ export async function generateStory(hero: Hero, rawSettings: StorySettings, opti
     settings,
     pages,
     isMock: usedMock,
+    ...(plan.speech ? { speech: plan.speech } : {}),
     createdAt: new Date().toISOString(),
   };
 }
