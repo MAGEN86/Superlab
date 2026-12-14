@@ -367,7 +367,6 @@ export const he = {
   'puzzle.tryNext': 'לנסות פאזל {level} {size}×{size}',
   'puzzle.placed': '{placed} מתוך {total} במקום',
   'puzzle.moves': '{moves} מהלכים',
-  'puzzle.hide': 'להסתיר',
   'puzzle.peek': 'להציץ בתמונה',
   'puzzle.shuffle': 'לערבב מחדש',
   'maze.sizeGroup': 'גודל המבוך',

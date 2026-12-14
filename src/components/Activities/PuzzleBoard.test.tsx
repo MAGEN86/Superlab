@@ -23,6 +23,22 @@ describe('PuzzleBoard', () => {
     expect(screen.getByText(/1 מהלכים/)).toBeInTheDocument();
   });
 
+  it('shows the whole picture only while the peek button is held down – the label never changes', () => {
+    const { container } = render(<PuzzleBoard hero={hero} />);
+    const peek = screen.getByRole('button', { name: 'להציץ בתמונה' });
+    const overlay = () => container.querySelector('img[aria-hidden]');
+    expect(overlay()).toBeNull();
+    fireEvent.pointerDown(peek, { button: 0, pointerId: 1 });
+    expect(overlay()).not.toBeNull();
+    expect(peek).toHaveTextContent('להציץ בתמונה');
+    fireEvent.pointerUp(peek, { pointerId: 1 });
+    expect(overlay()).toBeNull();
+    fireEvent.keyDown(peek, { key: ' ' });
+    expect(overlay()).not.toBeNull();
+    fireEvent.keyUp(peek, { key: ' ' });
+    expect(overlay()).toBeNull();
+  });
+
   it('lets a finger scroll the page over the board once the puzzle is solved', () => {
     render(<PuzzleBoard hero={hero} />);
     const board = screen.getByRole('group', { name: /פאזל של/ });

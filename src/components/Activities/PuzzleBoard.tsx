@@ -1,6 +1,6 @@
 import { motion, useReducedMotion } from 'framer-motion';
-import { Eye, EyeOff, Shuffle } from 'lucide-react';
-import { useRef, useState, type PointerEvent } from 'react';
+import { Eye, Shuffle } from 'lucide-react';
+import { useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import {
   PUZZLE_LEVELS,
   correctCount,
@@ -80,6 +80,19 @@ export function PuzzleBoard({ hero }: { hero: Hero }) {
     } else {
       swap(selected, pos);
     }
+  };
+
+  const startPeek = (e: PointerEvent<HTMLButtonElement>) => {
+    if (e.button > 0) return;
+    // Keep the press on the button even if the finger slides a little – it ends only when the finger lifts.
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+    setPeek(true);
+  };
+  const stopPeek = () => setPeek(false);
+  const peekKey = (down: boolean) => (e: KeyboardEvent) => {
+    if (e.key !== ' ' && e.key !== 'Enter') return;
+    e.preventDefault();
+    setPeek(down);
   };
 
   const posAt = (x: number, y: number): number | null => {
@@ -220,9 +233,25 @@ export function PuzzleBoard({ hero }: { hero: Hero }) {
           <span className="rounded-2xl border-[3px] border-lab-ink bg-white px-3 py-2 text-base font-bold sm:text-lg">
             <span aria-hidden>🔄</span> {t('puzzle.moves', { moves: game.moves })}
           </span>
-          <Button3D variant="sky" onClick={() => setPeek((p) => !p)} aria-pressed={peek}>
-            {peek ? <EyeOff className="size-6" aria-hidden /> : <Eye className="size-6" aria-hidden />}
-            {peek ? t('puzzle.hide') : t('puzzle.peek')}
+          {/* Hold to peek: the full picture shows only while the button is held down. The label never changes and
+              the button doesn't scale, so nothing on the screen moves. */}
+          <Button3D
+            variant="sky"
+            whileHover={undefined}
+            whileTap={undefined}
+            className="touch-none"
+            onPointerDown={startPeek}
+            onPointerUp={stopPeek}
+            onPointerCancel={stopPeek}
+            onLostPointerCapture={stopPeek}
+            onContextMenu={(e) => e.preventDefault()}
+            onKeyDown={peekKey(true)}
+            onKeyUp={peekKey(false)}
+            onBlur={stopPeek}
+            aria-pressed={peek}
+          >
+            <Eye className="size-6" aria-hidden />
+            {t('puzzle.peek')}
           </Button3D>
           <Button3D variant="white" onClick={() => start(game.level)}>
             <Shuffle className="size-6" aria-hidden />

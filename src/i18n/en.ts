@@ -365,7 +365,6 @@ export const en: Record<MessageKey, string> = {
   'puzzle.tryNext': 'Next: {level} puzzle {size}×{size}',
   'puzzle.placed': '{placed} of {total} in place',
   'puzzle.moves': '{moves} moves',
-  'puzzle.hide': 'Hide',
   'puzzle.peek': 'Peek at the picture',
   'puzzle.shuffle': 'Shuffle again',
   'maze.sizeGroup': 'Maze size',
