@@ -63,12 +63,15 @@ export function Gallery({ heroes, onOpen, onAdventure, onDelete, onCreate }: Gal
                 className="flex flex-col gap-2"
                 aria-label={t('gallery.open', { name: hero.name })}
               >
-                <span className="font-display truncate rounded-xl border-2 border-lab-ink bg-lab-yellow px-2 py-1 text-base font-black sm:text-xl">{hero.name}</span>
+                {/* The whole name, on two lines when long (never cut with "…"); room for two lines keeps the pictures in line. */}
+                <span className="font-display grid min-h-[3.25rem] place-items-center rounded-xl border-2 border-lab-ink bg-lab-yellow px-2 py-1 text-base leading-tight font-black text-balance break-words sm:min-h-[3.9rem] sm:text-xl">
+                  {hero.name}
+                </span>
                 <span className="overflow-hidden rounded-2xl">
                   <img src={hero.imageUrl} alt="" className="aspect-square w-full object-cover transition-transform hover:scale-105" />
                 </span>
               </button>
-              <p className="truncate text-center text-xs font-bold min-[400px]:text-sm sm:text-lg">
+              <p className="text-center text-xs leading-snug font-bold text-balance min-[400px]:text-sm sm:text-lg">
                 {hero.animals[0].emoji} {animalName(hero.animals[0], lang)} ➕ {hero.animals[1].emoji} {animalName(hero.animals[1], lang)}
               </p>
               <ConfirmBubble
@@ -82,7 +85,7 @@ export function Gallery({ heroes, onOpen, onAdventure, onDelete, onCreate }: Gal
                 }}
                 onCancel={closeConfirm}
                 tail="end"
-                className="flex flex-wrap gap-2 sm:flex-nowrap"
+                className="mt-auto flex flex-wrap gap-2 sm:flex-nowrap"
               >
                 {features.story && (
                   <Button3D variant="pink" onClick={() => onAdventure(hero)} className="basis-full px-2 sm:flex-1 sm:basis-auto">

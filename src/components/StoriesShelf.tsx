@@ -69,12 +69,15 @@ export function StoriesShelf({ heroes, onRead, onNewStory, onCreateHero, picking
                 whileHover={{ scale: 1.03 }}
                 whileTap={{ scale: 0.95 }}
                 transition={{ type: 'spring', stiffness: 300, damping: 20 }}
-                className="card-comic flex w-full min-w-0 flex-col gap-2 p-2 sm:p-3"
+                className="card-comic flex h-full w-full min-w-0 flex-col gap-2 p-2 sm:p-3"
                 aria-label={t('stories.pickHero', { name: hero.name })}
               >
-                <span className="font-display truncate rounded-xl border-2 border-lab-ink bg-lab-yellow px-2 py-1 text-base font-black sm:text-xl">{hero.name}</span>
+                {/* The whole name, on two lines when long (never cut with "…"); room for two lines keeps the pictures in line. */}
+                <span className="font-display grid min-h-[3.25rem] place-items-center rounded-xl border-2 border-lab-ink bg-lab-yellow px-2 py-1 text-base leading-tight font-black text-balance break-words sm:min-h-[3.9rem] sm:text-xl">
+                  {hero.name}
+                </span>
                 <img src={hero.imageUrl} alt="" className="aspect-square w-full rounded-2xl object-cover" />
-                <span className="truncate text-center text-xs font-bold min-[400px]:text-sm sm:text-base">
+                <span className="text-center text-xs leading-snug font-bold text-balance min-[400px]:text-sm sm:text-base">
                   {hero.animals[0].emoji} {animalName(hero.animals[0], lang)} ➕ {hero.animals[1].emoji} {animalName(hero.animals[1], lang)}
                 </span>
               </motion.button>
@@ -142,8 +145,8 @@ export function StoriesShelf({ heroes, onRead, onNewStory, onCreateHero, picking
                         className="absolute bottom-1.5 end-1.5 size-10 rounded-full border-[3px] border-white object-cover shadow-md sm:size-14"
                       />
                     </span>
-                    <span className="font-display line-clamp-2 text-base font-black sm:text-xl">📖 {s.title}</span>
-                    <span className="truncate text-xs font-bold text-lab-purple sm:text-sm">🦸 {names}</span>
+                    <span className="font-display text-base leading-snug font-black break-words sm:text-xl">📖 {s.title}</span>
+                    <span className="text-xs leading-snug font-bold break-words text-lab-purple sm:text-sm">🦸 {names}</span>
                     <span className="text-xs text-lab-ink/60 sm:text-sm">{t('hub.pages', { count: s.pages.length })}</span>
                   </button>
                   <ConfirmBubble

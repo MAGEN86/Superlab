@@ -160,7 +160,7 @@ function SideDoor({
       className={`group relative flex min-h-0 items-center justify-between gap-2 overflow-hidden rounded-[1.75rem] border-[3px] border-lab-ink ps-4 pe-2 py-2 sm:flex-col-reverse sm:justify-center sm:gap-3 sm:rounded-[2rem] sm:p-5 ${className}`}
     >
       {children}
-      <span className="relative flex min-w-0 flex-col items-start gap-1.5 text-start sm:items-center sm:gap-2 sm:text-center">
+      <span className="relative flex min-w-0 flex-1 flex-col items-center gap-1.5 text-center sm:flex-none sm:gap-2">
         <span className={`font-display whitespace-nowrap text-2xl leading-tight font-black max-[350px]:text-xl max-sm:ltr:text-[1.3rem] sm:text-4xl ${titleShadow}`}>{title}</span>
         <span className={`text-balance rounded-2xl px-3 py-0.5 text-[0.8rem] font-bold min-[390px]:text-sm sm:px-4 sm:py-1 sm:text-lg ${captionClass}`}>{caption}</span>
       </span>
