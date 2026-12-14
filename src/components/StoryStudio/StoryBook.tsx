@@ -225,7 +225,7 @@ export function StoryBook({ story, hero, friend, onNewStory, onBack }: StoryBook
         ease: 'easeInOut',
         onComplete: () => setFlip((cur) => (cur?.hint ? null : cur)),
       });
-    }, index === 0 ? 2500 : 7000);
+    }, index === 0 ? 2500 : 10000);
     return () => window.clearTimeout(timer);
   }, [index, flip, speaking, last, reduceMotion, turnProgress]);
 
