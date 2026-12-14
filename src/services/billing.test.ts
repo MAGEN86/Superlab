@@ -4,7 +4,7 @@ let billingOn = true;
 const setBalance = vi.fn();
 vi.mock('./auth', () => ({ accountsEnabled: () => true, currentAccessToken: () => 'token', LAB_API: '/api/lab' }));
 vi.mock('./appConfig', () => ({ serverBilling: () => billingOn, setBalance: (n: number) => setBalance(n) }));
-const { buyPack, canBuyCredits, formatPrice, loadOffers, resetBilling, restorePurchases } = await import('./billing');
+const { buyPack, canBuyCredits, formatPrice, inPlayApp, loadOffers, resetBilling, restorePurchases } = await import('./billing');
 
 const consume = vi.fn(() => Promise.resolve());
 const dgs = {
@@ -94,5 +94,20 @@ describe('billing (Google Play)', () => {
     expect(JSON.parse(String((fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1].body))).toEqual({ productId: 'credits_5', purchaseToken: 'old-token-123456', price: { currency: 'ILS', value: '4.90' } });
     expect(setBalance).toHaveBeenCalledWith(15);
     expect(consume).toHaveBeenCalledWith('old-token-123456');
+  });
+});
+
+describe('inPlayApp', () => {
+  afterEach(() => sessionStorage.clear());
+
+  it('is the Play app with Play Billing, or when Chrome opened it from the app (kept after a reload)', () => {
+    expect(inPlayApp()).toBe(true); // getDigitalGoodsService is stubbed
+    vi.unstubAllGlobals();
+    expect(inPlayApp()).toBe(false); // a normal browser
+    const referrer = vi.spyOn(document, 'referrer', 'get').mockReturnValue('android-app://com.magen86.superlab/');
+    expect(inPlayApp()).toBe(true);
+    referrer.mockReturnValue('https://superlab-app.com/');
+    expect(inPlayApp()).toBe(true); // same tab after a reload
+    referrer.mockRestore();
   });
 });

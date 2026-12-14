@@ -46,6 +46,26 @@ function digitalGoods(): Promise<DigitalGoodsService | null> {
   return service;
 }
 
+const PLAY_APP_REFERRER = 'android-app://com.magen86.superlab';
+const PLAY_APP_KEY = 'superlab-play-app';
+
+/**
+ * Running inside the Google Play app (the TWA)? Chrome opens it with an `android-app://` referrer – kept for this tab in
+ * sessionStorage (a reload inside the app loses the referrer; Chrome's own tabs never get it), or Play Billing is there.
+ * There "🙋 ask for credits" is never shown – the Play app is buy only (the owner's decision).
+ */
+export function inPlayApp(): boolean {
+  if (typeof window === 'undefined') return false;
+  if (typeof (window as WithDigitalGoods).getDigitalGoodsService === 'function') return true;
+  try {
+    if (document.referrer.startsWith(PLAY_APP_REFERRER)) sessionStorage.setItem(PLAY_APP_KEY, '1');
+    return sessionStorage.getItem(PLAY_APP_KEY) === '1';
+  } catch {
+    return document.referrer.startsWith(PLAY_APP_REFERRER);
+  }
+}
+inPlayApp(); // note it on start, before anything can reload the page
+
 /** "🛒 buy credits" is offered: the Play app with billing + a signed-in user + the server can check purchases. */
 export async function canBuyCredits(): Promise<boolean> {
   if (!accountsEnabled() || !currentAccessToken() || !serverBilling()) return false;

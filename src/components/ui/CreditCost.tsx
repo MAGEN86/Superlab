@@ -5,7 +5,7 @@ import { requestMoreCredits, type CreditRequestResult } from '../../services/app
 import { useT } from '../../hooks/useLang';
 import { useParentGate } from '../../hooks/useParentGate';
 import { BuyCreditsButton } from './BuyCredits';
-import { useCanBuy } from '../../hooks/useCanBuy';
+import { useCanAsk } from '../../hooks/useCanBuy';
 import { inDialog } from './dialogLayer';
 
 /**
@@ -82,7 +82,7 @@ export function RequestCreditsButton({ className = '' }: { className?: string })
 /** Shown instead of starting an action that needs more credits than the child has. */
 export function NoCreditsNotice({ missing, onClose }: { missing: number; onClose?: () => void }) {
   const t = useT();
-  const canBuy = useCanBuy();
+  const canAsk = useCanAsk();
   return (
     <motion.div
       role="alert"
@@ -91,9 +91,10 @@ export function NoCreditsNotice({ missing, onClose }: { missing: number; onClose
       className="card-comic flex flex-col items-center gap-3 border-lab-orange bg-lab-cream p-4 text-center"
     >
       <p className="text-lg font-black">{missing === 1 ? t('credits.missingOne') : t('credits.missingMany', { missing })}</p>
-      <p className="text-sm text-lab-ink/70">{t(canBuy === false ? 'credits.whyAsk' : 'credits.whyBuy')}</p>
+      <p className="text-sm text-lab-ink/70">{t(canAsk ? 'credits.whyAsk' : 'credits.whyBuy')}</p>
       {/* The Play app: buy only (a grown-up, behind the parent gate); elsewhere: ask the lab manager. */}
-      {canBuy ? <BuyCreditsButton onBought={onClose} /> : canBuy === false && <RequestCreditsButton />}
+      <BuyCreditsButton onBought={onClose} />
+      {canAsk && <RequestCreditsButton />}
       {onClose && (
         <button type="button" onClick={onClose} className="min-h-11 text-sm font-bold text-lab-ink/60 underline">
           {t('common.close')}
@@ -106,7 +107,7 @@ export function NoCreditsNotice({ missing, onClose }: { missing: number; onClose
 /** The balance chip in the header – tap it to see what credits are for and to ask for more. */
 export function CreditBalance() {
   const t = useT();
-  const canBuy = useCanBuy();
+  const canAsk = useCanAsk();
   const credits = useCredits();
   const [open, setOpen] = useState(false);
   const boxRef = useRef<HTMLDivElement>(null);
@@ -149,7 +150,8 @@ export function CreditBalance() {
           >
             <p className="font-display text-2xl font-black">{t('credits.balance', { credits })}</p>
             <p className="text-sm text-lab-ink/70">{t('credits.prices')}</p>
-            {canBuy ? <BuyCreditsButton onBought={() => setOpen(false)} /> : canBuy === false && <RequestCreditsButton />}
+            <BuyCreditsButton onBought={() => setOpen(false)} />
+            {canAsk && <RequestCreditsButton />}
           </motion.div>
         )}
       </AnimatePresence>

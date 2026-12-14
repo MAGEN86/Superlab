@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { canBuyCredits } from '../services/billing';
+import { canBuyCredits, inPlayApp } from '../services/billing';
 
 /** The last answer – a pop-over opened again knows it at once (no flash of the wrong button). */
 let known: boolean | null = null;
@@ -21,4 +21,10 @@ export function useCanBuy(): boolean | null {
     };
   }, []);
   return canBuy;
+}
+
+/** "🙋 ask the lab manager" is offered: only outside the Play app, once we know buying is not possible here. */
+export function useCanAsk(): boolean {
+  const canBuy = useCanBuy();
+  return canBuy === false && !inPlayApp();
 }
