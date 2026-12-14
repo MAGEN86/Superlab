@@ -56,7 +56,11 @@ export function AdminPage() {
     setFailed(false);
     try {
       const res = await adminApi.overview();
-      setData({ overview: res.overview, users: res.users, adminId: res.adminId });
+      setData({
+        overview: res.overview,
+        users: res.users,
+        adminId: res.adminId,
+      });
       const config = normalizeConfig(res.config);
       if (JSON.stringify(draftRef.current) === JSON.stringify(savedRef.current)) setDraft(config);
       setSaved(config);
@@ -130,14 +134,13 @@ export function AdminPage() {
           😕 לא הצלחנו לטעון את נתוני הניהול. בדקו שאתם מחוברים עם חשבון המנהל ונסו "רענון".
         </p>
       )}
-      {!data && loading && (
-        <p className="flex justify-center p-10" aria-label="טוען">
-          <LoaderCircle className="size-12 animate-spin text-lab-purple" aria-hidden />
-        </p>
-      )}
+      {!data && loading && tab !== 'overview' && <BigLoader />}
 
-      {data && tab === 'overview' && <Overview overview={data.overview} users={data.users} onOpenUser={showUser} />}
-      {data && tab === 'users' && !openUser && <UserList users={data.users} adminId={data.adminId} onOpen={setOpenUser} onChanged={() => void load()} />}
+      {/* The overview's charts load on their own, at the same time as the numbers – nothing waits for the rest. */}
+      {tab === 'overview' && <Overview data={data} loading={loading} onOpenUser={showUser} />}
+      {data && tab === 'users' && !openUser && (
+        <UserList users={data.users} adminId={data.adminId} onOpen={setOpenUser} onChanged={() => void load()} />
+      )}
       {data && tab === 'users' && openUser && (
         <UserDetail
           key={openUser.id}
@@ -181,6 +184,14 @@ export function AdminPage() {
   );
 }
 
+function BigLoader() {
+  return (
+    <p className="flex justify-center p-10" aria-label="טוען">
+      <LoaderCircle className="size-12 animate-spin text-lab-purple" aria-hidden />
+    </p>
+  );
+}
+
 function Tile({ emoji, label, value, hint }: { emoji: string; label: string; value: number | string; hint?: string }) {
   return (
     <div className="card-comic flex flex-col gap-1 p-4">
@@ -205,13 +216,26 @@ function byRecentActivity(users: AdminUser[]): AdminUser[] {
   return [...users].sort((a, b) => lastSeen(b) - lastSeen(a));
 }
 
-function Overview({ overview, users, onOpenUser }: { overview: AdminOverview; users: AdminUser[]; onOpenUser: (u: AdminUser) => void }) {
-  const pending = users.filter((u) => !u.approved);
-  const max = Math.max(1, ...overview.days.map((d) => Math.max(d.images, d.creations)));
-  const recent = byRecentActivity(users).slice(0, 5);
-
+function Overview({ data, loading, onOpenUser }: { data: AdminData | null; loading: boolean; onOpenUser: (u: AdminUser) => void }) {
   return (
     <div className="flex flex-col gap-5">
+      {data ? <OverviewNumbers overview={data.overview} users={data.users} onOpenUser={onOpenUser} /> : loading && <BigLoader />}
+
+      <FunnelChart />
+
+      <SourcesChart />
+
+      {data && <RecentUsers users={data.users} onOpenUser={onOpenUser} />}
+    </div>
+  );
+}
+
+function OverviewNumbers({ overview, users, onOpenUser }: { overview: AdminOverview; users: AdminUser[]; onOpenUser: (u: AdminUser) => void }) {
+  const pending = users.filter((u) => !u.approved);
+  const max = Math.max(1, ...overview.days.map((d) => Math.max(d.images, d.creations)));
+
+  return (
+    <>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <Tile emoji="👥" label="משתמשים רשומים" value={overview.users} hint={`${overview.approved} מאושרים`} />
         <Tile emoji="🔥" label="פעילים השבוע" value={overview.active_week} hint={`${overview.active_today} היום`} />
@@ -240,7 +264,11 @@ function Overview({ overview, users, onOpenUser }: { overview: AdminOverview; us
         <h2 className="font-display text-xl font-black">📈 14 הימים האחרונים</h2>
         <div className="flex h-40 items-end gap-1" role="img" aria-label="ציורים ויצירות בכל יום ב-14 הימים האחרונים">
           {overview.days.map((d) => (
-            <div key={d.day} className="flex h-full flex-1 flex-col items-center justify-end gap-0.5" title={`${formatDate(d.day)}: ${d.images} ציורים, ${d.creations} יצירות, ${d.users} משתמשים`}>
+            <div
+              key={d.day}
+              className="flex h-full flex-1 flex-col items-center justify-end gap-0.5"
+              title={`${formatDate(d.day)}: ${d.images} ציורים, ${d.creations} יצירות, ${d.users} משתמשים`}
+            >
               <div className="flex w-full flex-1 items-end justify-center gap-0.5">
                 <span className="w-1/2 rounded-t bg-lab-purple" style={{ height: `${(d.images / max) * 100}%` }} />
                 <span className="w-1/2 rounded-t bg-lab-pink" style={{ height: `${(d.creations / max) * 100}%` }} />
@@ -260,26 +288,42 @@ function Overview({ overview, users, onOpenUser }: { overview: AdminOverview; us
           </span>
         </p>
       </section>
-
-      <FunnelChart />
-
-      <SourcesChart />
-
-      <section className="card-comic flex flex-col gap-2 p-4">
-        <h2 className="font-display text-xl font-black">🕒 פעילים לאחרונה</h2>
-        {recent.map((u) => (
-          <button key={u.id} type="button" onClick={() => onOpenUser(u)} className="flex min-h-12 items-center gap-3 rounded-2xl px-2 text-start hover:bg-lab-mist">
-            <UserAvatar user={u} />
-            <span className="min-w-0 flex-1 truncate font-bold">{u.name || u.email}</span>
-            <span className="text-sm text-lab-ink/60">{timeAgo(u.last_active ?? u.last_sign_in_at)}</span>
-          </button>
-        ))}
-      </section>
-    </div>
+    </>
   );
 }
 
-function UserList({ users, adminId, onOpen, onChanged }: { users: AdminUser[]; adminId: string; onOpen: (u: AdminUser) => void; onChanged: () => void }) {
+function RecentUsers({ users, onOpenUser }: { users: AdminUser[]; onOpenUser: (u: AdminUser) => void }) {
+  const recent = byRecentActivity(users).slice(0, 5);
+  return (
+    <section className="card-comic flex flex-col gap-2 p-4">
+      <h2 className="font-display text-xl font-black">🕒 פעילים לאחרונה</h2>
+      {recent.map((u) => (
+        <button
+          key={u.id}
+          type="button"
+          onClick={() => onOpenUser(u)}
+          className="flex min-h-12 items-center gap-3 rounded-2xl px-2 text-start hover:bg-lab-mist"
+        >
+          <UserAvatar user={u} />
+          <span className="min-w-0 flex-1 truncate font-bold">{u.name || u.email}</span>
+          <span className="text-sm text-lab-ink/60">{timeAgo(u.last_active ?? u.last_sign_in_at)}</span>
+        </button>
+      ))}
+    </section>
+  );
+}
+
+function UserList({
+  users,
+  adminId,
+  onOpen,
+  onChanged,
+}: {
+  users: AdminUser[];
+  adminId: string;
+  onOpen: (u: AdminUser) => void;
+  onChanged: () => void;
+}) {
   const [query, setQuery] = useState('');
   const q = query.trim().toLowerCase();
   const shown = byRecentActivity(users.filter((u) => !q || `${u.name ?? ''} ${u.email ?? ''}`.toLowerCase().includes(q)));
@@ -308,8 +352,8 @@ function UserList({ users, adminId, onOpen, onChanged }: { users: AdminUser[]; a
               <StatusBadge user={u} />
             </div>
             <p className="text-sm text-lab-ink/70">
-              🪙 {u.credits} · 🦸 {u.heroes} · 📖 {u.stories} · 🖍️ {u.coloring} · 🎨 היום {u.images_today} · 🕒 {timeAgo(u.last_active ?? u.last_sign_in_at)} · 📅{' '}
-              {formatDate(u.created_at)}
+              🪙 {u.credits} · 🦸 {u.heroes} · 📖 {u.stories} · 🖍️ {u.coloring} · 🎨 היום {u.images_today} · 🕒{' '}
+              {timeAgo(u.last_active ?? u.last_sign_in_at)} · 📅 {formatDate(u.created_at)}
             </p>
             <div className="flex flex-wrap items-center gap-2">
               <Button3D variant="sky" onClick={() => onOpen(u)}>

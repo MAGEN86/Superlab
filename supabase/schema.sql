@@ -443,3 +443,77 @@ create table if not exists public.kept_pictures (
 create index if not exists kept_pictures_created_idx on public.kept_pictures (created_at);
 alter table public.kept_pictures enable row level security;
 revoke all on table public.kept_pictures from anon, authenticated;
+
+-- Faster admin page (Dec 2026): one pass over each table instead of a sub-query per user / per day, and an index for
+-- the admin charts (funnel, sources) and the daily picture cap, which look up activity by kind + time. Same results
+-- and the same columns as before. Safe to run again.
+create index if not exists activity_kind_created_idx on public.activity (kind, created_at desc);
+
+create or replace function public.admin_user_stats()
+returns table (
+  id uuid, email text, name text, avatar_url text, approved boolean, created_at timestamptz,
+  last_sign_in_at timestamptz, last_active timestamptz,
+  heroes bigint, stories bigint, coloring bigint, images_today bigint, ai_week bigint, credits integer
+) language sql stable security definer set search_path = public as $$
+  with act as (
+    select a.user_id,
+      max(a.created_at) as last_active,
+      count(*) filter (where a.kind = 'ai-image' and a.created_at > date_trunc('day', now())) as images_today,
+      count(*) filter (where a.kind like 'ai-%' and a.created_at > now() - interval '7 days') as ai_week
+    from public.activity a where a.user_id is not null group by a.user_id
+  ),
+  h as (select user_id, count(*) as n from public.heroes group by user_id),
+  s as (select user_id, count(*) as n from public.stories group by user_id),
+  c as (select user_id, count(*) as n from public.coloring_pages group by user_id)
+  select p.id, p.email, p.name, p.avatar_url, p.approved, p.created_at,
+    u.last_sign_in_at,
+    act.last_active,
+    coalesce(h.n, 0), coalesce(s.n, 0), coalesce(c.n, 0),
+    coalesce(act.images_today, 0), coalesce(act.ai_week, 0),
+    p.credits
+  from public.profiles p
+  left join auth.users u on u.id = p.id
+  left join act on act.user_id = p.id
+  left join h on h.user_id = p.id
+  left join s on s.user_id = p.id
+  left join c on c.user_id = p.id
+  order by p.created_at desc;
+$$;
+revoke all on function public.admin_user_stats() from public, anon, authenticated;
+grant execute on function public.admin_user_stats() to service_role;
+
+create or replace function public.admin_overview()
+returns jsonb language sql stable security definer set search_path = public as $$
+  with today as (select date_trunc('day', now()) as t),
+  recent as (
+    select a.user_id, a.kind, a.created_at from public.activity a, today
+    where a.created_at >= today.t - interval '13 days'
+  ),
+  per_day as (
+    select date_trunc('day', created_at) as day,
+      count(*) filter (where kind = 'ai-image') as images,
+      count(*) filter (where kind in ('hero', 'story', 'coloring')) as creations,
+      count(distinct user_id) as users
+    from recent group by 1
+  )
+  select jsonb_build_object(
+    'users', (select count(*) from public.profiles),
+    'approved', (select count(*) from public.profiles where approved),
+    'active_week', (select count(distinct user_id) from public.activity where created_at > now() - interval '7 days'),
+    'active_today', (select count(distinct r.user_id) from recent r, today where r.created_at > today.t),
+    'heroes', (select count(*) from public.heroes),
+    'stories', (select count(*) from public.stories),
+    'coloring', (select count(*) from public.coloring_pages),
+    'images_today', (select count(*) from recent r, today where r.kind = 'ai-image' and r.created_at > today.t),
+    'ai_today', (select count(*) from recent r, today where r.kind like 'ai-%' and r.created_at > today.t),
+    'days', (
+      select coalesce(jsonb_agg(jsonb_build_object(
+          'day', g.day::date, 'images', coalesce(d.images, 0), 'creations', coalesce(d.creations, 0), 'users', coalesce(d.users, 0)
+        ) order by g.day), '[]'::jsonb)
+      from today, generate_series(today.t - interval '13 days', today.t, interval '1 day') as g(day)
+      left join per_day d on d.day = g.day
+    )
+  );
+$$;
+revoke all on function public.admin_overview() from public, anon, authenticated;
+grant execute on function public.admin_overview() to service_role;

@@ -24,6 +24,8 @@ export const STORAGE_KEYS = {
   coloring: 'superhero-lab:coloring:v1',
   /** A book / hero still being made (types/pending.ts) – this device only, never synced. */
   pending: 'superhero-lab:pending:v1',
+  /** Which version (cloud updated_at) of each row this device already has: { "h:<id>" | "s:<id>" | "c:<hero>|<variant>": time }. */
+  cloudMarks: 'superhero-lab:cloud-marks:v1',
 } as const;
 
 export interface AppSettings {
@@ -62,7 +64,7 @@ export function setStorageScope(userId: string): void {
 /** The signed-in user whose data storage holds now ('' = none / local development). */
 export const storageScope = (): string => scope;
 
-type DataKey = 'heroes' | 'stories' | 'coloring' | 'pending';
+type DataKey = 'heroes' | 'stories' | 'coloring' | 'pending' | 'cloudMarks';
 const dataKey = (name: DataKey) => (scope ? `${STORAGE_KEYS[name]}:${scope}` : STORAGE_KEYS[name]);
 
 export interface SyncHandler {
@@ -168,7 +170,7 @@ export async function hydrateStorage(customBackend?: KvBackend | null): Promise<
   const db = backend;
   if (!db) return;
   await pending;
-  for (const name of ['heroes', 'stories', 'coloring', 'pending'] as const) {
+  for (const name of ['heroes', 'stories', 'coloring', 'pending', 'cloudMarks'] as const) {
     const key = dataKey(name);
     if (memory.has(key)) continue; // already loaded – memory is always the newest copy
     try {
@@ -342,6 +344,12 @@ export function saveColoring(heroId: string, variant: number, url: string): bool
   return writeData('coloring', next);
 }
 
+/** Every saved coloring page of this user: { "<heroId>|<variant>": url }. */
+export function loadAllColoring(): ColoringStore {
+  const store = readData<ColoringStore>('coloring', {});
+  return store && typeof store === 'object' && !Array.isArray(store) ? { ...store } : {};
+}
+
 export function deleteColoring(heroId: string): void {
   const store = readData<ColoringStore>('coloring', {});
   if (!store || typeof store !== 'object') return;
@@ -386,6 +394,19 @@ export function savePendingWork(changes: Partial<PendingWork>): boolean {
   const next: PendingWork = { ...loadPendingWork(), ...changes };
   for (const key of Object.keys(next) as (keyof PendingWork)[]) if (next[key] === undefined) delete next[key];
   return writeData('pending', next);
+}
+
+/* ---------- Cloud versions already on this device (services/cloud.ts downloads only what changed) ---------- */
+
+export type CloudMarks = Record<string, string>;
+
+export function loadCloudMarks(): CloudMarks {
+  const value = readData<unknown>('cloudMarks', {});
+  return value && typeof value === 'object' && !Array.isArray(value) ? (value as CloudMarks) : {};
+}
+
+export function saveCloudMarks(marks: CloudMarks): void {
+  writeData('cloudMarks', marks);
 }
 
 /* ---------- Settings ---------- */
