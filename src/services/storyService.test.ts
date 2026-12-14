@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { animal, kikiDraft } from '../test/fixtures';
 import type { Hero, StorySettings } from '../types/hero';
+import type { PendingBook } from '../types/pending';
 import { generateHero } from './aiService';
 import { mockStoryPlan } from './mock/storyTexts';
 import { AiError, PictureFailedError, type LiveProvider } from './providers/types';
@@ -284,5 +285,50 @@ describe('read-aloud ready with the book', () => {
   it('bookSpeechTexts = cover, every page, then the end page (what StoryBook reads)', () => {
     expect(bookSpeechTexts('הכותרת', ['עמוד 1', 'עמוד 2'], 'קיקי ובובו')).toEqual(['הכותרת', 'עמוד 1', 'עמוד 2', endSpeech('קיקי ובובו')]);
     expect(endSpeech('קיקי')).toBe('הסוף. כל הכבוד, קיקי!');
+  });
+});
+
+describe('generateStory – a book cut off half way goes on (pendingWork)', () => {
+  it('every page picture has its own key, and the book is saved after the words and after every page', async () => {
+    const hero = await makeHero();
+    const generateImage = vi.fn<LiveProvider['generateImage']>().mockResolvedValue('data:image/png;base64,T0s=');
+    const provider: LiveProvider = { name: 'gemini', canGenerateImages: true, generateJson: vi.fn().mockResolvedValue('{}'), generateImage };
+    const checkpoints: PendingBook[] = [];
+    const story = await generateStory(hero, settings({ pageCount: 3 }), { provider, onCheckpoint: (b) => checkpoints.push(b) });
+    expect(checkpoints.map((b) => b.pages.length)).toEqual([0, 1, 2, 3]);
+    const { jobId } = checkpoints[0];
+    expect(generateImage.mock.calls.map((c) => c[0].key)).toEqual([`${jobId}-0`, `${jobId}-1`, `${jobId}-2`]);
+    expect(story.id).toBe(jobId); // saving the same book twice never makes two books
+    expect(checkpoints[0].plan.title).toBe(story.title);
+  });
+
+  it('resume: the words and the drawn pages are kept – only the missing pages are drawn, with the same keys', async () => {
+    const hero = await makeHero();
+    const first = vi.fn<LiveProvider['generateImage']>().mockResolvedValueOnce('data:image/png;base64,T0s=').mockRejectedValue(new AiError('x', 503));
+    const writer = vi.fn().mockResolvedValue('{}');
+    let saved: PendingBook | null = null;
+    await generateStory(hero, settings({ pageCount: 3 }), {
+      provider: { name: 'gemini', canGenerateImages: true, generateJson: writer, generateImage: first },
+      pictureRetryDelaysMs: [],
+      onCheckpoint: (b) => (saved = b),
+    }).catch(() => {});
+    const cut = saved as unknown as PendingBook;
+    expect(cut.pages).toHaveLength(1);
+
+    const again = vi.fn<LiveProvider['generateImage']>().mockResolvedValue('data:image/png;base64,QUdBSU4=');
+    const writerAgain = vi.fn();
+    const progress: number[] = [];
+    const story = await generateStory(hero, settings({ pageCount: 5, tone: 'bedtime' }), {
+      provider: { name: 'gemini', canGenerateImages: true, generateJson: writerAgain, generateImage: again },
+      resume: cut,
+      onProgress: (done) => progress.push(done),
+    });
+    expect(writerAgain).not.toHaveBeenCalled(); // the words are not written again
+    expect(again.mock.calls.map((c) => c[0].key)).toEqual([`${cut.jobId}-1`, `${cut.jobId}-2`]);
+    expect(story.pages).toHaveLength(3); // the cut-off book's settings, not the new ones
+    expect(story.settings.tone).toBe('funny');
+    expect(story.pages[0].imageUrl).toBe(cut.pages[0].imageUrl);
+    expect(story.id).toBe(cut.jobId);
+    expect(progress).toEqual([1, 2, 3]);
   });
 });

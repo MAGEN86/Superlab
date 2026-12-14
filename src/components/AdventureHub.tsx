@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { FEATURES } from '../config/features';
 import { downloadStoryPdf } from '../services/download';
 import { deleteStory, loadHeroes, loadStories, subscribeLocalData } from '../services/storage';
+import { pendingBook } from '../services/pendingWork';
 import type { Hero, Story } from '../types/hero';
 import { StoryStudio } from './StoryStudio/StoryStudio';
 import { Button3D } from './ui/Button3D';
@@ -14,16 +15,18 @@ import { useT } from '../hooks/useLang';
 interface AdventureHubProps {
   hero: Hero;
   onBack: () => void;
+  /** Open another hero's books (its book is still being made and goes on there). */
+  onOpenHero?: (hero: Hero) => void;
 }
 
 type Mode = { name: 'menu' } | { name: 'story'; story?: Story } | { name: 'video' };
 
 /** The hero's stories: start a new picture book or reopen a saved one. (Video is frozen – see FEATURES.) */
-export function AdventureHub({ hero, onBack }: AdventureHubProps) {
+export function AdventureHub({ hero, onBack, onOpenHero }: AdventureHubProps) {
   const t = useT();
   const [stories, setStories] = useState<Story[]>(() => loadStories(hero.id));
-  // No saved stories yet → go straight to "new story" (one less screen).
-  const [mode, setMode] = useState<Mode>(() => (stories.length === 0 ? { name: 'story' } : { name: 'menu' }));
+  // No saved stories yet → go straight to "new story" (one less screen). A book of this hero still being made → there too.
+  const [mode, setMode] = useState<Mode>(() => (stories.length === 0 || pendingBook()?.heroId === hero.id ? { name: 'story' } : { name: 'menu' }));
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const refresh = () => setStories(loadStories(hero.id));
   // Books from the cloud copy (it arrives a moment after the lab opens) join the shelf.
@@ -41,7 +44,7 @@ export function AdventureHub({ hero, onBack }: AdventureHubProps) {
   const friendOf = (story: Story): Hero | null => (story.friend ? (loadHeroes().find((h) => h.id === story.friend?.heroId) ?? null) : null);
 
   if (mode.name === 'story') {
-    return <StoryStudio key={mode.story?.id ?? 'new'} hero={mode.story ? ownerOf(mode.story) : hero} initialStory={mode.story} onBack={backToMenu} onSaved={refresh} />;
+    return <StoryStudio key={mode.story?.id ?? 'new'} hero={mode.story ? ownerOf(mode.story) : hero} initialStory={mode.story} onBack={backToMenu} onSaved={refresh} onOpenPendingBook={onOpenHero} />;
   }
   if (mode.name === 'video' && FEATURES.video) {
     return <VideoStudio hero={hero} onBack={backToMenu} />;

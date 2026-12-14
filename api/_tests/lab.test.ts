@@ -2,7 +2,7 @@ import { createVerify, generateKeyPairSync } from 'node:crypto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CREDIT_PACKS as APP_PACKS } from '../../src/data/creditPacks.ts';
 import { COLORING_PAGE_ANCHOR } from '../../src/data/coloringAnchor.ts';
-import { allowedModels, approveSignature, cleanSource, COLORING_ANCHOR, CREDIT_PACKS, creditSignature, escapeHtml, funnelCounts, handleLab, isImageRequest, paidLine, playServiceAccount, isGoogleAccountProblem, resetLabState, sanitizeConfig, sourceCounts, type LabEnv } from '../lab.ts';
+import { allowedModels, approveSignature, cleanSource, COLORING_ANCHOR, CREDIT_PACKS, creditSignature, escapeHtml, funnelCounts, handleLab, isImageRequest, paidLine, playServiceAccount, isGoogleAccountProblem, resetLabState, sanitizeConfig, sourceCounts, type LabDeps, type LabEnv } from '../lab.ts';
 
 const ENV: LabEnv = {
   GEMINI_API_KEY: 'gemini-secret',
@@ -39,6 +39,8 @@ interface FakeDb {
   /** Telegram is down: every sendMessage throws (network) or answers this status; tries are counted. */
   telegramDown?: 'throw' | number;
   telegramTries?: number;
+  /** kept_pictures rows by "<user>|<key>"; undefined = the table is not there yet (404). */
+  kept?: Record<string, { status: string; response: string | null; created_at: string }>;
 }
 
 /** Fake Supabase + Telegram + Google behind one fetch. */
@@ -178,6 +180,36 @@ function fakeServices(db: FakeDb) {
       if (/image/.test(url)) return Response.json({ candidates: [{ content: { parts: [{ inlineData: { mimeType: 'image/png', data: 'QUJD' } }] } }] });
       return Response.json({ candidates: [] });
     }
+    if (url.startsWith('https://db.test/rest/v1/kept_pictures')) {
+      if (!db.kept) return new Response('{"message":"relation does not exist"}', { status: 404 });
+      const uid = /user_id=eq\.([^&]+)/.exec(url)?.[1];
+      const key = decodeURIComponent(/[?&]key=eq\.([^&]+)/.exec(url)?.[1] ?? '');
+      if (init?.method === 'POST') {
+        const row = JSON.parse(init.body as string) as { user_id: string; key: string; status: string };
+        const id = `${row.user_id}|${row.key}`;
+        if (db.kept[id]) return Response.json([]);
+        db.kept[id] = { status: row.status, response: null, created_at: new Date(deps.now()).toISOString() };
+        return Response.json([row], { status: 201 });
+      }
+      if (init?.method === 'PATCH') {
+        Object.assign(db.kept[`${uid}|${key}`], JSON.parse(init.body as string));
+        return new Response(null, { status: 204 });
+      }
+      if (init?.method === 'DELETE') {
+        const job = /key\.eq\.([^,]+),key\.like\.[^)]+\)/.exec(decodeURIComponent(url))?.[1];
+        const before = /created_at=lt\.([^&]+)/.exec(url)?.[1];
+        for (const [id, row] of Object.entries(db.kept)) {
+          const [rowUser, rowKey] = id.split('|');
+          const gone = before
+            ? row.created_at < decodeURIComponent(before)
+            : rowUser === uid && (job ? rowKey === job || rowKey.startsWith(`${job}-`) : rowKey === key);
+          if (gone) delete db.kept[id];
+        }
+        return new Response(null, { status: 204 });
+      }
+      const row = db.kept[`${uid}|${key}`];
+      return Response.json(row ? [row] : []);
+    }
     throw new Error(`unexpected fetch ${url}`);
   });
 }
@@ -207,7 +239,7 @@ const req = (path: string, init: RequestInit & { token?: string } = {}) =>
 const textBody = JSON.stringify({ contents: [{ role: 'user', parts: [{ text: 'hi' }] }], tools: ['nope'] });
 
 let db: FakeDb;
-let deps: { fetch: typeof fetch; now: () => number };
+let deps: LabDeps;
 
 beforeEach(() => {
   resetLabState();
@@ -1001,5 +1033,96 @@ describe('lab server – 🛒 Google Play credit purchases', () => {
     expect(off.billing).toBe(false);
     const on = (await (await handleLab(req('/api/lab?action=config', { token: 'kid-token' }), PLAY_ENV, deps)).json()) as { billing: boolean };
     expect(on.billing).toBe(true);
+  });
+});
+
+describe('lab server – kept pictures (paid once, even if the app closed while it was drawn)', () => {
+  const picture = (key?: string, token = 'kid-token') =>
+    handleLab(
+      new Request('https://lab.test/api/lab?action=generate&model=gemini-image-model&method=generateContent', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', ...(key ? { 'X-Picture-Key': key } : {}) },
+        body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: 'a hero' }] }] }),
+      }),
+      { ...ENV, MAX_IMAGES_PER_DAY: '20', MAX_REQUESTS_PER_MINUTE: '50' },
+      deps,
+    );
+
+  beforeEach(() => {
+    db.profiles['kid-1'].approved = true;
+    db.kept = {};
+    deps = { ...deps, sleep: async () => {} };
+  });
+
+  it('the same key again: the kept picture, free – Google is not asked again', async () => {
+    const first = await picture('job-1234-0');
+    expect(first.status).toBe(200);
+    expect(db.profiles['kid-1'].credits).toBe(9);
+    const again = await picture('job-1234-0');
+    expect(again.status).toBe(200);
+    expect(again.headers.get('X-Picture-Kept')).toBe('1');
+    expect(await again.text()).toBe(await first.text());
+    expect(db.profiles['kid-1'].credits).toBe(9); // not charged again
+    expect(db.google).toHaveLength(1);
+    // another key = another picture
+    await picture('job-1234-1');
+    expect(db.profiles['kid-1'].credits).toBe(8);
+  });
+
+  it('a picture that failed is not kept: asking again draws it (its credits came back)', async () => {
+    db.failGoogle = 'error';
+    expect((await picture('job-1234-0')).status).toBe(503);
+    expect(db.kept).toEqual({});
+    expect(db.profiles['kid-1'].credits).toBe(10);
+    db.failGoogle = undefined;
+    expect((await picture('job-1234-0')).status).toBe(200);
+    expect(db.google).toHaveLength(2);
+  });
+
+  it('a picture still being drawn by an earlier request is waited for, not paid twice', async () => {
+    db.kept!['kid-1|job-1234-0'] = { status: 'drawing', response: null, created_at: new Date(deps.now()).toISOString() };
+    let polls = 0;
+    deps.sleep = async () => {
+      polls += 1;
+      if (polls === 2) Object.assign(db.kept!['kid-1|job-1234-0'], { status: 'done', response: '{"candidates":[{"content":{"parts":[{"inlineData":{"data":"T0s="}}]}}]}' });
+    };
+    const res = await picture('job-1234-0');
+    expect(res.status).toBe(200);
+    expect(await res.text()).toContain('T0s=');
+    expect(db.google).toHaveLength(0);
+    expect(db.profiles['kid-1'].credits).toBe(10);
+  });
+
+  it('no kept-pictures table yet, a bad key or no key → drawn as before', async () => {
+    db.kept = undefined;
+    expect((await picture('job-1234-0')).status).toBe(200);
+    db.kept = {};
+    expect((await picture('bad key!')).status).toBe(200);
+    expect((await picture()).status).toBe(200);
+    expect(db.kept).toEqual({});
+    expect(db.profiles['kid-1'].credits).toBe(7);
+  });
+
+  it('out of credits: the claim is let go (nothing kept)', async () => {
+    db.profiles['kid-1'].credits = 0;
+    expect((await picture('job-1234-0')).status).toBe(402);
+    expect(db.kept).toEqual({});
+  });
+
+  it('kept-done: the saved book\'s pictures are deleted (only that job, only this user)', async () => {
+    await picture('job-1234-0');
+    await picture('job-1234-1');
+    await picture('job-9999-0');
+    const done = await handleLab(
+      new Request('https://lab.test/api/lab?action=kept-done', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer kid-token', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ job: 'job-1234' }),
+      }),
+      ENV,
+      deps,
+    );
+    expect(done.status).toBe(200);
+    expect(Object.keys(db.kept!)).toEqual(['kid-1|job-9999-0']);
   });
 });

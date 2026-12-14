@@ -69,7 +69,11 @@ export type LabEnv = Record<string, string | undefined>;
 export interface LabDeps {
   fetch: typeof fetch;
   now: () => number;
+  /** Pause (waiting for a picture another request is drawing). Tests pass a fake one. */
+  sleep?: (ms: number) => Promise<void>;
 }
+
+const pause = (deps: LabDeps, ms: number) => (deps.sleep ? deps.sleep(ms) : new Promise<void>((resolve) => setTimeout(resolve, ms)));
 
 interface SessionUser {
   id: string;
@@ -758,10 +762,23 @@ async function generate(request: Request, env: LabEnv, deps: LabDeps): Promise<R
   const source = parsed as Record<string, unknown>;
   const body = Object.fromEntries(ALLOWED_FIELDS.filter((k) => k in source).map((k) => [k, source[k]]));
   const image = isImageRequest(model, body, env.VITE_GEMINI_IMAGE_MODEL);
+  // A picture with a key (one page of a book / one hero): drawn and paid for only once. A request again with the same
+  // key (the app was closed or lost the answer, and goes on later) gets the kept picture – free, not counted again.
+  const pictureKey = image && user ? cleanPictureKey(request.headers.get('x-picture-key')) : null;
+  let claimed = false;
+  if (user && pictureKey) {
+    const kept = await keptOrClaim(user.id, pictureKey, env, deps);
+    if (kept instanceof Response) return kept;
+    claimed = kept;
+  }
+  const unclaim = async () => {
+    if (claimed && user && pictureKey) await dropKeptPicture(user.id, pictureKey, env, deps);
+  };
   if (image && open && !takeImage(deps.now(), intEnv(env.MAX_IMAGES_PER_DAY_OPEN, 20))) {
     return json(429, { error: 'daily picture limit reached' });
   }
   if (image && user && (await userImagesToday(user.id, env, deps)) >= config.limits.imagesPerUserPerDay) {
+    await unclaim();
     return json(429, { error: 'daily picture limit reached' });
   }
   // Credits: pay first (atomic), give back if the picture is not drawn.
@@ -769,6 +786,7 @@ async function generate(request: Request, env: LabEnv, deps: LabDeps): Promise<R
   let creditsLeft: number | null = null;
   if (user && price > 0) {
     creditsLeft = await rpcNumber(env, deps, 'spend_credits', { uid: user.id, amount: price });
+    if (creditsLeft === null || creditsLeft < 0) await unclaim();
     if (creditsLeft === null) return json(503, { error: 'credits are unavailable, try again soon' });
     if (creditsLeft < 0) return json(402, { error: 'not enough credits', credits: await creditsOf(user, env, deps), price });
   }
@@ -784,8 +802,14 @@ async function generate(request: Request, env: LabEnv, deps: LabDeps): Promise<R
       signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
     });
     const text = await upstream.text();
+    const drawn = upstream.ok && /"inlineData"|"inline_data"/.test(text);
     // A "successful" image response without a picture also gets its credits back.
-    if (!upstream.ok || (price > 0 && !/"inlineData"|"inline_data"/.test(text))) await refund();
+    if (!upstream.ok || (price > 0 && !drawn)) await refund();
+    // Kept even if the app is gone by now: it gets the picture when it asks again with the same key.
+    if (claimed && user && pictureKey) {
+      if (drawn) await keepPicture(user.id, pictureKey, text, env, deps);
+      else await unclaim();
+    }
     if (!upstream.ok && isGoogleAccountProblem(upstream.status, text)) await alertGoogleRefused(env, deps, upstream.status, text);
     if (upstream.ok && user) {
       const kind = image ? 'ai-image' : /tts/i.test(model) ? 'ai-speech' : 'ai-text';
@@ -805,8 +829,125 @@ async function generate(request: Request, env: LabEnv, deps: LabDeps): Promise<R
     });
   } catch {
     await refund();
+    await unclaim();
     return json(504, { error: 'AI took too long' });
   }
+}
+
+/* ---------- kept pictures: a picture is paid for once, even if the app was closed while it was drawn ---------- */
+
+/** A book page / hero picture key from the app ("<job id>-<page>"); anything else = no key. */
+export function cleanPictureKey(raw: string | null): string | null {
+  return raw && /^[A-Za-z0-9_-]{8,80}$/.test(raw) ? raw : null;
+}
+
+/** Kept pictures are needed only until the app comes back; older ones are deleted. */
+export const KEPT_PICTURE_MS = 24 * 60 * 60_000;
+/** How long a second request waits for the same picture that is still being drawn (under maxDuration 60 s). */
+const KEPT_WAIT_MS = 45_000;
+const KEPT_POLL_MS = 2_500;
+/** A "drawing" mark older than this belongs to a request that died – the picture is drawn again. */
+const KEPT_STALE_MS = UPSTREAM_TIMEOUT_MS + 20_000;
+
+interface KeptRow {
+  status: 'drawing' | 'done';
+  response: string | null;
+  created_at: string;
+}
+
+const keptPath = (userId: string, key: string) => `kept_pictures?user_id=eq.${userId}&key=eq.${encodeURIComponent(key)}`;
+
+/**
+ * The kept picture (→ the response to send, free), or a claim to draw it (true), or false = no kept pictures (the table
+ * is missing / the database is out – draw as before). A picture still being drawn by an earlier request is waited for.
+ */
+async function keptOrClaim(userId: string, key: string, env: LabEnv, deps: LabDeps): Promise<Response | boolean> {
+  const deadline = deps.now() + KEPT_WAIT_MS;
+  for (;;) {
+    let row: KeptRow | undefined;
+    try {
+      const res = await rest(env, deps, `${keptPath(userId, key)}&select=status,response,created_at`);
+      if (!res.ok) return false;
+      row = ((await res.json()) as KeptRow[])[0];
+    } catch {
+      return false;
+    }
+    if (row?.status === 'done' && row.response) {
+      return new Response(row.response, { status: 200, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-Picture-Kept': '1' } });
+    }
+    if (row && deps.now() - Date.parse(row.created_at) > KEPT_STALE_MS) {
+      await dropKeptPicture(userId, key, env, deps);
+      row = undefined;
+    }
+    if (!row) {
+      try {
+        const res = await rest(env, deps, 'kept_pictures', {
+          method: 'POST',
+          headers: { Prefer: 'resolution=ignore-duplicates,return=representation' },
+          body: JSON.stringify({ user_id: userId, key, status: 'drawing' }),
+        });
+        if (!res.ok) return false;
+        const inserted = (await res.json()) as unknown[];
+        if (inserted.length > 0) {
+          await cleanOldKeptPictures(env, deps);
+          return true;
+        }
+      } catch {
+        return false;
+      }
+      continue; // another request claimed it a moment ago → wait for its picture
+    }
+    if (deps.now() >= deadline) return json(503, { error: 'the picture is still being drawn, try again' });
+    await pause(deps, KEPT_POLL_MS);
+  }
+}
+
+async function keepPicture(userId: string, key: string, response: string, env: LabEnv, deps: LabDeps): Promise<void> {
+  try {
+    await rest(env, deps, keptPath(userId, key), {
+      method: 'PATCH',
+      headers: { Prefer: 'return=minimal' },
+      body: JSON.stringify({ status: 'done', response }),
+    });
+  } catch {
+    // not kept: asking again draws (and pays for) it again, as before
+  }
+}
+
+async function dropKeptPicture(userId: string, key: string, env: LabEnv, deps: LabDeps): Promise<void> {
+  try {
+    await rest(env, deps, keptPath(userId, key), { method: 'DELETE', headers: { Prefer: 'return=minimal' } });
+  } catch {
+    // an old mark is cleaned up later
+  }
+}
+
+async function cleanOldKeptPictures(env: LabEnv, deps: LabDeps): Promise<void> {
+  try {
+    const before = new Date(deps.now() - KEPT_PICTURE_MS).toISOString();
+    await rest(env, deps, `kept_pictures?created_at=lt.${encodeURIComponent(before)}`, { method: 'DELETE', headers: { Prefer: 'return=minimal' } });
+  } catch {
+    // tried again with the next picture
+  }
+}
+
+/** The app saved the book / hero: its kept pictures are not needed any more (keys "<job>" or "<job>-<page>"). */
+async function keptDone(request: Request, env: LabEnv, deps: LabDeps): Promise<Response> {
+  if (!authReady(env)) return json(200, { ok: true });
+  const user = await sessionUser(request, env, deps);
+  if (!user) return json(401, { error: 'sign in first' });
+  const body = await readJsonBody(request);
+  const job = cleanPictureKey(typeof body?.job === 'string' ? body.job : null);
+  if (!job) return json(400, { error: 'job required' });
+  try {
+    await rest(env, deps, `kept_pictures?user_id=eq.${user.id}&or=(key.eq.${job},key.like.${job}-*)`, {
+      method: 'DELETE',
+      headers: { Prefer: 'return=minimal' },
+    });
+  } catch {
+    // deleted with the old ones within a day
+  }
+  return json(200, { ok: true });
 }
 
 /* ---------- app config for everyone + the owner's admin page ---------- */
@@ -1509,6 +1650,7 @@ export async function handleLab(request: Request, env: LabEnv, deps: LabDeps = {
     if (request.method === 'POST' && action === 'client-error') return await clientError(request, env, deps);
     if (request.method === 'POST' && action === 'purchase') return await purchase(request, env, deps);
     if (request.method === 'POST' && action === 'funnel') return await funnel(request, env, deps);
+    if (request.method === 'POST' && action === 'kept-done') return await keptDone(request, env, deps);
     if (action.startsWith('admin-')) return await adminAction(action, request, env, deps);
     return json(404, { error: 'unknown action' });
   } catch {

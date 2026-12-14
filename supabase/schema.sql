@@ -426,3 +426,20 @@ $$;
 
 revoke all on function public.record_purchase(uuid, text, text, text, integer, boolean) from public, anon, authenticated;
 grant execute on function public.record_purchase(uuid, text, text, text, integer, boolean) to service_role;
+
+-- ===================== 🖼️ Kept pictures (a picture is paid for once, even if the app closed meanwhile) =====================
+-- The app sends every book page / hero picture with its own key (X-Picture-Key). The server marks the key "drawing"
+-- before it draws and keeps the answer when it is done; the same key again (the app was closed while it was drawn
+-- and goes on later) gets the kept picture – free. Deleted when the app saved the book / hero (action kept-done) and
+-- after a day anyway. Server only (service role). Safe to run again.
+create table if not exists public.kept_pictures (
+  user_id uuid not null references auth.users (id) on delete cascade,
+  key text not null,
+  status text not null default 'drawing' check (status in ('drawing', 'done')),
+  response text,
+  created_at timestamptz not null default now(),
+  primary key (user_id, key)
+);
+create index if not exists kept_pictures_created_idx on public.kept_pictures (created_at);
+alter table public.kept_pictures enable row level security;
+revoke all on table public.kept_pictures from anon, authenticated;

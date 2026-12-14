@@ -1,6 +1,7 @@
 import { getLang, type Lang } from '../i18n';
 import { animalName, heroItemName, personalityText, villainName } from '../i18n/options';
 import type { Hero, Story, StoryPage, StorySettings } from '../types/hero';
+import type { PendingBook } from '../types/pending';
 import { getLiveProvider } from './aiService';
 import { compressImage } from './imageUtils';
 import { heroArtInput } from './mock/heroArt';
@@ -55,6 +56,13 @@ export interface StoryOptions {
   pictureRetryDelaysMs?: readonly number[];
   /** The book's language. Defaults to the app language. */
   lang?: Lang;
+  /**
+   * Go on with a book that was cut off (services/pendingWork.ts): its words, settings and drawn pages are used as they
+   * are; only the missing pages are drawn (the same picture keys – a page the server already drew comes back free).
+   */
+  resume?: PendingBook;
+  /** The book so far – after the words are written and after every page (saved on the device, so it can go on). */
+  onCheckpoint?: (book: PendingBook) => void;
 }
 
 /** A busy / rate-limited picture is drawn again after a pause (the per-minute quota frees up). */
@@ -150,17 +158,15 @@ export function withFriend(plan: StoryPlan, hero: Hero, friend: Hero, lang: Lang
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-export async function generateStory(hero: Hero, rawSettings: StorySettings, options: StoryOptions = {}): Promise<Story> {
-  const settings: StorySettings = {
-    ...rawSettings,
-    customArena: rawSettings.customArena ? softenText(rawSettings.customArena) : undefined,
-    villain: rawSettings.villain ? softenText(rawSettings.villain) : undefined,
-    plot: rawSettings.plot?.trim() ? softenText(rawSettings.plot.trim().slice(0, 300)) : undefined,
-  };
-  const provider = options.provider === undefined ? getLiveProvider() : options.provider;
-  const seed = hashString(`${hero.id}|${JSON.stringify(settings)}|${Date.now()}`);
-  const friend = options.friend && options.friend.id !== hero.id ? options.friend : null;
-  const lang = options.lang ?? getLang();
+/** The book's words: the AI writer (with niqqud for Hebrew), or the demo texts. */
+async function writeStoryPlan(
+  hero: Hero,
+  friend: Hero | null,
+  settings: StorySettings,
+  lang: Lang,
+  provider: LiveProvider | null,
+  mockDelayMs?: number,
+): Promise<{ plan: StoryPlan; usedMock: boolean }> {
   const basePlan = mockStoryPlan(hero, settings, lang);
   const mockPlan = friend ? withFriend(basePlan, hero, friend, lang) : basePlan;
   /** A hero as the writer reads it: names in the book's language (the hero keeps Hebrew labels). */
@@ -204,7 +210,7 @@ export async function generateStory(hero: Hero, rawSettings: StorySettings, opti
       usedMock = true;
     }
   } else {
-    await wait(options.mockDelayMs ?? 2600);
+    await wait(mockDelayMs ?? 2600);
   }
 
   if (provider && !usedMock && lang === 'he') {
@@ -213,12 +219,49 @@ export async function generateStory(hero: Hero, rawSettings: StorySettings, opti
     const pointed = await addNiqqudToPages(plan.pages.map((p) => p.text), provider);
     plan = { ...plan, pages: plan.pages.map((p, i) => ({ ...p, text: pointed[i] })) };
   }
+  return { plan, usedMock };
+}
+
+export async function generateStory(hero: Hero, rawSettings: StorySettings, options: StoryOptions = {}): Promise<Story> {
+  const resume = options.resume;
+  const settings: StorySettings = resume
+    ? resume.settings
+    : {
+        ...rawSettings,
+        customArena: rawSettings.customArena ? softenText(rawSettings.customArena) : undefined,
+        villain: rawSettings.villain ? softenText(rawSettings.villain) : undefined,
+        plot: rawSettings.plot?.trim() ? softenText(rawSettings.plot.trim().slice(0, 300)) : undefined,
+      };
+  const provider = options.provider === undefined ? getLiveProvider() : options.provider;
+  const seed = resume?.seed ?? hashString(`${hero.id}|${JSON.stringify(settings)}|${Date.now()}`);
+  const friend = options.friend && options.friend.id !== hero.id ? options.friend : null;
+  const lang = resume?.lang ?? options.lang ?? getLang();
+  const jobId = resume?.jobId ?? newId();
+  const { plan, usedMock } = resume ? { plan: resume.plan, usedMock: resume.usedMock } : await writeStoryPlan(hero, friend, settings, lang, provider, options.mockDelayMs);
+
+  const book: PendingBook = resume
+    ? { ...resume, pages: [...resume.pages] }
+    : {
+        jobId,
+        heroId: hero.id,
+        ...(friend ? { friendId: friend.id } : {}),
+        lang,
+        settings,
+        plan,
+        usedMock,
+        seed,
+        pages: [],
+        startedAt: new Date().toISOString(),
+      };
+  options.onCheckpoint?.({ ...book, pages: [...book.pages] });
 
   options.onText?.({ title: plan.title, pages: plan.pages.map((p) => p.text) });
   const art = heroArtInput(hero, hero.variant);
-  const pages: StoryPage[] = [];
+  const pages: StoryPage[] = book.pages;
   const retryDelays = options.pictureRetryDelaysMs ?? PICTURE_RETRY_DELAYS_MS;
+  if (pages.length > 0) options.onProgress?.(pages.length, plan.pages.length);
   for (const [i, page] of plan.pages.entries()) {
+    if (i < pages.length) continue; // drawn before the book was cut off
     const imagePrompt = friend ? buildDuoScenePrompt(hero.characterBible, friend.characterBible, page.scene) : buildScenePrompt(hero.characterBible, page.scene);
     let imageUrl: string | null = null;
     if (provider?.canGenerateImages) {
@@ -233,6 +276,7 @@ export async function generateStory(hero: Hero, rawSettings: StorySettings, opti
             // Two heroes: both pictures, in the order the prompt names them (only when both are real pictures).
             referenceImage: heroRef,
             extraReferenceImages: heroRef && friendRef ? [friendRef] : undefined,
+            key: `${jobId}-${i}`, // drawn and paid for once, even if the app closes before the picture arrives
           });
           imageUrl = await compressImage(raw, 900);
         } catch (err) {
@@ -258,11 +302,12 @@ export async function generateStory(hero: Hero, rawSettings: StorySettings, opti
           seed: seed + i,
         }),
     });
+    options.onCheckpoint?.({ ...book, pages: [...pages] });
     options.onProgress?.(i + 1, plan.pages.length);
   }
 
   return {
-    id: newId(),
+    id: jobId,
     heroId: hero.id,
     ...(friend ? { friend: { heroId: friend.id, name: friend.name } } : {}),
     lang,

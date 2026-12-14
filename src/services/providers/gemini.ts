@@ -107,7 +107,8 @@ export function createGeminiProvider(config: GeminiConfig): LiveProvider {
         }
         const data = await fetchJson<GeminiResponse>(contentUrl(config, config.imageModel), {
           method: 'POST',
-          headers,
+          // The lab server keeps a keyed picture, so a repeated request never pays for it twice.
+          headers: config.proxyUrl && request.key ? { ...headers, 'X-Picture-Key': request.key } : headers,
           body: JSON.stringify({
             contents: [{ role: 'user', parts }],
             generationConfig: {

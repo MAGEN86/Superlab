@@ -45,6 +45,21 @@ export function notifyStoryCreated(story: Story, heroName: string): void {
   }).catch(() => {});
 }
 
+/**
+ * The book / hero was saved: the server may forget its kept pictures (services/pendingWork.ts). Fire-and-forget –
+ * left-overs are deleted by the server within a day anyway.
+ */
+export function releaseKeptPictures(job: string): void {
+  const token = currentAccessToken();
+  if (!accountsEnabled() || !token) return;
+  void fetch(`${LAB_API}?action=kept-done`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ job }),
+    keepalive: true,
+  }).catch(() => {});
+}
+
 export type ReportReason = 'scary' | 'inappropriate' | 'wrong' | 'other';
 
 export interface ContentReport {

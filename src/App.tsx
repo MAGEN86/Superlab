@@ -28,6 +28,11 @@ import { LanguageButton } from './components/ui/LanguageButton';
 import type { Hero, HeroDraft } from './types/hero';
 import { t as textNow } from './i18n';
 import { loadScreen } from './services/appUpdate';
+import { handleGuardPop, holdScreen } from './services/screenHold';
+import { clearPendingHero, markRunning, markStopped, pendingBook, pendingHero, savePendingHero, takeAutoResume } from './services/pendingWork';
+import { newId } from './services/random';
+import { getHero } from './services/storage';
+import type { PendingHero } from './types/pending';
 
 /** About how long a new hero takes (texts + the Nano Banana 3 picture) – paces the loader's filling tube. */
 const HERO_EXPECTED_MS = 16_000;
@@ -84,6 +89,8 @@ export default function App({ account }: AppProps = {}) {
   const goBack = useCallback(() => window.history.back(), []);
   useEffect(() => {
     const onPop = () => {
+      // A hero / book is being made: "back" stays on the loading screen (services/screenHold.ts).
+      if (handleGuardPop()) return;
       const prev = backStack.current.pop();
       setPrevious(backStack.current.at(-1) ?? null);
       if (prev) setView(prev);
@@ -137,22 +144,39 @@ export default function App({ account }: AppProps = {}) {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  /** options.id = replace that hero; no id = a new hero (also for "keep the old one" copies). */
-  const runGeneration = async (draft: HeroDraft, options?: { id?: string; variant: number }) => {
+  /**
+   * options.id = replace that hero; no id = a new hero (also for "keep the old one" copies).
+   * `resume` = a hero whose app was closed while it was drawn: the same id and picture key (the server returns the
+   * picture it already drew, free).
+   */
+  const runGeneration = async (draft: HeroDraft, options?: { id?: string; variant: number }, resume?: PendingHero) => {
     setError(null);
     setMissingCredits(null);
     const missing = creditsMissing(1);
     if (missing > 0) {
+      if (resume) clearPendingHero(resume.jobId);
       setMissingCredits(missing);
       window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
     }
-    setLoadingEmojis([draft.animals[0].emoji, draft.animals[1].emoji]);
+    const job: PendingHero = resume ?? {
+      jobId: newId(),
+      draft,
+      heroId: options?.id ?? newId(),
+      variant: options?.variant ?? 0,
+      redraw: options !== undefined,
+      startedAt: new Date().toISOString(),
+    };
+    savePendingHero(job);
+    markRunning(job.jobId);
+    // The phone's back button can't leave the hero half made (in the Play app it would close the app).
+    const release = holdScreen();
+    setLoadingEmojis([job.draft.animals[0].emoji, job.draft.animals[1].emoji]);
     try {
-      const hero = await generateHero(draft, options);
+      const hero = await generateHero(job.draft, { id: job.heroId, variant: job.variant, pictureKey: job.jobId });
       // Heroes are saved automatically – no "save" button needed.
       if (!save(hero)) setError(t('error.galleryFull'));
-      else if (!hero.isMock) notifyHeroCreated(hero, options !== undefined);
+      else if (!hero.isMock) notifyHeroCreated(hero, job.redraw);
       trackStep('hero-made');
       // 🎬 A short intro movie of the new hero first (not with reduced motion) – then the card.
       if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) showCard(hero);
@@ -162,10 +186,30 @@ export default function App({ account }: AppProps = {}) {
       // The AI picture failed: an error, never a demo drawing (its credits were given back by the server).
       else setError(err instanceof PictureFailedError ? pictureFailMessage(err) : t('error.general'));
     } finally {
+      // Done or shown as an error: only a hero cut off by closing the app is finished later.
+      clearPendingHero(job.jobId);
+      markStopped(job.jobId);
+      release();
       setLoadingEmojis(null);
       void refreshCredits();
     }
   };
+
+  // The app was closed while a book / hero was being made: go on with it once when the lab opens.
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      const book = pendingBook();
+      const bookHero = book ? getHero(book.heroId) : undefined;
+      if (book && bookHero) {
+        if (viewRef.current.name !== 'adventure') go({ name: 'adventure', hero: bookHero }); // StoryStudio goes on with the book there
+        return;
+      }
+      const hero = pendingHero();
+      if (hero && takeAutoResume(hero.jobId)) void runGeneration(hero.draft, undefined, hero);
+    }, 0);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the lab opens
+  }, []);
 
   /** `short` = what phones show next to the icon ('' = icon only); the full label is the accessible name. */
   const navButton = (target: 'create' | 'gallery', label: string, icon: ReactNode, short = '') => {
@@ -345,7 +389,7 @@ export default function App({ account }: AppProps = {}) {
           {view.name === 'admin' && showAdmin && <AdminPage />}
 
           {view.name === 'adventure' && (
-            <AdventureHub hero={view.hero} onBack={goBack} />
+            <AdventureHub key={view.hero.id} hero={view.hero} onBack={goBack} onOpenHero={(hero) => go({ name: 'adventure', hero })} />
           )}
         </Suspense>
       </main>

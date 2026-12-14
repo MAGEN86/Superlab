@@ -131,6 +131,17 @@ src/
                          TWA – a way out to the web. Text selection is off in index.css; inputs and `.allow-select` (admin) opt in.
                          blockPinchZoom: no pinch / double-tap zoom (feels like an app) – viewport tag `user-scalable=no`
                          (Android / TWA) + `touch-action: pan-x pan-y` on html/body + iPhone gesture events stopped here
+    pendingWork.ts       A BOOK / HERO CUT OFF HALF WAY IS NOT LOST (Dec 2026 – a child left the app while a book was drawn: no
+                         book, credits gone). 1) This device: storage `pending` (types/pending.ts) holds the book being made –
+                         saved after the words and after every page (generateStory `onCheckpoint`; `resume` draws only the
+                         missing pages) – and the hero being drawn. When the lab opens it goes on by itself once (App →
+                         that hero's books → StoryStudio), then by "להמשיך להכין את הספר"; no new book while one is pending
+                         ("🗑️ לוותר" + ConfirmBubble drops it). Story id = the job id. 2) The server: every picture has a key
+                         (ImageRequest.key → X-Picture-Key: book page "<job>-<page>", hero "<job>"); api/lab.ts marks it in
+                         `kept_pictures` before drawing, keeps the answer, and the same key again returns it FREE (a request
+                         for a key still drawing waits up to 45 s). kept-done deletes them after saving; older than a day are
+                         deleted too. No table → works as before. screenHold.ts: while a hero / book is made the phone's
+                         back button stays on the loader ("⏳ עוד רגע!") – a guard history entry, App asks handleGuardPop() first.
     parentGate.ts        PARENT GATE (Google Play Families): a multiplication question (4–9 × 4–9) before grown-up actions;
                          one right answer keeps it open 5 minutes (memory only). hooks/useParentGate → `ask(action)` + `gate`
                          (ui/ParentGate = the dialog with its own number pad). Guards: 🙋 credit requests, sign-out, privacy

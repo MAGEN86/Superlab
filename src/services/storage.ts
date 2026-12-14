@@ -1,5 +1,6 @@
 import type { Lang } from '../i18n';
 import type { Hero, Story } from '../types/hero';
+import type { PendingWork } from '../types/pending';
 import { openIndexedDb, type KvBackend } from './localDb';
 
 /**
@@ -21,6 +22,8 @@ export const STORAGE_KEYS = {
   settings: 'superhero-lab:settings:v1',
   /** AI coloring-page line art per hero: { "<heroId>|<variant>": pngDataUrl }. */
   coloring: 'superhero-lab:coloring:v1',
+  /** A book / hero still being made (types/pending.ts) – this device only, never synced. */
+  pending: 'superhero-lab:pending:v1',
 } as const;
 
 export interface AppSettings {
@@ -59,7 +62,7 @@ export function setStorageScope(userId: string): void {
 /** The signed-in user whose data storage holds now ('' = none / local development). */
 export const storageScope = (): string => scope;
 
-type DataKey = 'heroes' | 'stories' | 'coloring';
+type DataKey = 'heroes' | 'stories' | 'coloring' | 'pending';
 const dataKey = (name: DataKey) => (scope ? `${STORAGE_KEYS[name]}:${scope}` : STORAGE_KEYS[name]);
 
 export interface SyncHandler {
@@ -165,7 +168,7 @@ export async function hydrateStorage(customBackend?: KvBackend | null): Promise<
   const db = backend;
   if (!db) return;
   await pending;
-  for (const name of ['heroes', 'stories', 'coloring'] as const) {
+  for (const name of ['heroes', 'stories', 'coloring', 'pending'] as const) {
     const key = dataKey(name);
     if (memory.has(key)) continue; // already loaded – memory is always the newest copy
     try {
@@ -369,6 +372,20 @@ export function deleteStory(id: string): boolean {
     'stories',
     loadStories().filter((s) => s.id !== id),
   );
+}
+
+/* ---------- Work in progress (a book / hero being made – survives closing the app) ---------- */
+
+export function loadPendingWork(): PendingWork {
+  const value = readData<unknown>('pending', {});
+  return value && typeof value === 'object' && !Array.isArray(value) ? (value as PendingWork) : {};
+}
+
+/** Changes only the given part (undefined = that part is done / dropped). */
+export function savePendingWork(changes: Partial<PendingWork>): boolean {
+  const next: PendingWork = { ...loadPendingWork(), ...changes };
+  for (const key of Object.keys(next) as (keyof PendingWork)[]) if (next[key] === undefined) delete next[key];
+  return writeData('pending', next);
 }
 
 /* ---------- Settings ---------- */

@@ -1,7 +1,8 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { useEffect, useState } from 'react';
 import { LOADING_MESSAGES } from '../../data/options';
-import { useLang } from '../../hooks/useLang';
+import { useLang, useT } from '../../hooks/useLang';
+import { subscribeBlockedBack } from '../../services/screenHold';
 import { loadingMessages } from '../../i18n/options';
 import { stepsPercent } from './tubeProgress';
 
@@ -59,6 +60,21 @@ export function LabLoader({ emojis, messages: given, note, centerEmoji = '🧪',
   const lang = useLang();
   const messages = given ?? loadingMessages(LOADING_MESSAGES, 'hero', lang);
   const [index, setIndex] = useState(0);
+  const t = useT();
+  /** The phone's back button was pressed: a short "one moment" (the hero / book is still being made). */
+  const [blockedBack, setBlockedBack] = useState(false);
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const off = subscribeBlockedBack(() => {
+      setBlockedBack(true);
+      clearTimeout(timer);
+      timer = setTimeout(() => setBlockedBack(false), 3000);
+    });
+    return () => {
+      off();
+      clearTimeout(timer);
+    };
+  }, []);
 
   useEffect(() => {
     const timer = setInterval(() => setIndex((i) => (i + 1) % messages.length), MESSAGE_MS);
@@ -113,6 +129,18 @@ export function LabLoader({ emojis, messages: given, note, centerEmoji = '🧪',
       </div>
       {expectedMs !== undefined && <FillingTube expectedMs={expectedMs} done={steps?.done ?? 0} total={steps?.total ?? 1} />}
       {note && <p className="rounded-full bg-white/90 px-4 py-1 text-lg font-bold text-lab-ink">{note}</p>}
+      <AnimatePresence>
+        {blockedBack && (
+          <motion.p
+            initial={{ scale: 0.8, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="rounded-2xl border-[3px] border-lab-ink bg-lab-yellow px-4 py-2 text-center text-lg font-black text-lab-ink"
+          >
+            {t('busy.wait')}
+          </motion.p>
+        )}
+      </AnimatePresence>
     </motion.div>
   );
 }

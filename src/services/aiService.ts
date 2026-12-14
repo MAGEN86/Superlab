@@ -9,7 +9,7 @@ import { pickHeroScene } from './heroScene';
 import { buildCharacterBible, buildHeroImagePrompt } from './promptBuilder';
 import { createGeminiProvider } from './providers/gemini';
 import { createOpenAiProvider } from './providers/openai';
-import { isOutOfCredits, PictureFailedError, pictureFailReason, type LiveProvider } from './providers/types';
+import { AiError, isOutOfCredits, PictureFailedError, pictureFailReason, type LiveProvider } from './providers/types';
 import { hashString, newId } from './random';
 import { softenList, softenText } from './safety';
 import { accountsEnabled, currentAccessToken, LAB_API } from './auth';
@@ -137,6 +137,8 @@ export interface GenerateHeroOptions {
   provider?: LiveProvider | null;
   /** The hero's language (its bio and default name). Defaults to the app language. */
   lang?: Lang;
+  /** The picture's key (services/pendingWork.ts): the server draws and charges it once, asking again returns it free. */
+  pictureKey?: string;
 }
 
 /** The moments of the user's latest AI heroes – a new picture doesn't repeat their pose / camera. */
@@ -176,12 +178,23 @@ export async function generateHero(rawDraft: HeroDraft, options: GenerateHeroOpt
 
   if (provider?.canGenerateImages) {
     try {
-      const raw = await provider.generateImage({
+      const request = {
         // A different moment for every hero (pose / camera / setting that fit it); "new drawing" = a new variant = a new moment.
         prompt: buildHeroImagePrompt(characterBible, (scene = pickHeroScene(draft, seed, recentScenes()))),
         negativePrompt: characterBible.negativePrompt,
-        aspectRatio: '1:1',
-      });
+        aspectRatio: '1:1' as const,
+        key: options.pictureKey,
+      };
+      let raw: string;
+      try {
+        raw = await provider.generateImage(request);
+      } catch (err) {
+        // The connection dropped (e.g. the app was in the background): ask once more with the same key – a picture the
+        // server finished meanwhile comes back free.
+        if (!options.pictureKey || !(err instanceof AiError) || err.status !== undefined) throw err;
+        await wait(1500);
+        raw = await provider.generateImage(request);
+      }
       imageUrl = await compressImage(raw);
     } catch (err) {
       if (isOutOfCredits(err)) throw err;

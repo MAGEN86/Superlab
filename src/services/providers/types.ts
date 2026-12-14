@@ -9,6 +9,11 @@ export interface ImageRequest {
   referenceImage?: string;
   /** More reference pictures after the first one (a second hero in a shared story). Gemini only. */
   extraReferenceImages?: string[];
+  /**
+   * The picture's own key (a book page "<book job>-<page>", a hero "<job>"). The lab server draws and charges a key only
+   * once and keeps the picture, so asking again (the app was closed while it was drawn) returns it for free.
+   */
+  key?: string;
 }
 
 export interface VideoRequest {

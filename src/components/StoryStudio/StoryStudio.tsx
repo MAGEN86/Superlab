@@ -11,6 +11,10 @@ import { trackStep } from '../../services/telemetry';
 import { isOutOfCredits, pictureFailMessage, PictureFailedError } from '../../services/providers/types';
 import { liveSpeechAvailable, prefetchAllSpeech } from '../../services/speechService';
 import { loadHeroes, saveStory } from '../../services/storage';
+import { clearPendingBook, isRunning, markRunning, markStopped, pendingBook, savePendingBook, takeAutoResume } from '../../services/pendingWork';
+import { holdScreen } from '../../services/screenHold';
+import type { PendingBook } from '../../types/pending';
+import { ConfirmBubble } from '../ui/ConfirmBubble';
 import { bookSpeechTexts, generateStory, twoNames } from '../../services/storyService';
 import type { Hero, Story, StoryArenaId, StorySettings, StoryTone } from '../../types/hero';
 import { Button3D } from '../ui/Button3D';
@@ -41,6 +45,8 @@ interface StoryStudioProps {
   onBack: () => void;
   /** Called after a new story was generated and saved. */
   onSaved?: (story: Story) => void;
+  /** Another hero's book is still being made: open that hero's books (it goes on there). */
+  onOpenPendingBook?: (hero: Hero) => void;
 }
 
 function BigChoice({ selected, onClick, emoji, label }: { selected: boolean; onClick: () => void; emoji: string; label: string }) {
@@ -78,8 +84,18 @@ const VILLAIN_ITEMS: PickItem[] = VILLAIN_IDEAS.map((idea) => {
   return { id: idea, label: idea.slice(0, cut), emoji: idea.slice(cut + 1) };
 });
 
+/** The book still being made on this device – unless its hero is gone (then it is dropped). */
+function livePendingBook(): PendingBook | null {
+  const book = pendingBook();
+  if (book && !loadHeroes().some((h) => h.id === book.heroId)) {
+    clearPendingBook(book.jobId);
+    return null;
+  }
+  return book;
+}
+
 /** Story builder: three quick picture questions → a picture book with page turns. */
-export function StoryStudio({ hero, initialStory, onBack, onSaved }: StoryStudioProps) {
+export function StoryStudio({ hero, initialStory, onBack, onSaved, onOpenPendingBook }: StoryStudioProps) {
   const t = useT();
   const lang = useLang();
   // Drop-off stats (admin page): the story form was opened.
@@ -98,6 +114,11 @@ export function StoryStudio({ hero, initialStory, onBack, onSaved }: StoryStudio
   const [friends] = useState<Hero[]>(() => loadHeroes().filter((h) => h.id !== hero.id));
   const [friendId, setFriendId] = useState<string | null>(null);
   const friend = friends.find((h) => h.id === friendId) ?? null;
+  /** A book started earlier and not finished (the app was closed / the drawing stopped) – it goes on, no new one meanwhile. */
+  const [pending, setPending] = useState<PendingBook | null>(() => livePendingBook());
+  /** The book being made now: its friend (loader emojis) and its number of pages (loader tube). */
+  const [making, setMaking] = useState<{ friend: Hero | null; pages: number } | null>(null);
+  const [confirmDrop, setConfirmDrop] = useState(false);
   const [pageCount, setPageCount] = useState<StorySettings['pageCount']>(() => defaultPageCount()); // 3 when only a first small book fits
   const [story, setStory] = useState<Story | null>(initialStory ?? null);
   const [progress, setProgress] = useState<string | null>(null);
@@ -110,16 +131,23 @@ export function StoryStudio({ hero, initialStory, onBack, onSaved }: StoryStudio
   const canCreate = arena !== 'custom' || customArena.trim().length > 0;
   const readAloud = useAppConfig().features.readAloud;
 
-  const create = async () => {
+  const create = async (resume?: PendingBook) => {
     setNotice(null);
     setMissing(null);
-    const missing = creditsMissing(pageCount); // one picture per page
+    const bookFriend = resume ? (resume.friendId ? (loadHeroes().find((h) => h.id === resume.friendId) ?? null) : null) : friend;
+    const total = resume ? resume.plan.pages.length : pageCount;
+    const missing = creditsMissing(total - (resume?.pages.length ?? 0)); // one picture per page still to draw
     if (missing > 0) {
       setMissing(missing);
       return;
     }
+    setMaking({ friend: bookFriend, pages: total });
     setProgress('');
     setBookSteps(0);
+    // The phone's back button can't leave the book half made (in the Play app it would close the app).
+    const release = holdScreen();
+    let jobId = resume?.jobId ?? '';
+    if (jobId) markRunning(jobId);
     // "הקרא לי" starts at once in the new book: its voice is recorded together with the pictures.
     let drawing = true;
     let bookOpen = false; // then the book's own queue (StoryBook) records what is still missing
@@ -131,18 +159,24 @@ export function StoryStudio({ hero, initialStory, onBack, onSaved }: StoryStudio
         hero,
         { arena, customArena: arena === 'custom' ? customArena.trim() : undefined, villain: villain.trim() || undefined, plot: plot.trim() || undefined, tone, pageCount },
         {
-          friend,
+          friend: bookFriend,
           lang,
+          resume,
+          // Kept on this device after the words and after every page: a book cut off half way goes on later.
+          onCheckpoint: (book) => {
+            if (!jobId) markRunning((jobId = book.jobId));
+            savePendingBook(book);
+          },
           onProgress: (done, total) => {
             setProgress(t('story.drawProgress', { done, total }));
             setBookSteps(1 + done);
           },
           onText: ({ title, pages }) => {
-            setBookSteps(1);
+            setBookSteps((done) => Math.max(done, 1));
             if (!readAloud || !liveSpeechAvailable()) return; // the device voice needs no recording
-            const texts = bookSpeechTexts(title, pages, friend ? twoNames(hero.name, friend.name, lang) : hero.name, lang).map(speakableText);
+            const texts = bookSpeechTexts(title, pages, bookFriend ? twoNames(hero.name, bookFriend.name, resume?.lang ?? lang) : hero.name, resume?.lang ?? lang).map(speakableText);
             voice.needed = Math.min(VOICE_READY_BEFORE_OPEN, texts.length);
-            void prefetchAllSpeech(texts, { tone }, () => bookOpen, {
+            void prefetchAllSpeech(texts, { tone: resume?.settings.tone ?? tone }, () => bookOpen, {
               gapMs: () => (drawing ? VOICE_GAP_WHILE_DRAWING_MS : 0),
               onPage: (done, _total, ok) => {
                 voice.done = done;
@@ -161,6 +195,8 @@ export function StoryStudio({ hero, initialStory, onBack, onSaved }: StoryStudio
         await Promise.race([voiceReady, new Promise((r) => setTimeout(r, VOICE_MAX_WAIT_MS))]);
       }
       if (!saveStory(result)) setNotice(t('story.noRoom'));
+      clearPendingBook(result.id); // the book is saved: nothing is left to go on with
+      setPending(null);
       notifyStoryCreated(result, hero.name); // the owner's Telegram (real books only)
       trackStep('story-made');
       onSaved?.(result);
@@ -168,13 +204,33 @@ export function StoryStudio({ hero, initialStory, onBack, onSaved }: StoryStudio
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (err) {
       // A picture that could not be drawn: an error, never a book of demo (emoji) pages. Failed pictures cost nothing.
+      // The pages drawn so far stay on this device: "continue" goes on from the next page.
       if (isOutOfCredits(err)) setMissing(1);
       else setNotice(err instanceof PictureFailedError ? pictureFailMessage(err) : t('story.failed'));
+      setPending(pendingBook());
     } finally {
+      if (jobId) markStopped(jobId);
+      release();
       bookOpen = true;
       void refreshCredits();
       setProgress(null);
+      setMaking(null);
     }
+  };
+
+  // A book of this hero that was cut off (the app was closed): it goes on by itself once, then by the button.
+  useEffect(() => {
+    if (initialStory || !pending || pending.heroId !== hero.id) return;
+    const timer = setTimeout(() => takeAutoResume(pending.jobId) && void create(pending), 0);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the screen opens
+  }, []);
+
+  const dropPending = () => {
+    if (pending) clearPendingBook(pending.jobId);
+    setPending(null);
+    setConfirmDrop(false);
+    setNotice(null);
   };
 
   const backButton = (
@@ -189,6 +245,70 @@ export function StoryStudio({ hero, initialStory, onBack, onSaved }: StoryStudio
       <div className="flex flex-col gap-4">
         {notice && <p className="rounded-2xl bg-lab-orange/30 p-3 text-center font-bold">{notice}</p>}
         <StoryBook story={story} hero={hero} friend={story.friend ? friends.find((h) => h.id === story.friend?.heroId) : null} onNewStory={() => setStory(null)} onBack={onBack} />
+      </div>
+    );
+  }
+
+  const loader = (
+    <AnimatePresence>
+      {progress !== null && (
+        <LabLoader
+          emojis={making?.friend ? [hero.animals[0].emoji, making.friend.animals[0].emoji] : [hero.animals[0].emoji, hero.animals[1].emoji]}
+          messages={loadingMessages(STORY_LOADING_MESSAGES, 'story', lang)}
+          centerEmoji="📖"
+          note={progress || undefined}
+          expectedMs={BOOK_STEP_MS}
+          steps={{ done: bookSteps, total: (making?.pages ?? pageCount) + 2 }}
+        />
+      )}
+    </AnimatePresence>
+  );
+
+  // A book still being made: it is finished first – no new book meanwhile.
+  if (pending && !isRunning(pending.jobId)) {
+    const owner = pending.heroId === hero.id ? hero : loadHeroes().find((h) => h.id === pending.heroId);
+    return (
+      <div className="mx-auto flex max-w-3xl flex-col gap-5">
+        {backButton}
+        <div className="card-comic lab-panel flex flex-col items-center gap-4 p-5 text-center sm:p-6">
+          {owner === hero ? (
+            <>
+              <h2 className="font-display text-2xl font-black sm:text-3xl">{t('pending.bookTitle', { title: pending.plan.title })}</h2>
+              {notice && <p className="rounded-2xl bg-lab-orange/30 p-3 font-bold">{notice}</p>}
+              <p className="text-lg font-bold text-lab-ink/80">{t('pending.bookProgress', { done: pending.pages.length, total: pending.plan.pages.length })}</p>
+              {missing !== null && <NoCreditsNotice missing={missing} onClose={() => setMissing(null)} />}
+              <Button3D variant="green" size="lg" onClick={() => void create(pending)} className="w-full">
+                <BookOpen className="size-6" aria-hidden />
+                {t('pending.continue')}
+                {pending.plan.pages.length > pending.pages.length && <CreditCost pictures={pending.plan.pages.length - pending.pages.length} />}
+              </Button3D>
+            </>
+          ) : (
+            <>
+              <p className="text-lg font-bold">{t('pending.otherHero', { name: owner?.name ?? '' })}</p>
+              {owner && onOpenPendingBook && (
+                <Button3D variant="green" size="lg" onClick={() => onOpenPendingBook(owner)} className="w-full">
+                  <BookOpen className="size-6" aria-hidden />
+                  {t('pending.openOther', { name: owner.name })}
+                </Button3D>
+              )}
+            </>
+          )}
+          <ConfirmBubble
+            open={confirmDrop}
+            question={t('pending.dropQuestion')}
+            confirmLabel={t('pending.dropYes')}
+            cancelLabel={t('common.cancel')}
+            onConfirm={dropPending}
+            onCancel={() => setConfirmDrop(false)}
+            className="w-full max-w-sm"
+          >
+            <Button3D variant="white" onClick={() => setConfirmDrop(true)} className="w-full">
+              {t('pending.drop')}
+            </Button3D>
+          </ConfirmBubble>
+        </div>
+        {loader}
       </div>
     );
   }
@@ -331,25 +451,14 @@ export function StoryStudio({ hero, initialStory, onBack, onSaved }: StoryStudio
       {/* NOT sticky on purpose: the button waits at the very end of the form, so a child scrolls past every choice
           before creating the book (no tapping "create" before the story is set up). */}
       <div className="mt-2 pb-[env(safe-area-inset-bottom)]">
-        <Button3D variant="pink" size="lg" onClick={create} disabled={!canCreate} className="w-full">
+        <Button3D variant="pink" size="lg" onClick={() => void create()} disabled={!canCreate} className="w-full">
           <BookOpen className="size-6" aria-hidden />
           {t('story.create')}
           <CreditCost pictures={pageCount} />
         </Button3D>
       </div>
 
-      <AnimatePresence>
-        {progress !== null && (
-          <LabLoader
-            emojis={friend ? [hero.animals[0].emoji, friend.animals[0].emoji] : [hero.animals[0].emoji, hero.animals[1].emoji]}
-            messages={loadingMessages(STORY_LOADING_MESSAGES, 'story', lang)}
-            centerEmoji="📖"
-            note={progress || undefined}
-            expectedMs={BOOK_STEP_MS}
-            steps={{ done: bookSteps, total: pageCount + 2 }}
-          />
-        )}
-      </AnimatePresence>
+      {loader}
     </div>
   );
 }
