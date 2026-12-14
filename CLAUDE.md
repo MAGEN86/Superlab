@@ -212,7 +212,14 @@ src/
                          hero joins: both bibles in every page prompt (buildDuoScenePrompt, main hero's style), both pictures
                          as references, `story.friend` → the book is on both heroes' shelves) + StoryBook: a big real book – 2:1 spread of square pages with
                          3D page turns around the spine (md+), single page on phones, side arrows, fullscreen button;
-                         BookPages = cover/text/image/end pages
+                         BookPages = cover/text/image/end pages; BookFrame = the storybook around them (ruby leather
+                         hardcover, gold frame + corner caps, spine, ribbon, page-edge stacks thicker on the read side,
+                         turn shadows on the still pages + shading on the turning leaf). "Turn me" nudge = the REAL next page lifts ~20° and settles
+                         back (once per page, 2.5 s after the cover / 7 s after a page; never after a drag, while reading aloud,
+                         or with reduced motion) – a tap or drag carries on from it. No separate corner badge (looked detached).
+                         Page turns are driven by ONE progress value (0 → 1): the arrows / a tap animate it, a finger or the
+                         mouse DRAGS it (the page follows; release past ~40% or a flick finishes, else it falls back; the
+                         click after a drag is ignored). Reduced motion: no drag, a plain swipe / instant turn
     VideoStudio/         Short video builder + FallbackMovie – FROZEN (FEATURES.video = false), code + tests kept
     Admin/               Owner-only admin page (lazy chunk): overview + 14-day chart, users (approve / block, their heroes,
                          books, coloring pages, activity), activity log, content editor (add / hide animals, powers,

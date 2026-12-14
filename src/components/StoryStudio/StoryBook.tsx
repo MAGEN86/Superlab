@@ -1,6 +1,6 @@
-import { motion, useReducedMotion, type PanInfo } from 'framer-motion';
+import { animate, useMotionValue, useReducedMotion, type AnimationPlaybackControls } from 'framer-motion';
 import { ArrowLeft, ArrowRight, LoaderCircle, Maximize2, Minimize2, Square, Volume2 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { useAppConfig } from '../../hooks/useAppConfig';
 import { useFullscreen } from '../../hooks/useFullscreen';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
@@ -15,6 +15,7 @@ import { ShareButton } from '../ui/ShareButton';
 import { storySharePack } from '../../services/share';
 import { endSpeech, heroNames } from '../../services/storyService';
 import { BackPage, CoverPage, EndPage, ImagePage, SinglePage, TextPage, TitlePage } from './BookPages';
+import { BookCover, PageStack, TurnShade, TurningLeaf, type Side } from './BookFrame';
 import { playSound } from '../../services/sound';
 import { useT } from '../../hooks/useLang';
 import { LANG_DIR, translate } from '../../i18n';
@@ -44,9 +45,11 @@ interface Flip {
   to: number;
   /** 1 = forward (the second page turns over onto the first side), -1 = back. */
   dir: 1 | -1;
+  /** Only a "you can turn me" nudge: the next page lifts a little and settles back. */
+  hint?: boolean;
 }
 
-const FLIP_SECONDS = 0.85;
+const FLIP_SECONDS = 0.9;
 
 /**
  * Picture book with real page turns.
@@ -55,14 +58,11 @@ const FLIP_SECONDS = 0.85;
  * Left/right are intentionally physical here – they are the pages of a book; the book's own language
  * (story.lang) decides the reading direction, not the app language.
  */
-type Side = 'left' | 'right';
 const LEAF: Record<Side, { style: CSSProperties; angle: number }> = {
   left: { style: { left: 0, width: '50%', transformOrigin: 'right center' }, angle: 180 },
   right: { style: { left: '50%', width: '50%', transformOrigin: 'left center' }, angle: -180 },
 };
 
-/**
- */
 export function StoryBook({ story, hero, friend, onNewStory, onBack }: StoryBookProps) {
   const t = useT();
   const wide = useMediaQuery('(min-width: 768px)');
@@ -79,7 +79,7 @@ export function StoryBook({ story, hero, friend, onNewStory, onBack }: StoryBook
   const bookRef = useRef<HTMLDivElement>(null);
   const fullscreen = useFullscreen(bookRef);
   /** Height kept free for the toolbar (+ app header when not fullscreen) so the whole book fits. */
-  const reserved = fullscreen.active ? 100 : 175;
+  const reserved = fullscreen.active ? 120 : 200;
   const total = story.pages.length;
 
   const spreads: Spread[] = useMemo(() => {
@@ -135,24 +135,61 @@ export function StoryBook({ story, hero, friend, onNewStory, onBack }: StoryBook
     if (speaking && index < last) prefetchSpeech(speakableText(nextSpeak), { tone: story.settings.tone });
   }, [speaking, index, last, nextSpeak, story.settings.tone]);
 
-  const turn = useCallback(
-    (dir: 1 | -1) => {
-      if (flip) return;
-      const to = index + dir;
-      if (to < 0 || to > last) return;
-      stop();
-      playSound('page');
-      if (reduceMotion) setIndex(to);
-      else setFlip({ from: index, to, dir });
+  /** How far the current turn has gone: 0 = not lifted, 1 = landed. Moved by the animation or by a finger. */
+  const turnProgress = useMotionValue(0);
+  const turnAnim = useRef<AnimationPlaybackControls | null>(null);
+  useEffect(() => () => turnAnim.current?.stop(), []);
+
+  /** Let the leaf go: on to the next page (1) or back where it was (0), at a speed matching what is left. */
+  const settle = useCallback(
+    (f: Flip, target: 0 | 1) => {
+      const left = target === 1 ? 1 - turnProgress.get() : turnProgress.get();
+      const whole = target === 1 && left > 0.99;
+      turnAnim.current = animate(turnProgress, target, {
+        duration: whole ? FLIP_SECONDS : Math.max(0.2, FLIP_SECONDS * 0.7 * left),
+        ease: whole ? [0.645, 0.045, 0.355, 1] : [0.25, 0.6, 0.35, 1],
+        onComplete: () => {
+          if (target === 1) setIndex(f.to);
+          setFlip(null);
+        },
+      });
     },
-    [flip, index, last, stop, reduceMotion],
+    [turnProgress],
   );
 
-  const finishFlip = () => {
-    if (!flip) return;
-    setIndex(flip.to);
-    setFlip(null);
-  };
+  /** Start a turn: the leaf is drawn flat (progress 0) first. */
+  const begin = useCallback(
+    (dir: 1 | -1): Flip | null => {
+      const to = index + dir;
+      if ((flip && !flip.hint) || to < 0 || to > last) return null;
+      // A nudge in progress becomes the real turn – going on from where the page already is.
+      const fromHint = flip?.hint && flip.dir === dir;
+      turnAnim.current?.stop();
+      stop();
+      playSound('page');
+      const f: Flip = { from: index, to, dir };
+      if (!fromHint) turnProgress.set(0);
+      setFlip(f);
+      return f;
+    },
+    [flip, index, last, stop, turnProgress],
+  );
+
+  const turn = useCallback(
+    (dir: 1 | -1) => {
+      if (reduceMotion) {
+        const to = index + dir;
+        if (flip || to < 0 || to > last) return;
+        stop();
+        playSound('page');
+        setIndex(to);
+        return;
+      }
+      const f = begin(dir);
+      if (f) settle(f, 1);
+    },
+    [reduceMotion, index, flip, last, stop, begin, settle],
+  );
 
   // Open the book with its toolbar in view.
   useEffect(() => {
@@ -169,71 +206,161 @@ export function StoryBook({ story, hero, friend, onNewStory, onBack }: StoryBook
     return () => window.removeEventListener('keydown', onKey);
   }, [turn, rtl]);
 
-  // Swipe toward the spine side = next page (Hebrew: to the right, English: to the left).
-  const onPanEnd = (_: unknown, info: PanInfo) => {
-    const x = rtl ? info.offset.x : -info.offset.x;
-    if (x > 60) turn(1);
-    else if (x < -60) turn(-1);
+  /*
+   * "You can turn me": a little while after a page opens, the next page itself lifts at its loose edge and settles
+   * back – the very start of a real turn (same leaf, same shadows), so it is part of the book and a tap or drag
+   * just carries on from it. Once per page; never after the child has turned by dragging, while reading aloud,
+   * or with reduced motion.
+   */
+  const hinted = useRef(new Set<number>());
+  const learnedDrag = useRef(false);
+  useEffect(() => {
+    if (reduceMotion || flip || speaking || index >= last || learnedDrag.current || hinted.current.has(index)) return;
+    const timer = window.setTimeout(() => {
+      hinted.current.add(index);
+      turnProgress.set(0);
+      setFlip({ from: index, to: index + 1, dir: 1, hint: true });
+      turnAnim.current = animate(turnProgress, [0, 0.11, 0.035, 0.07, 0], {
+        duration: 1.8,
+        ease: 'easeInOut',
+        onComplete: () => setFlip((cur) => (cur?.hint ? null : cur)),
+      });
+    }, index === 0 ? 2500 : 7000);
+    return () => window.clearTimeout(timer);
+  }, [index, flip, speaking, last, reduceMotion, turnProgress]);
+
+  /*
+   * Drag a page with a finger (or the mouse): it lifts and turns under the finger, and on release it finishes the turn
+   * (past ~40% or a quick flick) or falls back. Moving toward the spine side = next page (Hebrew: right, English: left).
+   * A short move is still a tap (the page buttons turn on click). Reduced motion: a plain swipe.
+   */
+  const drag = useRef<{ id: number; x0: number; s: number; v: number; t: number; width: number; flip: Flip | null } | null>(null);
+  /** A drag ends with a click on the page under the finger – that click must not turn again. */
+  const dragged = useRef(false);
+
+  const onPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
+    dragged.current = false;
+    if ((flip && !flip.hint) || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    drag.current = { id: e.pointerId, x0: e.clientX, s: 0, v: 0, t: e.timeStamp, width: e.currentTarget.getBoundingClientRect().width, flip: null };
   };
 
-  const leaf = (front: ReactNode, back: ReactNode, style: CSSProperties, from: number, to: number) => (
-    <motion.div
-      className="absolute inset-y-0 z-20"
-      style={{ ...style, transformStyle: 'preserve-3d' }}
-      initial={{ rotateY: from }}
-      animate={{ rotateY: to }}
-      transition={{ duration: FLIP_SECONDS, ease: [0.645, 0.045, 0.355, 1] }}
-      onAnimationComplete={finishFlip}
-    >
-      <div className="absolute inset-0" style={{ backfaceVisibility: 'hidden' }}>
-        {front}
-        <motion.div
-          className="pointer-events-none absolute inset-0 bg-lab-ink"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: [0, 0.25, 0] }}
-          transition={{ duration: FLIP_SECONDS }}
-        />
-      </div>
-      <div className="absolute inset-0" style={{ backfaceVisibility: 'hidden', transform: 'rotateY(180deg)' }}>
-        {back}
-      </div>
-    </motion.div>
-  );
+  const onPointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
+    const d = drag.current;
+    if (!d || d.id !== e.pointerId) return;
+    const s = rtl ? e.clientX - d.x0 : d.x0 - e.clientX;
+    const dt = e.timeStamp - d.t;
+    if (dt > 0) d.v = 0.6 * d.v + 0.4 * ((s - d.s) / dt);
+    d.s = s;
+    d.t = e.timeStamp;
+    if (reduceMotion) return;
+    if (!d.flip) {
+      if (Math.abs(s) < 12) return;
+      d.flip = begin(s > 0 ? 1 : -1);
+      if (!d.flip) {
+        drag.current = null;
+        return;
+      }
+      dragged.current = true;
+      learnedDrag.current = true;
+      try {
+        e.currentTarget.setPointerCapture(e.pointerId); // keep following the finger outside the book
+      } catch {
+        /* pointer already gone */
+      }
+    }
+    const span = d.width * (wide ? 0.7 : 0.8);
+    turnProgress.set(Math.min(0.98, Math.max(0, (s * d.flip.dir) / span)));
+  };
+
+  const onPointerEnd = (e: ReactPointerEvent<HTMLDivElement>, cancelled = false) => {
+    const d = drag.current;
+    if (!d || d.id !== e.pointerId) return;
+    drag.current = null;
+    if (!d.flip) {
+      if (reduceMotion && !cancelled && Math.abs(d.s) > 60) {
+        dragged.current = true;
+        turn(d.s > 0 ? 1 : -1);
+      }
+      return;
+    }
+    const along = d.v * d.flip.dir; // px per ms toward finishing the turn
+    const done = !cancelled && (turnProgress.get() > 0.4 ? along > -0.3 : along > 0.35);
+    settle(d.flip, done ? 1 : 0);
+  };
+
+  /** Page tap → turn, unless it was the end of a drag. */
+  const tap = (dir: 1 | -1) => {
+    if (dragged.current) {
+      dragged.current = false;
+      return;
+    }
+    turn(dir);
+  };
+
+  /** How far through the book (0 = cover, 1 = end): the read pages pile up on the first side. */
+  const progress = last > 0 ? index / last : 0;
+  const readPx = Math.round(2 + 6 * progress);
+  const leftPx = Math.round(2 + 6 * (1 - progress));
+  const halfStyle = (side: Side): CSSProperties => ({ [side]: 0, width: '50%' });
 
   /* ---------- Wide: two-page spread ---------- */
   const renderSpread = () => {
     let first = spreads[index].first;
     let second = spreads[index].second;
     let leafNode: ReactNode = null;
+    let shades: ReactNode = null;
     if (flip?.dir === 1) {
       // The second page lifts at its outer edge and turns over the spine onto the first side.
       first = spreads[flip.from].first;
       second = spreads[flip.to].second;
-      leafNode = leaf(spreads[flip.from].second, spreads[flip.to].first, LEAF[secondSide].style, 0, LEAF[secondSide].angle);
+      leafNode = <TurningLeaf front={spreads[flip.from].second} back={spreads[flip.to].first} style={LEAF[secondSide].style} from={0} to={LEAF[secondSide].angle} freeEdge={secondSide} progress={turnProgress} />;
+      shades = (
+        <>
+          {/* the page being uncovered comes out of the leaf's shadow, the page being covered goes into it */}
+          <TurnShade key="u" spineAt={firstSide} opacity={[0.9, 0.5, 0]} progress={turnProgress} style={halfStyle(secondSide)} />
+          <TurnShade key="c" spineAt={secondSide} opacity={[0, 0.15, 0.8]} progress={turnProgress} style={halfStyle(firstSide)} />
+        </>
+      );
     } else if (flip?.dir === -1) {
       second = spreads[flip.from].second;
       first = spreads[flip.to].first;
-      leafNode = leaf(spreads[flip.from].first, spreads[flip.to].second, LEAF[firstSide].style, 0, LEAF[firstSide].angle);
+      leafNode = <TurningLeaf front={spreads[flip.from].first} back={spreads[flip.to].second} style={LEAF[firstSide].style} from={0} to={LEAF[firstSide].angle} freeEdge={firstSide} progress={turnProgress} />;
+      shades = (
+        <>
+          <TurnShade key="u" spineAt={secondSide} opacity={[0.9, 0.5, 0]} progress={turnProgress} style={halfStyle(firstSide)} />
+          <TurnShade key="c" spineAt={firstSide} opacity={[0, 0.15, 0.8]} progress={turnProgress} style={halfStyle(secondSide)} />
+        </>
+      );
     }
     const right = rtl ? first : second;
     const left = rtl ? second : first;
     return (
       // Width is capped by the window height so the whole open book + buttons fit on screen.
-      <div
-        className="relative mx-auto aspect-[2/1] rounded-2xl bg-lab-ink p-2 shadow-soft sm:p-3"
-        style={{ perspective: 2800, width: `min(100%, calc((100svh - ${reserved}px) * 2))` }}
+      <BookCover
+        spine="center"
+        pad="clamp(14px, 2.8%, 28px)"
+        className="mx-auto mb-6 aspect-[2/1]"
+        style={{ width: `min(100%, calc((100svh - ${reserved}px) * 2))` }}
       >
-        <div className="relative h-full w-full">
-          <button type="button" onClick={() => turn(rtl ? -1 : 1)} disabled={rtl ? index === 0 : index === last} aria-label={rtl ? t('book.prev') : t('book.next')} className="absolute inset-y-0 right-0 w-1/2 overflow-hidden rounded-l-lg">
+        <div className="relative h-full w-full" style={{ perspective: 2800 }}>
+          <PageStack outward={firstSide} px={readPx} className="inset-y-0" style={halfStyle(firstSide)} />
+          <PageStack outward={secondSide} px={leftPx} className="inset-y-0" style={halfStyle(secondSide)} />
+          <button type="button" onClick={() => tap(rtl ? -1 : 1)} disabled={rtl ? index === 0 : index === last} aria-label={rtl ? t('book.prev') : t('book.next')} className="absolute inset-y-0 right-0 w-1/2 overflow-hidden rounded-l-sm rounded-r-md">
             {right}
           </button>
-          <button type="button" onClick={() => turn(rtl ? 1 : -1)} disabled={rtl ? index === last : index === 0} aria-label={rtl ? t('book.next') : t('book.prev')} className="absolute inset-y-0 left-0 w-1/2 overflow-hidden rounded-r-lg">
+          <button type="button" onClick={() => tap(rtl ? 1 : -1)} disabled={rtl ? index === last : index === 0} aria-label={rtl ? t('book.next') : t('book.prev')} className="absolute inset-y-0 left-0 w-1/2 overflow-hidden rounded-l-md rounded-r-sm">
             {left}
           </button>
+          {shades}
           {leafNode}
-          <div className="pointer-events-none absolute inset-y-0 left-1/2 z-10 w-1 -translate-x-1/2 bg-lab-ink/30" aria-hidden />
+          {/* The crease in the middle of the open book */}
+          <div
+            className="pointer-events-none absolute inset-y-0 left-1/2 z-10 w-[6%] -translate-x-1/2"
+            style={{ background: 'linear-gradient(to right, transparent, rgb(60 35 15 / 0.14) 38%, rgb(60 35 15 / 0.4) 50%, rgb(60 35 15 / 0.14) 62%, transparent)' }}
+            aria-hidden
+          />
         </div>
-      </div>
+      </BookCover>
     );
   };
 
@@ -242,24 +369,40 @@ export function StoryBook({ story, hero, friend, onNewStory, onBack }: StoryBook
     const blank = <div className="h-full w-full bg-[#f5ecd7]" />;
     let base = spreads[index].first;
     let leafNode: ReactNode = null;
+    let shade: ReactNode = null;
     // The page turns over its spine edge: right in a Hebrew book, left in an English one.
     const pageStyle: CSSProperties = { left: 0, width: '100%', transformOrigin: rtl ? 'right center' : 'left center' };
     const over = rtl ? 180 : -180;
+    const full: CSSProperties = { left: 0, width: '100%' };
     if (flip?.dir === 1) {
       base = spreads[flip.to].first;
-      leafNode = leaf(spreads[flip.from].first, blank, pageStyle, 0, over);
+      leafNode = <TurningLeaf front={spreads[flip.from].first} back={blank} style={pageStyle} from={0} to={over} freeEdge={secondSide} progress={turnProgress} />;
+      shade = <TurnShade spineAt={firstSide} opacity={[0.9, 0.45, 0]} progress={turnProgress} style={full} />;
     } else if (flip?.dir === -1) {
       base = spreads[flip.from].first;
-      leafNode = leaf(spreads[flip.to].first, blank, pageStyle, over, 0);
+      leafNode = <TurningLeaf front={spreads[flip.to].first} back={blank} style={pageStyle} from={over} to={0} freeEdge={secondSide} progress={turnProgress} />;
+      shade = <TurnShade spineAt={firstSide} opacity={[0, 0.45, 0.9]} progress={turnProgress} style={full} />;
     }
     return (
-      <div
-        className="relative mx-auto aspect-[3/4.3] overflow-hidden rounded-2xl border-[6px] border-lab-ink shadow-soft"
-        style={{ perspective: 1600, width: `min(100%, 34rem, calc((100svh - ${reserved + 40}px) * 0.7))` }}
+      <BookCover
+        spine={firstSide}
+        pad="clamp(9px, 3.2%, 16px)"
+        className="mx-auto mb-6 aspect-[3/4.3]"
+        style={{ width: `min(100%, 34rem, calc((100svh - ${reserved + 40}px) * 0.7))` }}
       >
-        <div className="absolute inset-0">{base}</div>
-        {leafNode}
-      </div>
+        <PageStack outward={secondSide} px={Math.round(2 + 4 * (1 - progress))} className="inset-0" />
+        <div className="absolute inset-0 overflow-hidden rounded-sm" style={{ perspective: 1600 }}>
+          <div className="absolute inset-0">{base}</div>
+          {shade}
+          {leafNode}
+          {/* Shade along the spine edge */}
+          <div
+            className="pointer-events-none absolute inset-y-0 z-30 w-[7%]"
+            style={{ [firstSide]: 0, background: `linear-gradient(to ${secondSide}, rgb(60 35 15 / 0.35), transparent)` }}
+            aria-hidden
+          />
+        </div>
+      </BookCover>
     );
   };
 
@@ -267,7 +410,7 @@ export function StoryBook({ story, hero, friend, onNewStory, onBack }: StoryBook
     <Button3D
       variant={dir === 1 ? 'yellow' : 'white'}
       onClick={() => turn(dir)}
-      disabled={(dir === 1 ? index === last : index === 0) || Boolean(flip)}
+      disabled={(dir === 1 ? index === last : index === 0) || Boolean(flip && !flip.hint)}
       aria-label={dir === 1 ? t('book.next') : t('book.prev')}
       className="size-14 shrink-0 rounded-full !p-0 sm:size-16"
     >
@@ -329,9 +472,15 @@ export function StoryBook({ story, hero, friend, onNewStory, onBack }: StoryBook
         {/* Book with big turn arrows on its sides (Hebrew: right = back, left = next; mirrored by dir in English) */}
         <div className="flex items-center justify-center gap-2 sm:gap-3">
           {wide && arrow(-1)}
-          <motion.div onPanEnd={onPanEnd} className="min-w-0 flex-1 touch-pan-y select-none">
+          <div
+            onPointerDown={onPointerDown}
+            onPointerMove={onPointerMove}
+            onPointerUp={(e) => onPointerEnd(e)}
+            onPointerCancel={(e) => onPointerEnd(e, true)}
+            className={`min-w-0 flex-1 touch-pan-y select-none ${flip ? 'cursor-grabbing' : 'cursor-grab'}`}
+          >
             {wide ? renderSpread() : renderSingle()}
-          </motion.div>
+          </div>
           {wide && arrow(1)}
         </div>
         {!wide && (

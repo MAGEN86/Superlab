@@ -8,14 +8,17 @@ import type { Hero, Story, StoryPage } from '../../types/hero';
 
 function Paper({ children, className = '', side }: { children: ReactNode; className?: string; side?: 'left' | 'right' }) {
   // Soft shadow toward the spine makes the open book look real.
-  const spine =
-    side === 'left'
-      ? 'linear-gradient(to left, rgb(30 27 75 / 0.18), transparent 12%)'
-      : side === 'right'
-        ? 'linear-gradient(to right, rgb(30 27 75 / 0.18), transparent 12%)'
-        : undefined;
+  // The page curves down into the spine: darker right at the fold, a soft light band, then flat paper.
+  const spine = side
+    ? `linear-gradient(to ${side === 'left' ? 'left' : 'right'}, rgb(80 50 20 / 0.22), rgb(80 50 20 / 0.06) 5%, rgb(255 255 255 / 0.35) 8%, transparent 16%)`
+    : null;
+  // Old-paper warmth toward the edges.
+  const paper = 'radial-gradient(ellipse at center, transparent 55%, rgb(150 110 50 / 0.1))';
   return (
-    <div className={`@container relative flex h-full w-full flex-col overflow-hidden bg-[#fffaf0] ${className}`} style={{ backgroundImage: spine }}>
+    <div
+      className={`@container relative flex h-full w-full flex-col overflow-hidden bg-[#fdf6e4] ${className}`}
+      style={{ backgroundImage: spine ? `${spine}, ${paper}` : paper }}
+    >
       {children}
     </div>
   );
