@@ -1,5 +1,5 @@
 import { motion, useReducedMotion, type Variants } from 'framer-motion';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useT } from '../hooks/useLang';
 import { playSound } from '../services/sound';
 import { loadStories, subscribeLocalData } from '../services/storage';
@@ -19,30 +19,16 @@ function shelfStories(heroes: Hero[]): Story[] {
   return loadStories().filter((s) => ids.has(s.heroId));
 }
 
-/** The book covers on the stories door: three books leaning on each other. */
-const BOOKS = [
-  { rotate: -10, x: -30, y: 6 },
-  { rotate: 0, x: 0, y: -4 },
-  { rotate: 10, x: 30, y: 6 },
-];
-
-/** How many of the newest heroes peek out of the "my superheroes" door. */
+/** How many of the newest heroes / books peek out of their door. */
 const PEEK = 3;
 
-/** Both doors: slide in, grow a little on hover, squash on tap (children react to the same states). */
+/** The doors: slide in, grow a little on hover, squash on tap (children react to the same states). */
 const door: Variants = {
   hidden: { y: 24, opacity: 0 },
   show: { y: 0, opacity: 1 },
   hover: { scale: 1.03 },
   tap: { scale: 0.95 },
 };
-
-/** The three cards of the hero door fan out, and spread wider on hover. */
-const FAN = [
-  { rotate: -14, x: -34, y: 8, hoverRotate: -22, hoverX: -58 },
-  { rotate: 0, x: 0, y: -6, hoverRotate: 0, hoverX: 0 },
-  { rotate: 14, x: 34, y: 8, hoverRotate: 22, hoverX: 58 },
-];
 
 /** A light band that sweeps across a door every few seconds (decorative). */
 function Shine({ delay = 0 }: { delay?: number }) {
@@ -68,7 +54,7 @@ function Sparkles({ items }: { items: { e: string; left: string; top: string }[]
         <motion.span
           key={`${s.left}-${s.top}`}
           aria-hidden
-          className="pointer-events-none absolute text-2xl sm:text-3xl"
+          className="pointer-events-none absolute text-xl sm:text-3xl"
           style={{ left: s.left, top: s.top }}
           animate={reduceMotion ? undefined : { scale: [0.6, 1.15, 0.6], opacity: [0.4, 1, 0.4], rotate: [0, 20, 0] }}
           transition={{ duration: 1.8 + i * 0.4, repeat: Infinity, delay: i * 0.5, ease: 'easeInOut' }}
@@ -80,22 +66,125 @@ function Sparkles({ items }: { items: { e: string; left: string; top: string }[]
   );
 }
 
+/** Three cards fanned out (the middle one in front); they spread wider on hover. */
+const FAN = [
+  { rotate: -13, y: 5, place: '-translate-x-[1.6rem] sm:-translate-x-[3rem]' },
+  { rotate: 0, y: -3, place: 'z-10' },
+  { rotate: 13, y: 5, place: 'translate-x-[1.6rem] sm:translate-x-[3rem]' },
+];
+
 /**
- * The first screen: the lab's name, Professor Owl's welcome and two big doors –
- * "🧪 into the lab" (the creator: a bubbling neon potion) and "my superheroes" (the gallery: a fan of
- * collectible cards with the newest heroes, or mystery "?" cards before the first one).
+ * The newest heroes (cards) or books (covers) fanned out, with a count badge – or three mystery cards before the
+ * first one. The fan box has a fixed size, so the cards never spill over the door's title.
+ */
+function Fan({ pictures, placeholders, count, book = false }: { pictures: { key: string; src?: string }[]; placeholders: string[]; count: number; book?: boolean }) {
+  const reduceMotion = useReducedMotion();
+  const shape = `border-[3px] border-lab-ink shadow-[0_3px_0_#1e1b4b] ${book ? 'rounded-e-lg rounded-s-sm border-s-[6px]' : 'rounded-xl'}`;
+  // Card size: phones (the door is a short row) → bigger screens. The spread follows the card width.
+  const size = 'h-[4.5rem] w-[3.4rem] sm:h-32 sm:w-24 text-3xl sm:text-5xl';
+  return (
+    <span className="relative flex h-24 w-[7.25rem] shrink-0 items-center justify-center sm:h-40 sm:w-52" aria-hidden>
+      {FAN.map((f, i) => {
+        // The newest is the middle card; one alone stands in the middle, two take the sides.
+        const slot = pictures.length === 1 ? [-1, 0, -1][i] : pictures.length === 2 ? [0, -1, 1][i] : [1, 0, 2][i];
+        const picture = pictures[slot];
+        if (pictures.length > 0 && !picture) return null;
+        return (
+          <span key={picture?.key ?? i} className={`absolute ${f.place}`}>
+            <motion.span initial={false} animate={{ rotate: f.rotate, y: f.y }} variants={{ hover: { rotate: f.rotate * 1.7, y: f.y - 6 } }} className="block">
+              <motion.span
+                className="block"
+                animate={reduceMotion ? undefined : { y: [0, -4, 0] }}
+                transition={{ duration: 2.3, repeat: Infinity, delay: i * 0.33, ease: 'easeInOut' }}
+              >
+                {picture?.src ? (
+                  <img src={picture.src} alt="" className={`block bg-white object-cover ${size} ${shape}`} />
+                ) : (
+                  <span className={`grid place-items-center bg-gradient-to-br from-lab-purple to-lab-pink font-black text-white ${size} ${shape}`}>
+                    {placeholders[i]}
+                  </span>
+                )}
+              </motion.span>
+            </motion.span>
+          </span>
+        );
+      })}
+      {count > 0 && (
+        <motion.span
+          className="absolute -end-1 -top-1 z-20 grid size-9 place-items-center rounded-full border-[3px] border-lab-ink bg-lab-pink text-sm font-black text-white shadow-[0_3px_0_#1e1b4b] sm:-end-2 sm:size-11 sm:text-lg"
+          animate={reduceMotion ? undefined : { scale: [1, 1.15, 1] }}
+          transition={{ duration: 1.6, repeat: Infinity, ease: 'easeInOut' }}
+        >
+          {count}
+        </motion.span>
+      )}
+    </span>
+  );
+}
+
+/**
+ * The heroes / stories door: the same shape for both, so they are the same size. Phones: a row – title and count on
+ * the start side, the fan on the end side. Bigger screens: the fan above the title.
+ */
+function SideDoor({
+  onClick,
+  title,
+  caption,
+  fan,
+  delay,
+  className,
+  titleShadow,
+  captionClass,
+  children,
+}: {
+  onClick: () => void;
+  title: string;
+  caption: string;
+  fan: ReactNode;
+  delay: number;
+  className: string;
+  titleShadow: string;
+  captionClass: string;
+  children?: ReactNode;
+}) {
+  return (
+    <motion.button
+      type="button"
+      onClick={onClick}
+      variants={door}
+      initial="hidden"
+      animate="show"
+      whileHover="hover"
+      whileTap="tap"
+      transition={{ delay }}
+      className={`group relative flex min-h-0 items-center justify-between gap-2 overflow-hidden rounded-[1.75rem] border-[3px] border-lab-ink ps-4 pe-2 py-2 sm:flex-col-reverse sm:justify-center sm:gap-3 sm:rounded-[2rem] sm:p-5 ${className}`}
+    >
+      {children}
+      <span className="relative flex min-w-0 flex-col items-start gap-1.5 text-start sm:items-center sm:gap-2 sm:text-center">
+        <span className={`font-display whitespace-nowrap text-2xl leading-tight font-black max-[350px]:text-xl max-sm:ltr:text-[1.3rem] sm:text-4xl ${titleShadow}`}>{title}</span>
+        <span className={`text-balance rounded-2xl px-3 py-0.5 text-[0.8rem] font-bold min-[390px]:text-sm sm:px-4 sm:py-1 sm:text-lg ${captionClass}`}>{caption}</span>
+      </span>
+      <span className="relative">{fan}</span>
+    </motion.button>
+  );
+}
+
+/**
+ * The first screen: the lab's name, Professor Owl's welcome and the doors – "🧪 into the lab" (the creator: a
+ * bubbling neon potion, the biggest door), and two equal doors: "my superheroes" (the gallery: a fan of
+ * collectible cards with the newest heroes) and "📚 my stories" (every book: the newest covers).
+ * Phones: the whole page fits one screen – the lab door on top, the two doors in rows under it.
+ * Bigger screens: the lab door on the start side, the two doors stacked beside it.
  * Sits on the dark secret-lab backdrop (App draws it), so its own texts are light.
  */
 export function Home({ heroes, onLab, onGallery, onStories }: HomeProps) {
   const t = useT();
   const reduceMotion = useReducedMotion();
-  const newest = heroes.slice(0, PEEK);
   // Read from storage on every render (a memory copy – cheap); `version` re-renders when the stored books change.
   const [, setVersion] = useState(0);
   const stories = shelfStories(heroes);
   // Books from the cloud copy (it arrives a moment after the lab opens) show up on the door too.
   useEffect(() => subscribeLocalData(() => setVersion((v) => v + 1)), []);
-  const newestBooks = stories.slice(0, PEEK);
   const bubbles = Array.from({ length: 9 }, (_, i) => ({
     left: `${8 + ((i * 37) % 86)}%`,
     size: 10 + ((i * 7) % 18),
@@ -103,32 +192,40 @@ export function Home({ heroes, onLab, onGallery, onStories }: HomeProps) {
     duration: 2.6 + ((i * 5) % 4) * 0.5,
     color: ['#22d3ee', '#a3e635', '#f9a8d4', '#facc15'][i % 4],
   }));
-  const cardBorder = 'border-[3px] border-lab-ink shadow-[0_4px_0_#1e1b4b]';
+  const three = Boolean(onStories);
 
   return (
-    <section className="mx-auto flex max-w-4xl flex-col items-center gap-4 text-center max-sm:h-[calc(100dvh-var(--header-h,4rem)-4.5rem)] max-sm:min-h-[30rem] sm:gap-8 sm:py-6" aria-labelledby="home-title">
+    <section
+      className="mx-auto flex max-w-4xl flex-col items-center gap-3 text-center max-sm:h-[calc(100dvh-var(--header-h,4rem)-4.5rem)] max-sm:min-h-[31rem] sm:gap-8 sm:py-6"
+      aria-labelledby="home-title"
+    >
+      {/* Phones: the owl stands beside the title (one line less), bigger screens: above it. */}
       <div className="flex shrink-0 flex-col items-center gap-1 sm:gap-2">
-        <motion.span
-          aria-hidden
-          className="text-6xl leading-none max-sm:[@media(max-height:700px)]:hidden sm:text-8xl"
-          animate={reduceMotion ? undefined : { y: [0, -8, 0], rotate: [0, -5, 5, 0] }}
-          transition={{ duration: 2.8, repeat: Infinity, ease: 'easeInOut' }}
-        >
-          🦉
-        </motion.span>
-        <h1
-          id="home-title"
-          className="font-display text-4xl font-black text-white drop-shadow-[0_0_14px_rgb(168_85_247_/_0.8)] sm:text-5xl lg:text-6xl"
-        >
-          {t('app.title')}
-        </h1>
-        <p className="max-w-xl text-base font-semibold text-cyan-100 max-sm:[@media(max-height:720px)]:hidden sm:text-xl">{t('home.welcome')}</p>
+        <div className="flex items-center gap-2 sm:flex-col sm:gap-2">
+          <motion.span
+            aria-hidden
+            className="text-5xl leading-none sm:text-7xl"
+            animate={reduceMotion ? undefined : { y: [0, -6, 0], rotate: [0, -5, 5, 0] }}
+            transition={{ duration: 2.8, repeat: Infinity, ease: 'easeInOut' }}
+          >
+            🦉
+          </motion.span>
+          <h1
+            id="home-title"
+            className="font-display text-[2rem] leading-tight font-black text-white drop-shadow-[0_0_14px_rgb(168_85_247_/_0.8)] sm:text-5xl lg:text-6xl"
+          >
+            {t('app.title')}
+          </h1>
+        </div>
+        <p className="max-w-xl text-sm font-semibold text-cyan-100 max-sm:[@media(max-height:700px)]:hidden sm:text-xl">{t('home.welcome')}</p>
       </div>
 
       <div
-        className={`grid w-full gap-4 max-sm:min-h-0 max-sm:flex-1 sm:grid-cols-2 sm:gap-7 ${onStories ? 'max-sm:grid-rows-[1fr_1fr_auto]' : 'max-sm:grid-rows-2'}`}
+        className={`grid w-full gap-3 max-sm:min-h-0 max-sm:flex-1 sm:grid-cols-2 sm:gap-7 ${
+          three ? 'max-sm:grid-rows-[1.35fr_1fr_1fr] sm:grid-rows-2' : 'max-sm:grid-rows-[1.35fr_1fr]'
+        }`}
       >
-        {/* 🧪 The lab door: a bubbling, glowing potion. */}
+        {/* 🧪 The lab door: a bubbling, glowing potion – the biggest door. */}
         <motion.button
           type="button"
           onClick={() => {
@@ -140,7 +237,9 @@ export function Home({ heroes, onLab, onGallery, onStories }: HomeProps) {
           animate="show"
           whileHover="hover"
           whileTap="tap"
-          className="group relative flex min-h-44 flex-col items-center justify-center gap-1 overflow-hidden rounded-[2rem] border-[3px] border-lab-ink max-sm:min-h-0 bg-gradient-to-br from-lab-purple via-fuchsia-600 to-indigo-700 p-4 sm:gap-2 sm:p-6 text-white shadow-[0_8px_0_var(--color-lab-ink),0_0_36px_rgb(34_211_238_/_0.5)] sm:min-h-72"
+          className={`group relative flex min-h-0 flex-col items-center justify-center gap-1 overflow-hidden rounded-[2rem] border-[3px] border-lab-ink bg-gradient-to-br from-lab-purple via-fuchsia-600 to-indigo-700 p-3 text-white shadow-[0_6px_0_var(--color-lab-ink),0_0_36px_rgb(34_211_238_/_0.5)] sm:gap-3 sm:p-6 sm:shadow-[0_8px_0_var(--color-lab-ink),0_0_36px_rgb(34_211_238_/_0.5)] ${
+            three ? 'sm:row-span-2 sm:min-h-[30rem]' : 'sm:min-h-72'
+          }`}
         >
           {/* faint neon grid */}
           <span
@@ -159,31 +258,31 @@ export function Home({ heroes, onLab, onGallery, onStories }: HomeProps) {
                 aria-hidden
                 className="pointer-events-none absolute -bottom-8 rounded-full"
                 style={{ left: b.left, width: b.size, height: b.size, background: b.color, boxShadow: `0 0 12px ${b.color}`, opacity: 0.7 }}
-                animate={{ y: [0, -340], opacity: [0, 0.8, 0] }}
+                animate={{ y: [0, -520], opacity: [0, 0.8, 0] }}
                 transition={{ duration: b.duration, delay: b.delay, repeat: Infinity, ease: 'easeOut' }}
               />
             ))}
           <Sparkles
             items={[
-              { e: '⚡', left: '8%', top: '10%' },
-              { e: '✨', left: '82%', top: '14%' },
-              { e: '🧬', left: '84%', top: '66%' },
+              { e: '⚡', left: '8%', top: '12%' },
+              { e: '✨', left: '84%', top: '14%' },
+              { e: '🧬', left: '84%', top: '68%' },
             ]}
           />
           <Shine />
 
-          {/* the potion: a pulsing glow behind a shaking flask that tips over on hover */}
-          <span className="relative grid place-items-center">
+          {/* the potion: a pulsing glow behind a shaking flask that tips over on hover (room around it: never cut) */}
+          <span className="relative grid shrink-0 place-items-center p-1 sm:p-3">
             <motion.span
               aria-hidden
-              className="absolute size-28 rounded-full bg-lab-neon/50 blur-2xl sm:size-36"
+              className="absolute size-24 rounded-full bg-lab-neon/50 blur-2xl sm:size-40"
               animate={reduceMotion ? undefined : { scale: [0.8, 1.15, 0.8], opacity: [0.5, 0.9, 0.5] }}
               transition={{ duration: 2, repeat: Infinity, ease: 'easeInOut' }}
             />
             <motion.span aria-hidden className="relative inline-block" variants={{ hover: { rotate: -25, y: -6 }, tap: { rotate: -35 } }}>
               <motion.span
-                className="inline-block text-7xl leading-none drop-shadow-[0_0_16px_#22d3ee] max-sm:[@media(max-height:760px)]:text-6xl sm:text-9xl"
-                animate={reduceMotion ? undefined : { rotate: [0, -10, 10, -6, 0], y: [0, -4, 0] }}
+                className="inline-block text-6xl leading-none drop-shadow-[0_0_16px_#22d3ee] max-sm:[@media(max-height:700px)]:text-5xl sm:text-[9rem]"
+                animate={reduceMotion ? undefined : { rotate: [0, -10, 10, -6, 0], y: [0, -3, 0] }}
                 transition={{ duration: 1.4, repeat: Infinity, repeatDelay: 1.8 }}
               >
                 🧪
@@ -191,24 +290,23 @@ export function Home({ heroes, onLab, onGallery, onStories }: HomeProps) {
             </motion.span>
           </span>
 
-          <span className="relative font-display text-3xl font-black [text-shadow:0_3px_0_#1e1b4b] sm:text-4xl">{t('home.lab')}</span>
-          <span className="relative rounded-full bg-black/25 px-4 py-1 text-base font-bold text-cyan-100 sm:text-lg">{t('home.labHint')}</span>
+          <span className="relative whitespace-nowrap font-display text-[2rem] leading-tight font-black [text-shadow:0_3px_0_#1e1b4b] sm:text-[2.6rem] lg:text-5xl">{t('home.lab')}</span>
+          <span className="relative rounded-full bg-black/25 px-4 py-0.5 text-base font-bold text-cyan-100 sm:py-1 sm:text-xl">{t('home.labHint')}</span>
         </motion.button>
 
         {/* 🃏 The heroes door: a fan of collectible cards. */}
-        <motion.button
-          type="button"
+        <SideDoor
           onClick={() => {
             playSound('pop');
             onGallery();
           }}
-          variants={door}
-          initial="hidden"
-          animate="show"
-          whileHover="hover"
-          whileTap="tap"
-          transition={{ delay: 0.08 }}
-          className="group relative flex min-h-44 flex-col items-center justify-center gap-1 overflow-hidden rounded-[2rem] border-[3px] border-lab-ink max-sm:min-h-0 bg-gradient-to-br from-lab-yellow via-amber-400 to-lab-orange p-4 sm:gap-2 sm:p-6 text-lab-ink shadow-[0_8px_0_var(--color-lab-ink),0_0_36px_rgb(250_204_21_/_0.45)] sm:min-h-72"
+          title={t('home.heroes')}
+          caption={heroes.length === 0 ? t('home.heroesEmpty') : heroes.length === 1 ? t('home.heroesOne') : t('home.heroesCount', { count: heroes.length })}
+          fan={<Fan pictures={heroes.slice(0, PEEK).map((h) => ({ key: h.id, src: h.imageUrl }))} placeholders={['❓', '🦸', '❓']} count={heroes.length} />}
+          delay={0.08}
+          className={`bg-gradient-to-br from-lab-yellow via-amber-400 to-lab-orange text-lab-ink shadow-[0_6px_0_var(--color-lab-ink),0_0_30px_rgb(250_204_21_/_0.45)] sm:shadow-[0_8px_0_var(--color-lab-ink),0_0_36px_rgb(250_204_21_/_0.45)] ${three ? '' : 'sm:min-h-72'}`}
+          titleShadow="[text-shadow:0_3px_0_#fff]"
+          captionClass="bg-white/65"
         >
           {/* comic halftone dots + sun rays */}
           <span
@@ -218,89 +316,34 @@ export function Home({ heroes, onLab, onGallery, onStories }: HomeProps) {
           />
           <motion.span
             aria-hidden
-            className="pointer-events-none absolute left-1/2 top-[38%] size-[520px] -translate-x-1/2 -translate-y-1/2 opacity-30"
+            className="pointer-events-none absolute left-1/2 top-1/2 size-[520px] -translate-x-1/2 -translate-y-1/2 opacity-30"
             style={{ background: 'repeating-conic-gradient(#fff 0deg 10deg, transparent 10deg 24deg)' }}
             animate={reduceMotion ? undefined : { rotate: 360 }}
             transition={{ duration: 40, repeat: Infinity, ease: 'linear' }}
           />
           <Sparkles
             items={[
-              { e: '⭐', left: '8%', top: '12%' },
-              { e: '✨', left: '84%', top: '10%' },
-              { e: '💥', left: '6%', top: '64%' },
+              { e: '⭐', left: '46%', top: '6%' },
+              { e: '💥', left: '4%', top: '70%' },
             ]}
           />
           <Shine delay={1.6} />
+        </SideDoor>
 
-          {/* the card fan: the newest heroes, or three mystery cards before the first hero */}
-          <span className="relative mb-1 flex h-28 w-48 items-center justify-center max-sm:[@media(max-height:760px)]:h-20 max-sm:[@media(max-height:760px)]:scale-[0.8] sm:mb-2 sm:h-40" aria-hidden>
-            {FAN.map((f, i) => {
-              // The newest hero is the middle card; one hero stands alone in the middle, two take the sides.
-              const slot = newest.length === 1 ? [-1, 0, -1][i] : newest.length === 2 ? [0, -1, 1][i] : [1, 0, 2][i];
-              const hero = newest[slot];
-              if (newest.length > 0 && !hero) return null;
-              return (
-                <motion.span
-                  key={hero?.id ?? i}
-                  className={`absolute ${i === 1 ? 'z-10' : ''}`}
-                  initial={false}
-                  animate={{ rotate: f.rotate, x: f.x, y: f.y }}
-                  variants={{ hover: { rotate: f.hoverRotate, x: f.hoverX, y: f.y - 8 } }}
-                >
-                  <motion.span
-                    className="block"
-                    animate={reduceMotion ? undefined : { y: [0, -5, 0] }}
-                    transition={{ duration: 2.2, repeat: Infinity, delay: i * 0.35, ease: 'easeInOut' }}
-                  >
-                    {hero ? (
-                      <img src={hero.imageUrl} alt="" className={`h-[5.5rem] w-[4.5rem] rounded-xl bg-white object-cover sm:h-32 sm:w-24 ${cardBorder}`} />
-                    ) : (
-                      <span
-                        className={`grid h-[5.5rem] w-[4.5rem] place-items-center rounded-xl bg-gradient-to-br from-lab-purple to-lab-pink text-4xl font-black text-white sm:h-32 sm:w-24 sm:text-5xl ${cardBorder}`}
-                      >
-                        {i === 1 ? '🦸' : '❓'}
-                      </span>
-                    )}
-                  </motion.span>
-                </motion.span>
-              );
-            })}
-            {heroes.length > 0 && (
-              <motion.span
-                className="absolute -end-4 -top-3 z-20 grid size-11 place-items-center rounded-full border-[3px] border-lab-ink bg-lab-pink text-lg font-black text-white shadow-[0_3px_0_#1e1b4b]"
-                animate={reduceMotion ? undefined : { scale: [1, 1.15, 1] }}
-                transition={{ duration: 1.6, repeat: Infinity, ease: 'easeInOut' }}
-              >
-                {heroes.length}
-              </motion.span>
-            )}
-          </span>
-
-          <span className="relative font-display text-3xl font-black [text-shadow:0_3px_0_#fff] sm:text-4xl">{t('home.heroes')}</span>
-          <span className="relative rounded-full bg-white/60 px-4 py-1 text-base font-bold sm:text-lg">
-            {heroes.length === 0
-              ? t('home.heroesEmpty')
-              : heroes.length === 1
-                ? t('home.heroesOne')
-                : t('home.heroesCount', { count: heroes.length })}
-          </span>
-        </motion.button>
-
-        {/* 📚 The stories door: a row of books leaning on each other (the newest book covers), across the whole width. */}
+        {/* 📚 The stories door: the newest book covers leaning on each other. */}
         {onStories && (
-          <motion.button
-            type="button"
+          <SideDoor
             onClick={() => {
               playSound('page');
               onStories();
             }}
-            variants={door}
-            initial="hidden"
-            animate="show"
-            whileHover="hover"
-            whileTap="tap"
-            transition={{ delay: 0.16 }}
-            className="group relative flex min-h-28 max-sm:[@media(max-height:700px)]:min-h-24 items-center justify-center gap-4 overflow-hidden rounded-[2rem] border-[3px] border-lab-ink bg-gradient-to-br from-emerald-400 via-teal-500 to-sky-600 px-4 py-3 text-white shadow-[0_8px_0_var(--color-lab-ink),0_0_36px_rgb(45_212_191_/_0.45)] sm:col-span-2 sm:min-h-40 sm:gap-8 sm:px-8"
+            title={t('home.stories')}
+            caption={stories.length === 0 ? t('home.storiesEmpty') : stories.length === 1 ? t('home.storiesOne') : t('home.storiesCount', { count: stories.length })}
+            fan={<Fan book pictures={stories.slice(0, PEEK).map((s) => ({ key: s.id, src: s.pages[0]?.imageUrl }))} placeholders={['📕', '📖', '📗']} count={stories.length} />}
+            delay={0.16}
+            className="bg-gradient-to-br from-emerald-400 via-teal-500 to-sky-600 text-white shadow-[0_6px_0_var(--color-lab-ink),0_0_30px_rgb(45_212_191_/_0.45)] sm:shadow-[0_8px_0_var(--color-lab-ink),0_0_36px_rgb(45_212_191_/_0.45)]"
+            titleShadow="[text-shadow:0_3px_0_#1e1b4b]"
+            captionClass="bg-black/25 text-cyan-50"
           >
             {/* faint page lines */}
             <span
@@ -310,69 +353,12 @@ export function Home({ heroes, onLab, onGallery, onStories }: HomeProps) {
             />
             <Sparkles
               items={[
-                { e: '✨', left: '4%', top: '14%' },
-                { e: '⭐', left: '92%', top: '58%' },
+                { e: '✨', left: '46%', top: '6%' },
+                { e: '⭐', left: '4%', top: '70%' },
               ]}
             />
             <Shine delay={0.8} />
-
-            <span className="relative flex h-20 w-28 shrink-0 items-center justify-center max-sm:[@media(max-height:700px)]:h-16 max-sm:[@media(max-height:700px)]:scale-[0.85] sm:h-28 sm:w-44" aria-hidden>
-              {BOOKS.map((b, i) => {
-                // The newest book stands in the middle; one book alone in the middle, two take the sides.
-                const slot = newestBooks.length === 1 ? [-1, 0, -1][i] : newestBooks.length === 2 ? [0, -1, 1][i] : [1, 0, 2][i];
-                const book = newestBooks[slot];
-                if (newestBooks.length > 0 && !book) return null;
-                const cover = book?.pages[0]?.imageUrl;
-                return (
-                  <motion.span
-                    key={book?.id ?? i}
-                    className={`absolute ${i === 1 ? 'z-10' : ''}`}
-                    initial={false}
-                    animate={{ rotate: b.rotate, x: b.x, y: b.y }}
-                    variants={{ hover: { rotate: b.rotate * 1.6, x: b.x * 1.5, y: b.y - 6 } }}
-                  >
-                    <motion.span
-                      className="block"
-                      animate={reduceMotion ? undefined : { y: [0, -4, 0] }}
-                      transition={{ duration: 2.4, repeat: Infinity, delay: i * 0.3, ease: 'easeInOut' }}
-                    >
-                      {cover ? (
-                        <span className={`block h-[4.5rem] w-14 overflow-hidden rounded-e-lg rounded-s-sm border-s-[6px] bg-white sm:h-24 sm:w-[4.5rem] ${cardBorder}`}>
-                          <img src={cover} alt="" className="size-full object-cover" />
-                        </span>
-                      ) : (
-                        <span
-                          className={`grid h-[4.5rem] w-14 place-items-center rounded-e-lg rounded-s-sm border-s-[6px] bg-gradient-to-br from-lab-pink to-lab-purple text-3xl sm:h-24 sm:w-[4.5rem] sm:text-4xl ${cardBorder}`}
-                        >
-                          {['📕', '📖', '📗'][i]}
-                        </span>
-                      )}
-                    </motion.span>
-                  </motion.span>
-                );
-              })}
-              {stories.length > 0 && (
-                <motion.span
-                  className="absolute -end-3 -top-2 z-20 grid size-10 place-items-center rounded-full border-[3px] border-lab-ink bg-lab-yellow text-base font-black text-lab-ink shadow-[0_3px_0_#1e1b4b]"
-                  animate={reduceMotion ? undefined : { scale: [1, 1.15, 1] }}
-                  transition={{ duration: 1.6, repeat: Infinity, ease: 'easeInOut' }}
-                >
-                  {stories.length}
-                </motion.span>
-              )}
-            </span>
-
-            <span className="relative flex min-w-0 flex-col items-start gap-1 text-start sm:gap-2">
-              <span className="font-display text-2xl font-black [text-shadow:0_3px_0_#1e1b4b] sm:text-4xl">{t('home.stories')}</span>
-              <span className="whitespace-nowrap rounded-full bg-black/25 px-3 py-0.5 text-sm font-bold text-cyan-50 sm:px-4 sm:py-1 sm:text-lg">
-                {stories.length === 0
-                  ? t('home.storiesEmpty')
-                  : stories.length === 1
-                    ? t('home.storiesOne')
-                    : t('home.storiesCount', { count: stories.length })}
-              </span>
-            </span>
-          </motion.button>
+          </SideDoor>
         )}
       </div>
     </section>

@@ -14,7 +14,7 @@ describe('home page', () => {
     fireEvent.click(screen.getByRole('button', { name: /כניסה למעבדה/ }));
     expect(onLab).toHaveBeenCalledOnce();
     const heroesDoor = screen.getByRole('button', { name: /גיבורי-העל שלי/ });
-    expect(heroesDoor).toHaveTextContent('בינתיים אין גיבורים');
+    expect(heroesDoor).toHaveTextContent('בואו ניצור את הראשון!');
     fireEvent.click(heroesDoor);
     expect(onGallery).toHaveBeenCalledOnce();
   });

@@ -218,8 +218,11 @@ src/
                          books, coloring pages, activity), activity log, content editor (add / hide animals, powers,
                          wear, gear, personality), settings (feature switches, AI limits, announcement banner)
     AdventureHub.tsx     Stage-2 menu (story / video) + the hero's saved stories
-    StoriesShelf.tsx     "📚 הסיפורים שלי" – the home screen's third door (wide, under the two doors; a shorter row on phones;
-                         hidden when features.story is off): every book of the gallery heroes (read + read-aloud, PDF, 🗑️ with
+    Home.tsx             Home doors: 🧪 the lab = the BIGGEST door; "גיבורי-העל שלי" and "📚 הסיפורים שלי" = two EQUAL doors
+                         (SideDoor + Fan: a fixed-size fan of the 3 newest cards / covers + count). Phones: the page fits one
+                         screen – lab on top (1.35fr), the two doors as rows (text start, fan end), the owl beside the title.
+                         sm+: lab on the start side over two rows, the two doors stacked beside it. Titles never wrap.
+    StoriesShelf.tsx     "📚 הסיפורים שלי" – from the home screen's stories door (hidden when features.story is off): every book of the gallery heroes (read + read-aloud, PDF, 🗑️ with
                          ConfirmBubble) and "📖 סיפור חדש!" → first "מי הגיבור של הסיפור?" (pick a hero) → the usual story form.
                          Opens AdventureHub with `initialStory` / `direct` – its back button returns to the shelf
     AuthGate.tsx         Sign-in with Google / waiting-for-approval / loading screens (secret-lab door) → App per user
