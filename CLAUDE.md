@@ -220,6 +220,10 @@ src/
                          Page turns are driven by ONE progress value (0 → 1): the arrows / a tap animate it, a finger or the
                          mouse DRAGS it (the page follows; release past ~40% or a flick finishes, else it falls back; the
                          click after a drag is ignored). Reduced motion: no drag, a plain swipe / instant turn
+                         🌙 BEDTIME ("לפני השינה" in the book's toolbar): the book reads itself – each page aloud (useSpeech
+                         `onEnd` = a reading that ended by itself), a breath, the page turns, up to the end page → "לילה טוב!"
+                         (a tap = lights on). The room goes dark (BedtimeSky over the header), the pages warm + dimmed, the
+                         screen stays on (services/wakeLock.ts). No voice → the pages turn after a quiet pause (bedtime.ts)
     VideoStudio/         Short video builder + FallbackMovie – FROZEN (FEATURES.video = false), code + tests kept
     Admin/               Owner-only admin page (lazy chunk): overview + 14-day chart, users (approve / block, their heroes,
                          books, coloring pages, activity), activity log, content editor (add / hide animals, powers,

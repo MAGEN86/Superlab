@@ -1,5 +1,5 @@
 import { animate, useMotionValue, useReducedMotion, type AnimationPlaybackControls } from 'framer-motion';
-import { ArrowLeft, ArrowRight, LoaderCircle, Maximize2, Minimize2, Square, Volume2 } from 'lucide-react';
+import { ArrowLeft, ArrowRight, LoaderCircle, Maximize2, Minimize2, Moon, Square, Sun, Volume2 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { useAppConfig } from '../../hooks/useAppConfig';
 import { useFullscreen } from '../../hooks/useFullscreen';
@@ -17,6 +17,8 @@ import { endSpeech, heroNames } from '../../services/storyService';
 import { BackPage, CoverPage, EndPage, ImagePage, SinglePage, TextPage, TitlePage } from './BookPages';
 import { BookCover, PageStack, TurnShade, TurningLeaf, type Side } from './BookFrame';
 import { playSound } from '../../services/sound';
+import { keepScreenOn } from '../../services/wakeLock';
+import { BEDTIME_AFTER_READ_MS, BEDTIME_BEFORE_READ_MS, bedtimeQuietMs } from './bedtime';
 import { useT } from '../../hooks/useLang';
 import { LANG_DIR, translate } from '../../i18n';
 
@@ -74,8 +76,28 @@ export function StoryBook({ story, hero, friend, onNewStory, onBack }: StoryBook
   /** Physical sides of the reading page and the other page. */
   const firstSide: Side = rtl ? 'right' : 'left';
   const secondSide: Side = rtl ? 'left' : 'right';
-  const { supported, speaking, loading, failed, speak, stop } = useSpeech({ tone: story.settings.tone, lang: bookLang });
+  /*
+   * 🌙 BEDTIME: the book reads itself – each page is read aloud, then the page turns by itself, up to "the end";
+   * the room goes dark around the book (warm, dimmed pages) and the screen stays on. After the end page: "good night".
+   * Without a voice the pages still turn, after a quiet pause by the page's length.
+   */
+  const [bedtime, setBedtime] = useState(false);
+  const [goodnight, setGoodnight] = useState(false);
+  /** The page whose reading has finished (bedtime goes on from it); -1 = none. */
+  const [pageDone, setPageDone] = useState(-1);
+  const bedtimeRef = useRef(false);
+  const indexRef = useRef(0);
+  /** The page bedtime already started reading (so a re-render never reads it twice). */
+  const readIndex = useRef(-1);
+  const { supported, speaking, loading, failed, speak, stop } = useSpeech({
+    tone: story.settings.tone,
+    lang: bookLang,
+    onEnd: () => {
+      if (bedtimeRef.current) setPageDone(indexRef.current);
+    },
+  });
   const readAloud = useAppConfig().features.readAloud;
+  const voiceOn = readAloud && supported;
   const bookRef = useRef<HTMLDivElement>(null);
   const fullscreen = useFullscreen(bookRef);
   /** Height kept free for the toolbar (+ app header when not fullscreen) so the whole book fits. */
@@ -128,6 +150,9 @@ export function StoryBook({ story, hero, friend, onNewStory, onBack }: StoryBook
     };
   }, [readAloud, speakTexts, story.settings.tone]);
   const current = spreads[Math.min(index, last)];
+  useEffect(() => {
+    indexRef.current = index;
+  }, [index]);
 
   // While a page is being read, quietly prepare the next page's voice so it starts instantly.
   const nextSpeak = spreads[Math.min(index + 1, last)].speak;
@@ -215,7 +240,7 @@ export function StoryBook({ story, hero, friend, onNewStory, onBack }: StoryBook
   const hinted = useRef(new Set<number>());
   const learnedDrag = useRef(false);
   useEffect(() => {
-    if (reduceMotion || flip || speaking || index >= last || learnedDrag.current || hinted.current.has(index)) return;
+    if (bedtime || reduceMotion || flip || speaking || index >= last || learnedDrag.current || hinted.current.has(index)) return;
     const timer = window.setTimeout(() => {
       hinted.current.add(index);
       turnProgress.set(0);
@@ -227,7 +252,61 @@ export function StoryBook({ story, hero, friend, onNewStory, onBack }: StoryBook
       });
     }, index === 0 ? 2500 : 10000);
     return () => window.clearTimeout(timer);
-  }, [index, flip, speaking, last, reduceMotion, turnProgress]);
+  }, [bedtime, index, flip, speaking, last, reduceMotion, turnProgress]);
+
+  /** Read page `i` in bedtime – aloud, or (no voice) just a quiet pause. */
+  const readInBed = useCallback(
+    (i: number) => {
+      readIndex.current = i;
+      setPageDone(-1);
+      if (voiceOn) void speak(spreads[i].speak);
+    },
+    [voiceOn, speak, spreads],
+  );
+
+  const startBedtime = () => {
+    bedtimeRef.current = true;
+    setBedtime(true);
+    setGoodnight(false);
+    readInBed(index); // inside the tap: iPad / Safari only let the voice play from a tap
+  };
+
+  const endBedtime = useCallback(() => {
+    bedtimeRef.current = false;
+    readIndex.current = -1;
+    setBedtime(false);
+    setGoodnight(false);
+    setPageDone(-1);
+    stop();
+  }, [stop]);
+
+  // Each new page in bedtime: a breath after it lands, then read it.
+  useEffect(() => {
+    if (!bedtime || goodnight || flip || readIndex.current === index) return;
+    const timer = window.setTimeout(() => readInBed(index), BEDTIME_BEFORE_READ_MS);
+    return () => window.clearTimeout(timer);
+  }, [bedtime, goodnight, flip, index, readInBed]);
+
+  // No voice (or it failed on this page): the page is "read" after a quiet pause.
+  useEffect(() => {
+    if (!bedtime || goodnight || flip || readIndex.current !== index || pageDone === index) return;
+    if (voiceOn && !failed) return;
+    const timer = window.setTimeout(() => setPageDone(index), bedtimeQuietMs(speakableText(spreads[index].speak)));
+    return () => window.clearTimeout(timer);
+  }, [bedtime, goodnight, flip, index, pageDone, voiceOn, failed, spreads]);
+
+  // A page was read: turn to the next one – or, after the end page, good night.
+  useEffect(() => {
+    if (!bedtime || goodnight || flip || pageDone !== index) return;
+    const timer = window.setTimeout(() => {
+      if (index < last) turn(1);
+      else setGoodnight(true);
+    }, BEDTIME_AFTER_READ_MS);
+    return () => window.clearTimeout(timer);
+  }, [bedtime, goodnight, flip, pageDone, index, last, turn]);
+
+  // The screen must not go dark while the book reads itself.
+  useEffect(() => (bedtime ? keepScreenOn() : undefined), [bedtime]);
 
   /*
    * Drag a page with a finger (or the mouse): it lifts and turns under the finger, and on release it finishes the turn
@@ -421,7 +500,12 @@ export function StoryBook({ story, hero, friend, onNewStory, onBack }: StoryBook
   // The book's language decides its direction (page turns, arrows), whatever the app language is.
   return (
     <div lang={bookLang} dir={LANG_DIR[bookLang]} className="mx-auto flex w-full flex-col gap-3">
-      <div ref={bookRef} className={`flex flex-col gap-3 ${fullscreen.active ? 'justify-center bg-lab-cream p-4' : ''}`}>
+      {bedtime && <BedtimeSky />}
+      <div
+        ref={bookRef}
+        className={`flex flex-col gap-3 ${fullscreen.active ? `justify-center p-4 ${bedtime ? 'bg-[#2b2a5e]' : 'bg-lab-cream'}` : ''} ${bedtime ? 'relative z-50' : ''}`}
+        data-bedtime={bedtime || undefined}
+      >
         {/* Toolbar: back · read aloud · page label · fullscreen */}
         {/* One row on phones too: compact buttons, the page label shrinks. */}
         <div className="flex items-center justify-between gap-2">
@@ -430,7 +514,17 @@ export function StoryBook({ story, hero, friend, onNewStory, onBack }: StoryBook
             <span className="hidden sm:inline">{t('common.back')}</span>
           </Button3D>
           <div className="flex min-w-0 items-center gap-2 sm:gap-3">
-            {readAloud && (
+            <Button3D
+              className="whitespace-nowrap px-3 sm:px-5"
+              variant={bedtime ? 'orange' : 'purple'}
+              onClick={bedtime ? endBedtime : startBedtime}
+              aria-pressed={bedtime}
+              aria-label={bedtime ? t('book.bedtimeStop') : t('book.bedtime')}
+            >
+              {bedtime ? <Sun className="size-6" aria-hidden /> : <Moon className="size-6" aria-hidden />}
+              <span className="hidden sm:inline">{bedtime ? t('book.bedtimeStopShort') : t('book.bedtimeShort')}</span>
+            </Button3D>
+            {readAloud && !bedtime && (
             <Button3D
               className="whitespace-nowrap px-3 sm:px-5"
               variant={speaking || loading ? 'orange' : 'sky'}
@@ -478,15 +572,29 @@ export function StoryBook({ story, hero, friend, onNewStory, onBack }: StoryBook
             onPointerUp={(e) => onPointerEnd(e)}
             onPointerCancel={(e) => onPointerEnd(e, true)}
             className={`min-w-0 flex-1 touch-pan-y select-none ${flip ? 'cursor-grabbing' : 'cursor-grab'}`}
+            style={bedtime ? { filter: goodnight ? 'brightness(0.4) sepia(0.45)' : 'brightness(0.8) sepia(0.3)', transition: 'filter 2.5s ease' } : undefined}
           >
             {wide ? renderSpread() : renderSingle()}
           </div>
           {wide && arrow(1)}
         </div>
+        {goodnight && (
+          <button
+            type="button"
+            onClick={endBedtime}
+            className="fixed inset-0 z-[60] flex flex-col items-center justify-center gap-3 bg-[#26245a]/90 text-center text-white motion-safe:animate-[bedtime-fade-in_2s_ease]"
+          >
+            <span className="text-7xl" aria-hidden>
+              🌙
+            </span>
+            <span className="font-display text-4xl font-black">{t('book.goodnight')}</span>
+            <span className="text-base font-bold text-white/60">{t('book.goodnightTap')}</span>
+          </button>
+        )}
         {!wide && (
           <div className="flex items-center justify-between gap-2">
             {arrow(-1)}
-            <span className="text-sm font-bold text-lab-ink/60">{t('book.swipe')}</span>
+            <span className={`text-sm font-bold ${bedtime ? 'text-white/60' : 'text-lab-ink/60'}`}>{t('book.swipe')}</span>
             {arrow(1)}
           </div>
         )}
@@ -514,6 +622,25 @@ export function StoryBook({ story, hero, friend, onNewStory, onBack }: StoryBook
         )}
       </div>
       {story.isMock && <p className="text-center text-sm text-lab-ink/50">{t('book.demo')}</p>}
+    </div>
+  );
+}
+
+/** The dark room around the bedtime book: deep night with a few slowly twinkling stars (covers the app header too). */
+const STARS = [
+  [8, 12, 0], [22, 70, 1.2], [35, 25, 2.1], [52, 8, 0.6], [64, 82, 1.7], [78, 30, 0.3], [90, 60, 2.6], [14, 45, 1.9], [46, 90, 0.9], [84, 14, 1.4],
+] as const;
+
+function BedtimeSky() {
+  return (
+    <div className="pointer-events-none fixed inset-0 z-[45] bg-gradient-to-b from-[#2b2a5e]/95 to-[#3a3470]/95" aria-hidden data-testid="bedtime-sky">
+      {STARS.map(([top, left, delay]) => (
+        <span
+          key={`${top}-${left}`}
+          className="absolute size-1 rounded-full bg-amber-100 motion-safe:animate-pulse"
+          style={{ top: `${top}%`, left: `${left}%`, animationDelay: `${delay}s`, animationDuration: '3s' }}
+        />
+      ))}
     </div>
   );
 }

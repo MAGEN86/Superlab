@@ -47,6 +47,8 @@ export interface UseSpeechOptions {
   voice?: string;
   /** The language of what is read (the book's language). Default Hebrew. */
   lang?: Lang;
+  /** A reading finished by itself (not stopped, not replaced by another page) – the bedtime mode goes on from it. */
+  onEnd?: () => void;
 }
 
 /**
@@ -61,6 +63,10 @@ export function useSpeech(options: UseSpeechOptions = {}) {
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
   const { tone, voice, lang = 'he' } = options;
+  const onEndRef = useRef(options.onEnd);
+  useEffect(() => {
+    onEndRef.current = options.onEnd;
+  });
   const [hasHebrewVoice, setHasHebrewVoice] = useState(() => Boolean(deviceVoice(lang)));
   const audioRef = useRef<HTMLAudioElement | null>(null);
   /** Bumped on every speak/stop so a slow AI response for an old page is ignored. */
@@ -98,8 +104,13 @@ export function useSpeech(options: UseSpeechOptions = {}) {
     utterance.voice = own;
     utterance.rate = 0.9;
     utterance.pitch = 1.1;
-    utterance.onend = () => setSpeaking(false);
-    utterance.onerror = () => setSpeaking(false);
+    const request = requestRef.current;
+    const done = () => {
+      setSpeaking(false);
+      if (request === requestRef.current) onEndRef.current?.();
+    };
+    utterance.onend = done;
+    utterance.onerror = done;
     setSpeaking(true);
     window.speechSynthesis.speak(utterance);
     return true;
@@ -125,7 +136,10 @@ export function useSpeech(options: UseSpeechOptions = {}) {
           if (url) {
             setLoading(false);
             setSpeaking(true);
-            await playUrl(audio, url, () => setSpeaking(false));
+            await playUrl(audio, url, () => {
+              setSpeaking(false);
+              if (request === requestRef.current) onEndRef.current?.();
+            });
             return;
           }
         } catch {

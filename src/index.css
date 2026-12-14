@@ -262,3 +262,10 @@
     display: none;
   }
 }
+
+/* 🌙 Bedtime book: "good night" fades in slowly. */
+@keyframes bedtime-fade-in {
+  from {
+    opacity: 0;
+  }
+}
