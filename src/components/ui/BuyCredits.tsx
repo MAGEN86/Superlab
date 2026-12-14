@@ -132,12 +132,13 @@ function BuyCreditsDialog({ onClose }: { onClose: (bought: boolean) => void }) {
               type="button"
               onClick={close}
               aria-label={t('common.close')}
-              className="absolute end-2 top-2 flex size-11 items-center justify-center rounded-full text-white/80 hover:bg-white/10"
+              // z-10: the title's drop-shadow filter paints it above an un-stacked button and it swallowed the taps
+              className="absolute end-2.5 top-2.5 z-10 flex size-11 items-center justify-center rounded-full border-[3px] border-lab-ink bg-white text-lab-ink shadow-[0_3px_0_0_rgb(30_27_75/0.85)] transition-transform hover:scale-105 hover:bg-lab-yellow active:translate-y-[3px] active:shadow-none"
             >
-              <X className="size-6" aria-hidden />
+              <X className="size-6" strokeWidth={3.5} aria-hidden />
             </button>
           )}
-          <h2 id="buy-title" className="font-display text-2xl font-black drop-shadow-[0_0_10px_rgb(34_211_238/0.6)]">
+          <h2 id="buy-title" className="px-11 font-display text-2xl font-black drop-shadow-[0_0_10px_rgb(34_211_238/0.6)]">
             {t('buy.title')}
           </h2>
           <p className="mt-1 text-sm text-white/80">{t('buy.text')}</p>
