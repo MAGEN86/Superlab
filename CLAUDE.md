@@ -225,6 +225,15 @@ src/
                          admin-hall-entry (✅ ❌ 🗑️ = HALL_DONE), admin-hall-winner. Deleting an account blanks its winner row (hero /
                          nickname / entry) – the row stays so the week is not closed again. Privacy policy (he + en): "#hall" section +
                          "My profile" item.
+                         🧪 LAB HEROES (the owner's decision – a live hall from day one): on the admin tab the owner puts up to 4 of
+                         their OWN heroes in the hall (`admin-hall-lab` / `-remove`): hall_entries rows with week = 'lab' (HALL_LAB)
+                         and NO user_id – in every week's hall (after the children's) and in duels, shown "by 🦉 פרופסור ינשופי"
+                         (`house`, services/hall inventorOf), but they NEVER win (the week's winner comes from that week's children's
+                         rows only); their duels / wins start again when a week closes.
+                         👑 WINNER BY HAND (mostly for the launch – to show what a winner looks like): "👑 להציג כמנצח" on any hall /
+                         lab hero → `admin-hall-champion` writes last week's hall_winners row (approved, `manual`, prize 0 – no
+                         credits; a child's hero gives its child the crown); "🚫 להוריד" → `admin-hall-champion-clear`. A champion
+                         with no duels hides the "% wins" pill.
                          POLISH: the phone's back button closes the picker / duel / a hero shown big / the champion first, then leaves
                          the hall (hooks/useBackLayer – see services/backLayers.ts); the hall loads again when the app returns to the
                          screen (an approved hero shows up).

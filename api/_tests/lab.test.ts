@@ -4,7 +4,7 @@ import { CREDIT_PACKS as APP_PACKS } from '../../src/data/creditPacks.ts';
 import { HALL_QUESTIONS as APP_QUESTIONS } from '../../src/data/hallQuestions.ts';
 import { DEFAULT_VOICES as APP_DEFAULT_VOICES, TTS_VOICES as APP_VOICES } from '../../src/data/ttsVoices.ts';
 import { COLORING_PAGE_ANCHOR } from '../../src/data/coloringAnchor.ts';
-import { allowedModels, approveSignature, DEFAULT_VOICES, TTS_VOICES, HALL_WIN_CREDITS, HALL_WIN_MIN_DUELS, hallWinSignature, pickWinner, previousHallWeek, cleanHallHero, cleanSource, HALL_QUESTIONS, hallSignature, hallWeek, israelDay, pickDuel, COLORING_ANCHOR, CREDIT_PACKS, creditSignature, escapeHtml, funnelCounts, handleLab, isImageRequest, paidLine, playServiceAccount, isGoogleAccountProblem, resetLabState, sanitizeConfig, sourceCounts, type LabDeps, type LabEnv } from '../lab.ts';
+import { allowedModels, approveSignature, DEFAULT_VOICES, TTS_VOICES, HALL_LAB, HALL_LAB_MAX, HALL_WIN_CREDITS, HALL_WIN_MIN_DUELS, hallWinSignature, pickWinner, previousHallWeek, cleanHallHero, cleanSource, HALL_QUESTIONS, hallSignature, hallWeek, israelDay, pickDuel, COLORING_ANCHOR, CREDIT_PACKS, creditSignature, escapeHtml, funnelCounts, handleLab, isImageRequest, paidLine, playServiceAccount, isGoogleAccountProblem, resetLabState, sanitizeConfig, sourceCounts, type LabDeps, type LabEnv } from '../lab.ts';
 
 const ENV: LabEnv = {
   GEMINI_API_KEY: 'gemini-secret',
@@ -277,7 +277,12 @@ function fakeServices(db: FakeDb) {
       if (!db.winners) return new Response('{"message":"relation does not exist"}', { status: 404 });
       if (init?.method === 'POST') {
         const row = JSON.parse(init.body as string) as Record<string, unknown>;
-        if (db.winners.some((w) => w.week === row.week)) return Response.json([], { status: 201 }); // ignore-duplicates
+        const old = db.winners.find((w) => w.week === row.week);
+        if (old && url.includes('on_conflict')) {
+          Object.assign(old, row); // merge-duplicates
+          return Response.json([old], { status: 201 });
+        }
+        if (old) return Response.json([], { status: 201 }); // ignore-duplicates
         db.winners.push(row);
         return Response.json([row], { status: 201 });
       }
@@ -293,12 +298,16 @@ function fakeServices(db: FakeDb) {
       if (!db.hall) return new Response('{"message":"relation does not exist"}', { status: 404 });
       if (init?.method === 'POST') {
         const row = JSON.parse(init.body as string) as Record<string, unknown>;
-        const old = db.hall.find((r) => r.week === row.week && r.user_id === row.user_id);
+        const old = url.includes('on_conflict') ? db.hall.find((r) => r.week === row.week && r.user_id === row.user_id) : undefined;
         if (old) Object.assign(old, row);
         else db.hall.push({ id: `0000000${db.hall.length + 1}-0000-4000-8000-000000000000`.slice(-36), ...row });
         return Response.json([old ?? db.hall.at(-1)], { status: 201 });
       }
       const rows = db.hall.filter((r) => matchesFilters(url, r));
+      if (init?.method === 'DELETE') {
+        db.hall = db.hall.filter((r) => !rows.includes(r));
+        return new Response(null, { status: 204 });
+      }
       if (init?.method === 'PATCH') {
         rows.forEach((r) => Object.assign(r, JSON.parse(init.body as string)));
         return headers.Prefer?.includes('return=representation') ? Response.json(rows) : new Response(null, { status: 204 });
@@ -1755,6 +1764,69 @@ describe('🏛️ Hall of Heroes', () => {
       expect(db.profiles['kid-1'].credits).toBe(start);
       expect(db.winners![0].status).toBe('approved');
       expect((await admin('admin-hall-winner', { week: 'bad', decision: 'approve' })).status).toBe(400);
+    });
+
+    const addLab = (n: number, token = 'owner-token') => admin('admin-hall-lab', { heroId: `lab-${n}`, hero: { ...hero, name: `מעבדה ${n}` }, image: JPEG }, token);
+
+    it('🧪 lab heroes: only the owner, at most 4, each hero once; removed again', async () => {
+      expect((await addLab(1, 'kid-token')).status).toBe(403);
+      for (const n of [1, 2, 3, 4]) expect((await addLab(n)).status).toBe(200);
+      expect((await addLab(5)).status).toBe(409); // full
+      expect((await admin('admin-hall-lab', { heroId: 'lab-1', hero, image: JPEG })).status).toBe(409); // already there
+      const labs = db.hall!.filter((r) => r.week === HALL_LAB);
+      expect(labs).toHaveLength(HALL_LAB_MAX);
+      expect(labs[0]).toMatchObject({ user_id: null, status: 'approved', emoji: '🦉' });
+      const data = (await (await admin('admin-hall')).json()) as Json;
+      expect(data.lab).toHaveLength(4);
+      expect(data.entries).toHaveLength(0); // the children's list stays apart
+      await admin('admin-hall-lab-remove', { entry: labs[0].id });
+      expect(db.hall!.filter((r) => r.week === HALL_LAB)).toHaveLength(3);
+    });
+
+    it('🧪 lab heroes are in every week\'s hall and duels (by the professor), but never win; their numbers start again', async () => {
+      await addLab(1);
+      await addLab(2);
+      db.hall!.push(row(1, 'approved'));
+      // last week: a child's hero with 6 wins of 12 (the lab heroes will have a perfect record)
+      const last = previousHallWeek(deps.now());
+      db.hall!.push({ ...row(9, 'approved', 'kid-1'), week: last, duels: 12, wins: 6 });
+      for (const r of db.hall!.filter((x) => x.week === HALL_LAB)) Object.assign(r, { duels: 30, wins: 30 });
+      const shown = (await (await hallOf('kid2-token')).json()) as Json;
+      expect(shown.entries).toHaveLength(3); // this week's child + the 2 lab heroes (not last week's)
+      expect(shown.entries.at(-1).house).toBe(true); // after the children's heroes
+      expect(shown.entries.filter((e: Json) => e.house)).toHaveLength(2);
+      expect(shown.entries.every((e: Json) => !e.mine)).toBe(true);
+      const duel = (await (await handleLab(req('/api/lab?action=hall-duel', { method: 'POST', token: 'kid2-token' }), ENV, deps)).json()) as Json;
+      expect(duel.duel.a.id).not.toBe(duel.duel.b.id); // a child's hero + a lab hero, or two lab heroes
+
+      // the hall visit closed last week: the child's hero won, not the perfect lab heroes
+      expect(db.winners![0]).toMatchObject({ week: last, user_id: 'kid-1', status: 'pending' });
+      expect(db.hall!.filter((x) => x.week === HALL_LAB).every((x) => x.duels === 0 && x.wins === 0)).toBe(true);
+    });
+
+    it('👑 a winner set by hand: shown at once (a child\'s hero → its crown, a lab hero → by the professor), taken off again', async () => {
+      db.hall!.push(row(1, 'approved', 'kid-1'));
+      await addLab(1);
+      const lab = db.hall!.find((r) => r.week === HALL_LAB)!;
+      expect((await admin('admin-hall-champion', { entry: db.hall![0].id }, 'kid-token')).status).toBe(403);
+      expect((await admin('admin-hall-champion', { entry: db.hall![0].id })).status).toBe(200);
+      const champ = ((await (await hallOf('kid-token')).json()) as Json).champion;
+      expect(champ).toMatchObject({ hero: { name: 'גיבור 1' }, mine: true, credits: 0 });
+      expect(db.winners![0]).toMatchObject({ manual: true, prize: 0, status: 'approved' });
+      const cfg = (token: string) => handleLab(req('/api/lab?action=config', { token }), ENV, deps).then((r) => r.json() as Promise<Json>);
+      expect((await cfg('kid-token')).crown).toBe(true);
+
+      // a lab hero instead: replaces it, no crown for anyone
+      expect((await admin('admin-hall-champion', { entry: lab.id })).status).toBe(200);
+      expect(db.winners).toHaveLength(1);
+      const labChamp = ((await (await hallOf('kid-token')).json()) as Json).champion;
+      expect(labChamp).toMatchObject({ hero: { name: 'מעבדה 1' }, house: true, mine: false });
+      expect((await cfg('kid-token')).crown).toBe(false);
+
+      await admin('admin-hall-champion-clear', {});
+      expect(((await (await hallOf('kid-token')).json()) as Json).champion).toBeNull();
+      // not a hall hero → refused
+      expect((await admin('admin-hall-champion', { entry: '99999999-0000-4000-8000-000000000000' })).status).toBe(404);
     });
   });
 });

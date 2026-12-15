@@ -24,6 +24,8 @@ export interface HallEntry {
   picture: string;
   /** The signed-in child's own entry. */
   mine: boolean;
+  /** 🧪 A lab hero (the owner put it in the hall; it never wins) – shown "by פרופסור ינשופי". */
+  house?: boolean;
 }
 
 /** pending = waiting for the owner, rejected = not this one (another may be sent), removed = taken out for the week. */
@@ -72,6 +74,8 @@ export interface HallChampion {
   mine: boolean;
   /** Gift credits the owner gave the winner (0 / missing = none, or not decided yet). */
   credits?: number;
+  /** A lab hero set as the winner by the owner. */
+  house?: boolean;
 }
 
 export interface HallState {

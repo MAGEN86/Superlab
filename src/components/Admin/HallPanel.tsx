@@ -1,25 +1,27 @@
 import { LoaderCircle } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
-import { adminApi, type AdminHall, type AdminHallEntry, type AdminHallWinner, type AdminUser } from '../../services/appConfig';
-import { hallWeekEnds } from '../../services/hall';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useHeroes } from '../../hooks/useHeroes';
+import { adminApi, type AdminHall, type AdminHallEntry, type AdminHallWinner, type AdminLabHero, type AdminUser } from '../../services/appConfig';
+import { canShowInHall, hallWeekEnds } from '../../services/hall';
+import type { HallHero } from '../../types/hall';
 import { ConfirmBubble } from '../ui/ConfirmBubble';
 import { formatDate, formatDateTime, hallRanking, winShare } from './adminFormat';
 
 const STATUS: Record<AdminHallEntry['status'], { label: string; className: string }> = {
   pending: { label: '⏳ מחכה לאישור', className: 'bg-amber-200' },
-  approved: { label: '✅ מוצג', className: 'bg-lime-200' },
+  approved: { label: '✅ מוצג בהיכל', className: 'bg-lime-200' },
   rejected: { label: '❌ נדחה', className: 'bg-rose-200' },
   removed: { label: '🗑️ הוצא', className: 'bg-slate-200' },
 };
 const WINNER_STATUS: Record<AdminHallWinner['status'], string> = {
   pending: '⏳ מחכה לאישור שלך',
   approved: '👑 אושר',
-  skipped: '👌 לא השבוע',
-  none: '— אין מנצח (לא היו מספיק קרבות)',
+  skipped: '👌 לא הוצג',
+  none: '— לא היו מספיק קרבות',
 };
 
 /** A hall picture, any status (loaded with the owner's session; the public picture shows approved ones only). */
-function HallThumb({ id }: { id: string }) {
+function HallThumb({ id, size = 'size-16 sm:size-20' }: { id: string; size?: string }) {
   const [src, setSrc] = useState<string | null>(null);
   useEffect(() => {
     let url: string | null = null;
@@ -38,116 +40,156 @@ function HallThumb({ id }: { id: string }) {
     };
   }, [id]);
   return src ? (
-    <img src={src} alt="" className="size-16 shrink-0 rounded-xl border-2 border-lab-ink object-cover sm:size-20" />
+    <img src={src} alt="" className={`${size} shrink-0 rounded-xl border-2 border-lab-ink object-cover`} />
   ) : (
-    <span aria-hidden className="flex size-16 shrink-0 items-center justify-center rounded-xl border-2 border-dashed border-lab-ink/30 text-2xl sm:size-20">
+    <span aria-hidden className={`${size} flex shrink-0 items-center justify-center rounded-xl border-2 border-dashed border-lab-ink/30 text-2xl`}>
       🏛️
     </span>
   );
 }
 
-type Ask = { entry: AdminHallEntry; decision: 'approve' | 'reject' | 'remove' };
-const ASK_TEXT: Record<Ask['decision'], (name: string) => string> = {
+/** One number with its name under it (easy to read at a glance). */
+function Stat({ value, label, strong = false }: { value: ReactNode; label: string; strong?: boolean }) {
+  return (
+    <div className={`flex min-w-16 flex-col items-center rounded-xl px-2 py-1 ${strong ? 'bg-amber-200' : 'bg-lab-mist'}`}>
+      <span className="font-display text-xl leading-tight font-black">{value}</span>
+      <span className="text-xs font-bold text-lab-ink/70">{label}</span>
+    </div>
+  );
+}
+
+const animalsLine = (hero: HallHero) => `${hero.animals[0]?.emoji} ${hero.animals[0]?.nameHe} ➕ ${hero.animals[1]?.emoji} ${hero.animals[1]?.nameHe}`;
+
+type Decision = 'approve' | 'reject' | 'remove' | 'champion' | 'labRemove';
+type Ask = { id: string; name: string; decision: Decision };
+const ASK_TEXT: Record<Decision, (name: string) => string> = {
   approve: (n) => `✅ להכניס את ${n} להיכל?`,
   reject: (n) => `❌ לדחות את ${n}? הילד/ה יוכלו לשלוח גיבור אחר.`,
   remove: (n) => `🗑️ להוציא את ${n} מההיכל? הוא לא יוכל להישלח שוב השבוע.`,
+  champion: (n) => `👑 להציג את ${n} עכשיו כגיבור ההיכל? הוא יחליף את מי שמוצג, בלי קרדיטים.`,
+  labRemove: (n) => `🗑️ להוציא את גיבור המעבדה ${n} מההיכל?`,
+};
+const BUTTON: Record<Decision, { label: string; className: string }> = {
+  approve: { label: '✅ לאשר', className: 'bg-lime-300' },
+  reject: { label: '❌ לדחות', className: 'bg-rose-200' },
+  remove: { label: '🗑️ להוציא', className: 'bg-white' },
+  champion: { label: '👑 להציג כמנצח', className: 'bg-amber-200' },
+  labRemove: { label: '🗑️ להוציא', className: 'bg-white' },
 };
 
-/** One hall hero: picture, name, the child, duels / wins, and the owner's buttons (each asks "are you sure?" first). */
-function EntryRow({
-  entry,
-  place,
-  user,
-  onOpenUser,
-  ask,
-  onAsk,
-  onConfirm,
-  onCancel,
-}: {
-  entry: AdminHallEntry;
-  place?: number;
-  user?: AdminUser;
-  onOpenUser: (u: AdminUser) => void;
+interface AskProps {
   ask: Ask | null;
   onAsk: (a: Ask) => void;
   onConfirm: () => void;
   onCancel: () => void;
-}) {
-  const asking = ask?.entry.id === entry.id;
-  const status = STATUS[entry.status];
-  const dim = entry.status === 'rejected' || entry.status === 'removed';
+}
+
+/** The row's buttons – each asks "are you sure?" in a bubble first. */
+function Actions({ id, name, decisions, ask, onAsk, onConfirm, onCancel }: { id: string; name: string; decisions: Decision[] } & AskProps) {
+  const asking = ask?.id === id;
+  if (!decisions.length) return null;
   return (
-    <li className={`flex flex-wrap items-center gap-3 py-3 ${dim ? 'opacity-60' : ''}`}>
-      {place !== undefined && <span className="w-8 text-center font-display text-xl font-black">{place === 1 ? '🥇' : place === 2 ? '🥈' : place === 3 ? '🥉' : place}</span>}
-      <HallThumb id={entry.id} />
-      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="font-display text-lg leading-tight font-black">{entry.hero.name}</span>
-        <span className="text-sm">
-          {entry.hero.animals[0]?.emoji} {entry.hero.animals[0]?.nameHe} ➕ {entry.hero.animals[1]?.emoji} {entry.hero.animals[1]?.nameHe}
-        </span>
-        <span className="text-sm">
-          {entry.emoji} {entry.nickname}
-          {user && (
-            <>
-              {' · '}
-              <button type="button" onClick={() => onOpenUser(user)} className="font-bold underline-offset-4 hover:underline">
-                {user.name || user.email}
-              </button>
-            </>
-          )}
-        </span>
-        <span className="text-xs text-lab-ink/60">נשלח {formatDateTime(entry.submitted_at)}</span>
-      </div>
-      <div className="flex flex-col items-end gap-1">
-        <span className={`rounded-full border-2 border-lab-ink px-2 text-xs font-black ${status.className}`}>{status.label}</span>
-        {entry.duels > 0 && (
-          <span className="text-sm font-bold whitespace-nowrap">
-            ⚔️ {entry.duels} · 🏆 {entry.wins} · {winShare(entry)}%
-          </span>
-        )}
-      </div>
-      <ConfirmBubble
-        open={asking}
-        question={asking ? ASK_TEXT[ask.decision](entry.hero.name) : ''}
-        confirmLabel="✅ כן"
-        cancelLabel="ביטול"
-        confirmVariant={ask?.decision === 'approve' ? 'green' : 'orange'}
-        onConfirm={onConfirm}
-        onCancel={onCancel}
-        className="flex gap-2"
-      >
-        {entry.status === 'pending' && (
-          <>
-            <button type="button" onClick={() => onAsk({ entry, decision: 'approve' })} className="btn-3d rounded-xl bg-lime-300 px-3 py-2 font-black">
-              ✅ לאשר
-            </button>
-            <button type="button" onClick={() => onAsk({ entry, decision: 'reject' })} className="btn-3d rounded-xl bg-rose-200 px-3 py-2 font-black">
-              ❌ לדחות
-            </button>
-          </>
-        )}
-        {entry.status === 'approved' && (
-          <button type="button" onClick={() => onAsk({ entry, decision: 'remove' })} className="btn-3d rounded-xl bg-white px-3 py-2 font-black">
-            🗑️ להוציא
-          </button>
-        )}
-      </ConfirmBubble>
-    </li>
+    <ConfirmBubble
+      open={asking}
+      question={asking ? ASK_TEXT[ask.decision](name) : ''}
+      confirmLabel="✅ כן"
+      cancelLabel="ביטול"
+      confirmVariant={ask?.decision === 'approve' || ask?.decision === 'champion' ? 'green' : 'orange'}
+      onConfirm={onConfirm}
+      onCancel={onCancel}
+      className="flex flex-wrap gap-2"
+    >
+      {decisions.map((d) => (
+        <button key={d} type="button" onClick={() => onAsk({ id, name, decision: d })} className={`btn-3d rounded-xl px-3 py-2 text-sm font-black ${BUTTON[d].className}`}>
+          {BUTTON[d].label}
+        </button>
+      ))}
+    </ConfirmBubble>
   );
 }
 
 /**
- * 🏛️ The hall on the admin page: this week (what waits for approval, the race – the owner sees the ranking, kids never
- * do – and what was turned away), and the weekly winners with ✅ / ❌ for one still waiting.
+ * One hall hero as a card: the place (in the race), the picture, the name and the child, the numbers in labelled boxes,
+ * the status and the buttons. Phones: stacked; wider screens: one line.
+ */
+function EntryCard({ entry, place, minDuels, user, onOpenUser, ...askProps }: { entry: AdminHallEntry; place?: number; minDuels?: number; user?: AdminUser; onOpenUser: (u: AdminUser) => void } & AskProps) {
+  const status = STATUS[entry.status];
+  const dim = entry.status === 'rejected' || entry.status === 'removed';
+  const missing = minDuels !== undefined && entry.status === 'approved' ? Math.max(0, minDuels - entry.duels) : 0;
+  const decisions: Decision[] = entry.status === 'pending' ? ['approve', 'reject'] : entry.status === 'approved' ? ['champion', 'remove'] : [];
+  return (
+    <li className={`flex flex-col gap-3 rounded-2xl border-2 border-lab-ink/15 bg-white p-3 md:flex-row md:items-center ${dim ? 'opacity-60' : ''}`}>
+      <div className="flex min-w-0 flex-1 items-center gap-3">
+        {place !== undefined && (
+          <span className="w-9 shrink-0 text-center font-display text-2xl font-black" aria-label={`מקום ${place}`}>
+            {place === 1 ? '🥇' : place === 2 ? '🥈' : place === 3 ? '🥉' : place}
+          </span>
+        )}
+        <HallThumb id={entry.id} />
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <span className="font-display text-xl leading-tight font-black break-words">{entry.hero.name}</span>
+          <span className="text-sm">{animalsLine(entry.hero)}</span>
+          <span className="text-sm font-bold">
+            {entry.emoji} {entry.nickname}
+            {user && (
+              <>
+                <span className="font-normal text-lab-ink/50"> · </span>
+                <button type="button" onClick={() => onOpenUser(user)} className="font-normal text-lab-purple underline underline-offset-4">
+                  {user.name || user.email}
+                </button>
+              </>
+            )}
+          </span>
+          <span className="text-xs text-lab-ink/60">נשלח {formatDateTime(entry.submitted_at)}</span>
+        </div>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        {entry.status === 'approved' && (
+          <>
+            <Stat value={entry.duels} label="קרבות" />
+            <Stat value={entry.wins} label="ניצחונות" />
+            <Stat value={entry.duels ? `${winShare(entry)}%` : '—'} label="אחוז" strong={place === 1} />
+          </>
+        )}
+        <div className="flex flex-col items-start gap-1">
+          <span className={`rounded-full border-2 border-lab-ink px-2 text-xs font-black ${status.className}`}>{status.label}</span>
+          {missing > 0 && <span className="text-xs font-bold text-lab-ink/60">עוד {missing} קרבות כדי להתמודד</span>}
+        </div>
+      </div>
+      <Actions id={entry.id} name={entry.hero.name} decisions={decisions} {...askProps} />
+    </li>
+  );
+}
+
+/** A section with a title (and an optional line under it). */
+function Section({ title, note, children, className = '' }: { title: string; note?: ReactNode; children: ReactNode; className?: string }) {
+  return (
+    <section className={`card-comic flex flex-col gap-3 p-4 ${className}`}>
+      <div>
+        <h2 className="font-display text-xl font-black">{title}</h2>
+        {note && <p className="text-sm text-lab-ink/70">{note}</p>}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+/**
+ * 🏛️ The hall on the admin page: who is shown as the hall's winner now (set one by hand), the winner waiting for ✅ /
+ * 🪙, heroes waiting for approval, the race (the owner only – kids never see a ranking), the 🧪 lab heroes (the owner's
+ * own, up to 4, never winners), what was turned away and the winners so far.
  */
 export function HallPanel({ users, onOpenUser }: { users: AdminUser[]; onOpenUser: (u: AdminUser) => void }) {
   const [hall, setHall] = useState<AdminHall | null>(null);
   const [failed, setFailed] = useState(false);
   const [ask, setAsk] = useState<Ask | null>(null);
-  const [winnerAsk, setWinnerAsk] = useState<'approve' | 'skip' | 'gift' | 'nogift' | null>(null);
+  const [winnerAsk, setWinnerAsk] = useState<'approve' | 'skip' | 'gift' | 'nogift' | 'clear' | null>(null);
   const [message, setMessage] = useState('');
+  const [adding, setAdding] = useState(false);
+  const [busy, setBusy] = useState(false);
   /** When the hall was loaded (the "closes in" count). */
   const [loadedAt, setLoadedAt] = useState(0);
+  const { heroes } = useHeroes();
 
   const load = useCallback(() => {
     adminApi
@@ -169,36 +211,56 @@ export function HallPanel({ users, onOpenUser }: { users: AdminUser[]; onOpenUse
   const pending = hall.entries.filter((e) => e.status === 'pending');
   const ranked = hallRanking(hall.entries, hall.minDuels);
   const out = hall.entries.filter((e) => e.status === 'rejected' || e.status === 'removed');
-  const duels = Math.round(hall.entries.reduce((n, e) => n + e.duels, 0) / 2);
+  const duels = Math.round([...hall.entries, ...hall.lab].reduce((n, e) => n + e.duels, 0) / 2);
   const hours = Math.max(0, Math.round((hallWeekEnds(loadedAt) - loadedAt) / 3_600_000));
   // A winner waiting for ✅ / ❌, or an approved one still waiting for the credits question.
   const waiting = hall.winners.find((w) => w.status === 'pending' || (w.status === 'approved' && w.prize == null && w.user_id));
   const prizeStep = waiting?.status === 'approved';
+  const shown = hall.winners.find((w) => w.week === hall.championWeek && w.status === 'approved' && w.hero);
+  const labIds = new Set(hall.lab.map((l) => l.hero_id));
+  const myHeroes = heroes.filter((h) => canShowInHall(h) && !labIds.has(h.id));
 
-  const decide = async () => {
-    if (!ask) return;
-    const { entry, decision } = ask;
-    setAsk(null);
+  const run = async (job: () => Promise<string>) => {
+    setBusy(true);
     try {
-      const res = await adminApi.hallEntry(entry.id, decision);
-      setMessage(res.changed ? `✔️ ${entry.hero.name}: ${STATUS[res.status ?? entry.status].label}` : `ℹ️ ${entry.hero.name} כבר טופל.`);
+      setMessage(await job());
     } catch {
       setMessage('😕 השינוי לא נשמר. נסו שוב.');
     }
+    setBusy(false);
     load();
   };
-  const decideWinner = async () => {
-    if (!waiting || !winnerAsk) return;
+  const decide = () => {
+    if (!ask) return;
+    const { id, name, decision } = ask;
+    setAsk(null);
+    void run(async () => {
+      if (decision === 'champion') {
+        await adminApi.setChampion(id);
+        return `👑 ${name} מוצג עכשיו בראש ההיכל כגיבור ההיכל.`;
+      }
+      if (decision === 'labRemove') {
+        await adminApi.removeLabHero(id);
+        return `🗑️ ${name} יצא מההיכל.`;
+      }
+      const res = await adminApi.hallEntry(id, decision);
+      return res.changed ? `✔️ ${name}: ${STATUS[res.status ?? 'approved'].label}` : `ℹ️ ${name} כבר טופל.`;
+    });
+  };
+  const decideWinner = () => {
     const decision = winnerAsk;
     setWinnerAsk(null);
-    try {
-      setMessage((await adminApi.hallWinner(waiting.week, decision)).text);
-    } catch {
-      setMessage('😕 השינוי לא נשמר. נסו שוב.');
-    }
-    load();
+    if (!decision) return;
+    void run(async () => {
+      if (decision === 'clear') {
+        await adminApi.clearChampion();
+        return '🚫 אין עכשיו גיבור בראש ההיכל.';
+      }
+      if (!waiting) return '';
+      return (await adminApi.hallWinner(waiting.week, decision)).text;
+    });
   };
-  const rowProps = { onOpenUser, ask, onAsk: setAsk, onConfirm: () => void decide(), onCancel: () => setAsk(null) };
+  const askProps: AskProps = { ask, onAsk: setAsk, onConfirm: decide, onCancel: () => setAsk(null) };
 
   return (
     <div className="flex flex-col gap-4">
@@ -206,7 +268,7 @@ export function HallPanel({ users, onOpenUser }: { users: AdminUser[]; onOpenUse
         {[
           { label: '🗓️ השבוע התחיל', value: formatDate(`${hall.week}T12:00:00`) },
           { label: '⏰ נסגר בעוד', value: hours >= 48 ? `${Math.round(hours / 24)} ימים` : `${hours} שעות` },
-          { label: '🦸 גיבורים בהיכל', value: String(ranked.length) },
+          { label: '🦸 גיבורי ילדים', value: String(ranked.length) },
           { label: '⚔️ קרבות השבוע', value: String(duels) },
         ].map((s) => (
           <div key={s.label} className="card-comic flex flex-col p-3">
@@ -222,14 +284,53 @@ export function HallPanel({ users, onOpenUser }: { users: AdminUser[]; onOpenUse
         </p>
       )}
 
-      {waiting && (
-        <section className="card-comic flex flex-col gap-3 border-amber-400! bg-amber-50 p-4">
-          <h2 className="font-display text-xl font-black">{prizeStep ? '🪙 לתת קרדיטים לגיבור השבוע?' : '👑 גיבור השבוע מחכה לאישור שלך'}</h2>
-          <p className="font-bold">
-            {waiting.hero?.name} · {waiting.emoji} {waiting.nickname} · ⚔️ {waiting.duels} · 🏆 {waiting.wins} ({winShare(waiting)}%)
-          </p>
+      {/* 👑 who the children see at the top of the hall now */}
+      <Section
+        title="👑 גיבור ההיכל שמוצג עכשיו"
+        note={shown ? undefined : 'אין כרגע מנצח בראש ההיכל. אפשר להציג גיבור כמנצח בכפתור "👑 להציג כמנצח" ברשימות למטה.'}
+        className="border-amber-400! bg-amber-50"
+      >
+        {shown?.hero && (
           <ConfirmBubble
-            open={winnerAsk !== null}
+            open={winnerAsk === 'clear'}
+            question="🚫 להוריד את המנצח מראש ההיכל (וגם את הכתר)?"
+            confirmLabel="✅ כן"
+            cancelLabel="ביטול"
+            onConfirm={decideWinner}
+            onCancel={() => setWinnerAsk(null)}
+            className="flex flex-col gap-3 md:flex-row md:items-center"
+          >
+            <div className="flex min-w-0 flex-1 items-center gap-3">
+              {shown.entry_id && <HallThumb id={shown.entry_id} size="size-20" />}
+              <div className="flex min-w-0 flex-col">
+                <span className="font-display text-xl font-black">{shown.hero.name}</span>
+                <span className="text-sm font-bold">{shown.user_id ? `${shown.emoji} ${shown.nickname}` : '🧪 גיבור מעבדה'}</span>
+                <span className="text-xs text-lab-ink/60">{shown.manual ? '✋ נקבע ידנית' : '⚔️ נבחר בקרבות'}</span>
+              </div>
+            </div>
+            <button type="button" onClick={() => setWinnerAsk('clear')} className="btn-3d self-start rounded-xl bg-white px-3 py-2 text-sm font-black">
+              🚫 להוריד
+            </button>
+          </ConfirmBubble>
+        )}
+      </Section>
+
+      {waiting && (
+        <Section title={prizeStep ? '🪙 לתת קרדיטים לגיבור השבוע?' : '👑 גיבור השבוע מחכה לאישור שלך'} className="border-amber-400! bg-amber-50">
+          <div className="flex flex-wrap items-center gap-3">
+            {waiting.entry_id && <HallThumb id={waiting.entry_id} />}
+            <div className="flex flex-col">
+              <span className="font-display text-xl font-black">{waiting.hero?.name}</span>
+              <span className="text-sm font-bold">
+                {waiting.emoji} {waiting.nickname}
+              </span>
+            </div>
+            <Stat value={waiting.duels} label="קרבות" />
+            <Stat value={waiting.wins} label="ניצחונות" />
+            <Stat value={`${winShare(waiting)}%`} label="אחוז" strong />
+          </div>
+          <ConfirmBubble
+            open={winnerAsk !== null && winnerAsk !== 'clear'}
             question={
               winnerAsk === 'approve'
                 ? '👑 לאשר כגיבור השבוע? כתר לשבוע והגיבור בראש ההיכל.'
@@ -242,7 +343,7 @@ export function HallPanel({ users, onOpenUser }: { users: AdminUser[]; onOpenUse
             confirmLabel="✅ כן"
             cancelLabel="ביטול"
             confirmVariant={winnerAsk === 'approve' || winnerAsk === 'gift' ? 'green' : 'orange'}
-            onConfirm={() => void decideWinner()}
+            onConfirm={decideWinner}
             onCancel={() => setWinnerAsk(null)}
             className="flex flex-wrap gap-2"
           >
@@ -253,78 +354,154 @@ export function HallPanel({ users, onOpenUser }: { users: AdminUser[]; onOpenUse
               {prizeStep ? '🚫 בלי קרדיטים' : '❌ לא השבוע'}
             </button>
           </ConfirmBubble>
-        </section>
+        </Section>
       )}
 
       {pending.length > 0 && (
-        <section className="card-comic flex flex-col p-4">
-          <h2 className="font-display text-xl font-black">⏳ מחכים לאישור ({pending.length})</h2>
-          <ul className="flex flex-col divide-y-2 divide-dashed divide-lab-ink/10">
+        <Section title={`⏳ מחכים לאישור (${pending.length})`}>
+          <ul className="flex flex-col gap-2">
             {pending.map((e) => (
-              <EntryRow key={e.id} entry={e} user={userOf(e.user_id)} {...rowProps} />
+              <EntryCard key={e.id} entry={e} user={userOf(e.user_id)} onOpenUser={onOpenUser} {...askProps} />
             ))}
           </ul>
-        </section>
+        </Section>
       )}
 
-      <section className="card-comic flex flex-col p-4">
-        <h2 className="font-display text-xl font-black">🏆 המרוץ של השבוע</h2>
-        <p className="text-sm text-lab-ink/70">
-          רק לך: מי מוביל עכשיו. מנצח = אחוז הניצחונות הכי גבוה מבין גיבורים עם {hall.minDuels} קרבות לפחות. הילדים לא רואים דירוג.
-        </p>
-        {ranked.length === 0 && <p className="py-3 font-bold text-lab-ink/70">עוד אין גיבורים בהיכל השבוע.</p>}
-        <ul className="flex flex-col divide-y-2 divide-dashed divide-lab-ink/10">
-          {ranked.map((e, i) => (
-            <EntryRow key={e.id} entry={e} place={e.duels >= hall.minDuels ? i + 1 : undefined} user={userOf(e.user_id)} {...rowProps} />
+      <Section
+        title="🏆 המרוץ של השבוע"
+        note={`רק לך: מי מוביל עכשיו. מנצח = אחוז הניצחונות הכי גבוה מבין גיבורי ילדים עם ${hall.minDuels} קרבות לפחות. הילדים לא רואים דירוג, וגיבורי המעבדה לא מתמודדים.`}
+      >
+        {ranked.length === 0 ? (
+          <p className="font-bold text-lab-ink/70">עוד אין גיבורי ילדים בהיכל השבוע.</p>
+        ) : (
+          <ul className="flex flex-col gap-2">
+            {ranked.map((e, i) => (
+              <EntryCard
+                key={e.id}
+                entry={e}
+                place={e.duels >= hall.minDuels ? i + 1 : undefined}
+                minDuels={hall.minDuels}
+                user={userOf(e.user_id)}
+                onOpenUser={onOpenUser}
+                {...askProps}
+              />
+            ))}
+          </ul>
+        )}
+      </Section>
+
+      <Section
+        title={`🧪 גיבורי המעבדה (${hall.lab.length} מתוך ${hall.labMax})`}
+        note="גיבורים שלך שמשחקים בהיכל בכל שבוע, כדי שיהיו מספיק גיבורים לקרבות גם בהתחלה. הם מופיעים בקרבות, מוצגים כ'מאת 🦉 פרופסור ינשופי', ואף פעם לא מנצחים."
+      >
+        {hall.lab.length > 0 && (
+          <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            {hall.lab.map((l: AdminLabHero) => (
+              <li key={l.id} className="flex flex-col gap-3 rounded-2xl border-2 border-lab-ink/15 bg-white p-3">
+                <div className="flex items-center gap-3">
+                  <HallThumb id={l.id} />
+                  <div className="flex min-w-0 flex-1 flex-col">
+                    <span className="font-display text-xl leading-tight font-black break-words">{l.hero.name}</span>
+                    <span className="text-sm">{animalsLine(l.hero)}</span>
+                  </div>
+                  <Stat value={l.duels} label="קרבות" />
+                  <Stat value={l.duels ? `${winShare(l)}%` : '—'} label="אחוז" />
+                </div>
+                <Actions id={l.id} name={l.hero.name} decisions={['champion', 'labRemove']} {...askProps} />
+              </li>
+            ))}
+          </ul>
+        )}
+        {hall.lab.length < hall.labMax &&
+          (adding ? (
+            <div className="flex flex-col gap-2 rounded-2xl border-2 border-dashed border-lab-ink/30 p-3">
+              <p className="font-bold">איזה גיבור שלך להכניס להיכל?</p>
+              {myHeroes.length === 0 ? (
+                <p className="text-sm text-lab-ink/70">אין עוד גיבורים עם תמונה אמיתית בגלריה שלך.</p>
+              ) : (
+                <ul className="grid grid-cols-3 gap-2 sm:grid-cols-5 lg:grid-cols-6">
+                  {myHeroes.map((h) => (
+                    <li key={h.id}>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => {
+                          setAdding(false);
+                          void run(async () => {
+                            await adminApi.addLabHero(h);
+                            return `🧪 ${h.name} נכנס להיכל כגיבור מעבדה.`;
+                          });
+                        }}
+                        className="flex w-full flex-col items-center gap-1 rounded-xl border-2 border-lab-ink/15 bg-white p-1.5 hover:border-lab-purple disabled:opacity-50"
+                      >
+                        <img src={h.imageUrl} alt="" className="aspect-square w-full rounded-lg object-cover" />
+                        <span className="line-clamp-2 text-center text-xs font-bold">{h.name}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <button type="button" onClick={() => setAdding(false)} className="self-start text-sm font-bold underline underline-offset-4">
+                ביטול
+              </button>
+            </div>
+          ) : (
+            <button type="button" onClick={() => setAdding(true)} disabled={busy} className="btn-3d self-start rounded-xl bg-lab-sky px-4 py-2 font-black">
+              ➕ להוסיף גיבור שלי
+            </button>
           ))}
-        </ul>
-      </section>
+      </Section>
 
       {out.length > 0 && (
-        <section className="card-comic flex flex-col p-4">
-          <h2 className="font-display text-xl font-black">🚫 נדחו או הוצאו ({out.length})</h2>
-          <ul className="flex flex-col divide-y-2 divide-dashed divide-lab-ink/10">
+        <Section title={`🚫 נדחו או הוצאו (${out.length})`}>
+          <ul className="flex flex-col gap-2">
             {out.map((e) => (
-              <EntryRow key={e.id} entry={e} user={userOf(e.user_id)} {...rowProps} />
+              <EntryCard key={e.id} entry={e} user={userOf(e.user_id)} onOpenUser={onOpenUser} {...askProps} />
             ))}
           </ul>
-        </section>
+        </Section>
       )}
 
-      <section className="card-comic flex flex-col gap-2 p-4">
-        <h2 className="font-display text-xl font-black">👑 גיבורי השבוע</h2>
-        {hall.winners.length === 0 && <p className="font-bold text-lab-ink/70">עוד לא נסגר אף שבוע.</p>}
-        <ul className="flex flex-col divide-y-2 divide-dashed divide-lab-ink/10">
-          {hall.winners.map((w) => {
-            const u = userOf(w.user_id);
-            return (
-              <li key={w.week} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
-                <span className="font-black">🗓️ {formatDate(`${w.week}T12:00:00`)}</span>
-                {w.hero && <span className="font-bold">{w.hero.name}</span>}
-                {w.nickname && (
-                  <span>
-                    {w.emoji} {w.nickname}
+      <Section title="📜 גיבורי השבוע עד היום">
+        {hall.winners.length === 0 ? (
+          <p className="font-bold text-lab-ink/70">עוד לא נסגר אף שבוע.</p>
+        ) : (
+          <ul className="flex flex-col gap-2">
+            {hall.winners.map((w) => {
+              const u = userOf(w.user_id);
+              return (
+                <li key={w.week} className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-2xl border-2 border-lab-ink/15 bg-white px-3 py-2">
+                  <span className="w-28 shrink-0 font-black">🗓️ {formatDate(`${w.week}T12:00:00`)}</span>
+                  <span className="min-w-0 flex-1">
+                    {w.hero ? <span className="font-bold">{w.hero.name}</span> : <span className="text-lab-ink/60">—</span>}
+                    {w.nickname && (
+                      <span className="text-sm">
+                        {' '}
+                        · {w.emoji} {w.nickname}
+                      </span>
+                    )}
+                    {!w.user_id && w.hero && <span className="text-sm"> · 🧪 גיבור מעבדה</span>}
+                    {u && (
+                      <button type="button" onClick={() => onOpenUser(u)} className="ms-1 text-sm text-lab-purple underline underline-offset-4">
+                        {u.name || u.email}
+                      </button>
+                    )}
                   </span>
-                )}
-                {u && (
-                  <button type="button" onClick={() => onOpenUser(u)} className="font-bold underline-offset-4 hover:underline">
-                    {u.name || u.email}
-                  </button>
-                )}
-                {w.duels > 0 && (
-                  <span className="text-sm">
-                    ⚔️ {w.duels} · 🏆 {w.wins} ({winShare(w)}%)
+                  {w.duels > 0 && (
+                    <span className="text-sm whitespace-nowrap">
+                      ⚔️ {w.duels} · 🏆 {w.wins} ({winShare(w)}%)
+                    </span>
+                  )}
+                  <span className="text-sm font-bold whitespace-nowrap">
+                    {w.manual ? '✋ נקבע ידנית' : WINNER_STATUS[w.status]}
+                    {w.status === 'approved' && !w.manual && (w.prize ? ` · 🪙 +${w.prize}` : w.prize === 0 ? ' · בלי קרדיטים' : '')}
                   </span>
-                )}
-                <span className="ms-auto text-sm font-bold">
-                  {WINNER_STATUS[w.status]}
-                  {w.status === 'approved' && (w.prize ? ` · 🪙 +${w.prize}` : w.prize === 0 ? ' · בלי קרדיטים' : '')}
-                </span>
-              </li>
-            );
-          })}
-        </ul>
-      </section>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </Section>
     </div>
   );
 }

@@ -634,6 +634,10 @@ create table if not exists public.hall_winners (
 );
 -- The owner's second question after ✅: the gift credits given (null = not decided yet, 0 = none).
 alter table public.hall_winners add column if not exists prize int;
+-- 👑 A winner set by hand on the admin page (mostly while the app is new), not by the week's duels.
+alter table public.hall_winners add column if not exists manual boolean not null default false;
+-- 🧪 Lab heroes (the owner's, shown every week, never winners): week = 'lab' and no user.
+alter table public.hall_entries alter column user_id drop not null;
 create index if not exists hall_winners_user on public.hall_winners (user_id);
 alter table public.hall_winners enable row level security;
 revoke all on public.hall_winners from anon, authenticated;

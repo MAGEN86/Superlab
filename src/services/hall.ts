@@ -37,6 +37,15 @@ const RASTER = /^data:image\/(jpeg|png|webp);base64,/;
 /** The server takes pictures up to ~2 MB of base64 – bigger ones are shrunk first. */
 const MAX_PICTURE = 1_900_000;
 
+/** Who made a hall hero, as shown: the child's emoji + nickname, or פרופסור ינשופי for a 🧪 lab hero. */
+export const inventorOf = (e: { emoji: string; nickname: string; house?: boolean }, t: (key: 'hall.labWho') => string): string =>
+  e.house ? t('hall.labWho') : `${e.emoji} ${e.nickname}`;
+
+/** The hero's picture as the server takes it (shrunk first when too big). */
+export async function hallImage(hero: Hero): Promise<string> {
+  return hero.imageUrl.length > MAX_PICTURE ? compressImage(hero.imageUrl, 1280, 0.88).catch(() => hero.imageUrl) : hero.imageUrl;
+}
+
 /** Can this hero go to the hall? Only real AI pictures (a demo drawing can't). */
 export const canShowInHall = (hero: Hero): boolean => !hero.isMock && RASTER.test(hero.imageUrl);
 
@@ -142,8 +151,7 @@ export async function submitToHall(hero: Hero, profile: KidProfile): Promise<Hal
     setState(demoHall());
     return 'approved';
   }
-  let image = hero.imageUrl;
-  if (image.length > MAX_PICTURE) image = await compressImage(image, 1280, 0.88).catch(() => image);
+  const image = await hallImage(hero);
   let res: Response;
   try {
     res = await fetch(`${LAB_API}?action=hall-submit`, {

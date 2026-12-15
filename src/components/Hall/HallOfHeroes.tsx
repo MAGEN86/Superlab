@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { useBackLayer } from '../../hooks/useBackLayer';
 import { useLang, useT } from '../../hooks/useLang';
 import { animalName } from '../../i18n/options';
-import { hallSnapshot, HallError, hallWeekEnds, loadHall, submitToHall, subscribeHall } from '../../services/hall';
+import { hallSnapshot, HallError, hallWeekEnds, inventorOf, loadHall, submitToHall, subscribeHall } from '../../services/hall';
 import { unlockHallVoice } from '../../services/hallVoice';
 import { playSound } from '../../services/sound';
 import type { HallChampion, HallEntry, HallMine } from '../../types/hall';
@@ -46,7 +46,7 @@ function HallTile({ entry, onOpen, delay }: { entry: HallEntry; onOpen: () => vo
       <img src={entry.picture} alt="" loading="lazy" className="aspect-square w-full rounded-2xl bg-lab-mist object-cover" />
       <span className="font-display text-base leading-tight font-black text-balance break-words sm:text-xl">{entry.hero.name}</span>
       <span className="truncate text-xs font-bold text-lab-ink/70 sm:text-sm">
-        {entry.emoji} {entry.nickname}
+        {inventorOf(entry, t)}
       </span>
       {entry.mine && (
         <span className="absolute -top-2 -end-2 rounded-full border-2 border-lab-ink bg-amber-300 px-2 py-0.5 text-xs font-black shadow-[0_2px_0_#1e1b4b]">
@@ -58,7 +58,7 @@ function HallTile({ entry, onOpen, delay }: { entry: HallEntry; onOpen: () => vo
 }
 
 /** The champion as a hall entry (the big view shows entries). */
-const championEntry = (c: HallChampion): HallEntry => ({ id: `champion-${c.week}`, hero: c.hero, nickname: c.nickname, emoji: c.emoji, picture: c.picture, mine: c.mine });
+const championEntry = (c: HallChampion): HallEntry => ({ id: `champion-${c.week}`, hero: c.hero, nickname: c.nickname, emoji: c.emoji, picture: c.picture, mine: c.mine, house: c.house });
 
 /**
  * 👑 Last week's hero of the hall (the owner approved it) – at the top of the hall all this week: a gold podium card
@@ -116,10 +116,13 @@ function HallChampionCard({ champion, onOpen }: { champion: HallChampion; onOpen
           <p className="text-sm font-bold text-lab-ink/75 sm:text-lg">
             {hero.animals[0].emoji} {animalName(hero.animals[0], lang)} ➕ {hero.animals[1].emoji} {animalName(hero.animals[1], lang)}
           </p>
-          <p className="text-sm font-bold sm:text-lg">{t('hall.by', { who: `${champion.emoji} ${champion.nickname}` })}</p>
-          <p className="w-fit rounded-full border-2 border-lab-ink bg-white px-3 py-0.5 text-sm font-black whitespace-nowrap sm:text-base">
-            {t('hall.championWon', { share })}
-          </p>
+          <p className="text-sm font-bold sm:text-lg">{t('hall.by', { who: inventorOf(champion, t) })}</p>
+          {/* a winner set by hand may have no duels yet – no "0%" then */}
+          {champion.duels > 0 && (
+            <p className="w-fit rounded-full border-2 border-lab-ink bg-white px-3 py-0.5 text-sm font-black whitespace-nowrap sm:text-base">
+              {t('hall.championWon', { share })}
+            </p>
+          )}
         </div>
       </div>
       {champion.mine && (

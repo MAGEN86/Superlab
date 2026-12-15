@@ -2,6 +2,7 @@ import { applyCatalog } from '../data/catalog';
 import { DEFAULT_APP_CONFIG, knownVoice, type AppConfig } from '../types/appConfig';
 import type { Hero, Story } from '../types/hero';
 import type { HallHero } from '../types/hall';
+import { hallHeroOf, hallImage } from './hall';
 import { currentAccessToken, LAB_API } from './auth';
 import { loadSettings, saveSettings } from './storage';
 import { t } from '../i18n';
@@ -287,14 +288,30 @@ export interface AdminHallWinner {
   status: 'pending' | 'approved' | 'skipped' | 'none';
   /** Gift credits after ✅: null = not decided yet, 0 = none. */
   prize?: number | null;
+  /** Set by hand on the admin page. */
+  manual?: boolean;
   decided_at: string | null;
+}
+
+/** 🧪 One of the owner's lab heroes in the hall (shown every week, never wins). */
+export interface AdminLabHero {
+  id: string;
+  hero_id: string;
+  hero: HallHero;
+  submitted_at: string;
+  duels: number;
+  wins: number;
 }
 
 export interface AdminHall {
   week: string;
+  /** The week whose winner is shown at the top of the hall now. */
+  championWeek: string;
   minDuels: number;
   credits: number;
   entries: AdminHallEntry[];
+  lab: AdminLabHero[];
+  labMax: number;
   winners: AdminHallWinner[];
   /** false = the hall's table is not in the database yet. */
   ready: boolean;
@@ -338,6 +355,15 @@ export const adminApi = {
   /** ✅ approve / ❌ reject (pending) or 🗑️ take out (pending / approved) – the same steps as the Telegram buttons. */
   hallEntry: (entry: string, decision: 'approve' | 'reject' | 'remove') =>
     adminFetch<{ changed: boolean; status?: AdminHallEntry['status'] }>('admin-hall-entry', {}, { entry, decision }),
+  /** 🧪 Puts one of the owner's own heroes in the hall as a lab hero (it plays every week, never wins). */
+  async addLabHero(hero: Hero): Promise<void> {
+    await adminFetch<{ ok: boolean }>('admin-hall-lab', {}, { heroId: hero.id, hero: hallHeroOf(hero), image: await hallImage(hero) });
+  },
+  removeLabHero: (entry: string) => adminFetch<{ ok: boolean }>('admin-hall-lab-remove', {}, { entry }),
+  /** 👑 Shows this hall hero (a child's or a lab hero) as the hall's winner right now – no credits. */
+  setChampion: (entry: string) => adminFetch<{ ok: boolean }>('admin-hall-champion', {}, { entry }),
+  /** 👑 Takes the shown winner off the top of the hall. */
+  clearChampion: () => adminFetch<{ ok: boolean }>('admin-hall-champion-clear', {}, {}),
   /** 👑 The week's winner: ✅ crown / ❌ not this week; then 🪙 gift the credits / none. */
   hallWinner: (week: string, decision: 'approve' | 'skip' | 'gift' | 'nogift') => adminFetch<{ changed: boolean; text: string }>('admin-hall-winner', {}, { week, decision }),
   /** How many different users reached each step (open → wizard → hero → story) in the last `days` days. */

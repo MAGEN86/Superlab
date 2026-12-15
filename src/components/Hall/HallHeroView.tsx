@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { useEffect } from 'react';
 import { useLang, useT } from '../../hooks/useLang';
 import { animalName, heroItemName } from '../../i18n/options';
+import { inventorOf } from '../../services/hall';
 import type { HallEntry } from '../../types/hall';
 import { DIALOG_ATTR, toBody } from '../ui/dialogLayer';
 import { ReportButton } from '../ui/ReportButton';
@@ -119,7 +120,7 @@ export function HallHeroView({ entries, index, onIndex, onClose }: HallHeroViewP
         {/* who made it · which hero of the hall · report – one row */}
         <div className="flex w-full shrink-0 flex-wrap items-center justify-center gap-2">
           <p className="rounded-full bg-lab-mist px-3 py-1 text-sm font-bold sm:px-4 sm:text-base">
-            {entry.mine ? `⭐ ${t('hall.yours')}` : t('hall.by', { who: `${entry.emoji} ${entry.nickname}` })}
+            {entry.mine ? `⭐ ${t('hall.yours')}` : t('hall.by', { who: inventorOf(entry, t) })}
           </p>
           {count > 1 && (
             <p className="text-sm font-semibold text-lab-ink/60" aria-live="polite">

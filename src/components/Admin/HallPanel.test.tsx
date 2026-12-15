@@ -26,13 +26,17 @@ const entry = (n: number, status: AdminHallEntry['status'], duels = 0, wins = 0)
 
 const hallEntry = vi.fn(async (_entry: string, _decision: string) => ({ changed: true, status: 'approved' as const }));
 const hallWinner = vi.fn(async (_week: string, _decision: string) => ({ changed: true, text: '👑 אושר' }));
+const setChampion = vi.fn(async (_entry: string) => ({ ok: true }));
 let hall: AdminHall;
+vi.mock('../../hooks/useHeroes', () => ({ useHeroes: () => ({ heroes: [] }) }));
 vi.mock('../../services/appConfig', () => ({
   adminApi: {
     hall: async () => hall,
     hallPicture: async () => 'blob:x',
     hallEntry: (e: string, d: string) => hallEntry(e, d),
     hallWinner: (w: string, d: string) => hallWinner(w, d),
+    setChampion: (e: string) => setChampion(e),
+    removeLabHero: async () => ({ ok: true }),
   },
 }));
 
@@ -52,6 +56,9 @@ describe('🏛️ the hall on the admin page', () => {
   it('shows what waits, the race and the winners; ✅ on an entry and on the winner ask first', async () => {
     hall = {
       week: '2026-12-11',
+      championWeek: '2026-12-04',
+      lab: [],
+      labMax: 4,
       minDuels: 10,
       credits: 5,
       ready: true,
@@ -78,6 +85,9 @@ describe('🏛️ the hall on the admin page', () => {
   it('after ✅ the winner waits for the second question: credits or none', async () => {
     hall = {
       week: '2026-12-11',
+      championWeek: '2026-12-04',
+      lab: [],
+      labMax: 4,
       minDuels: 10,
       credits: 5,
       ready: true,
@@ -89,5 +99,27 @@ describe('🏛️ the hall on the admin page', () => {
     fireEvent.click(screen.getByRole('button', { name: '🚫 בלי קרדיטים' }));
     fireEvent.click(screen.getByRole('button', { name: '✅ כן' }));
     await waitFor(() => expect(hallWinner).toHaveBeenCalledWith('2026-12-04', 'nogift'));
+  });
+
+  it('🧪 lab heroes are listed apart, and any hall hero can be shown as the winner (asks first)', async () => {
+    hall = {
+      week: '2026-12-11',
+      championWeek: '2026-12-04',
+      lab: [{ id: 'l1', hero_id: 'h1', hero: hero('גיבור מעבדה'), submitted_at: '2026-12-12T10:00:00Z', duels: 4, wins: 3 }],
+      labMax: 4,
+      minDuels: 10,
+      credits: 5,
+      ready: true,
+      entries: [],
+      winners: [],
+    };
+    render(<HallPanel users={[]} onOpenUser={() => {}} />);
+    const labSection = (await screen.findByRole('heading', { name: /גיבורי המעבדה \(1 מתוך 4\)/ })).closest('section')!;
+    expect(labSection).toHaveTextContent('גיבור מעבדה');
+    expect(screen.getByText(/אין כרגע מנצח בראש ההיכל/)).toBeInTheDocument();
+    fireEvent.click(within(labSection).getByRole('button', { name: '👑 להציג כמנצח' }));
+    expect(setChampion).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: '✅ כן' }));
+    await waitFor(() => expect(setChampion).toHaveBeenCalledWith('l1'));
   });
 });

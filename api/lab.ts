@@ -42,6 +42,8 @@ import { createHash, createHmac, createSign, timingSafeEqual } from 'node:crypto
  *       POST admin-config (save settings + content) / admin-access (approve or block a user) /
  *       admin-credits (add / remove / set a user's credits – the owner's own too)
  *       / admin-hall-entry (✅ ❌ 🗑️ a hall hero) / admin-hall-winner (✅ ❌ the week's winner)
+ *       / admin-hall-lab, admin-hall-lab-remove (🧪 the owner's lab heroes in the hall – they never win)
+ *       / admin-hall-champion, admin-hall-champion-clear (👑 set / take off the shown winner by hand)
  *
  * CREDITS: every AI picture costs `config.credits.perImage` credits (a coloring page is free – isColoringRequest), taken on the server BEFORE the picture is drawn
  * (atomic `spend_credits`) and given back if drawing fails. Text and read-aloud are free. Not enough → 402.
@@ -1188,7 +1190,8 @@ export function cleanHallHero(raw: unknown): HallHero | null {
 
 interface HallRow {
   id: string;
-  user_id: string;
+  /** null = a 🧪 lab hero (HALL_LAB) */
+  user_id: string | null;
   hero_id: string;
   status: 'pending' | 'approved' | 'rejected' | 'removed';
   hero: HallHero;
@@ -1200,14 +1203,26 @@ interface HallRow {
   wins?: number;
 }
 
-/** A hall entry as a child sees it: never the user id – only whether it is their own. */
+/**
+ * 🧪 LAB HEROES: up to HALL_LAB_MAX heroes the owner adds on the admin page so the hall is alive from day one (few
+ * children yet). Kept in hall_entries with week = HALL_LAB and no user: shown every week and drawn into duels like any
+ * hero, but they can NEVER win (closeHallWeek looks at this week's children's heroes only); their duels / wins start
+ * again when a week closes. Shown "by פרופסור ינשופי" (`house`).
+ */
+export const HALL_LAB = 'lab';
+export const HALL_LAB_MAX = 4;
+/** This week's heroes + the lab heroes (a PostgREST filter). */
+const hallWeekFilter = (week: string) => `week=in.(${week},${HALL_LAB})`;
+
+/** A hall entry as a child sees it: never the user id – only whether it is their own, or a lab hero. */
 const hallEntryView = (row: HallRow, userId: string) => ({
   id: row.id,
   hero: row.hero,
   nickname: row.nickname,
   emoji: row.emoji,
   picture: hallPictureUrl(row),
-  mine: row.user_id === userId,
+  mine: Boolean(row.user_id) && row.user_id === userId,
+  ...(row.user_id ? {} : { house: true }),
 });
 
 export const HALL_DECISIONS = ['approve', 'reject', 'remove'] as const;
@@ -1239,7 +1254,7 @@ async function hall(request: Request, env: LabEnv, deps: LabDeps): Promise<Respo
   await closeHallWeek(new URL(request.url).origin, env, deps).catch(() => undefined);
   const fields = 'id,user_id,hero_id,status,hero,nickname,emoji,submitted_at,duels,wins';
   const [listRes, mineRes] = await Promise.all([
-    rest(env, deps, `hall_entries?week=eq.${week}&status=eq.approved&select=${fields}&order=submitted_at.desc&limit=300`),
+    rest(env, deps, `hall_entries?${hallWeekFilter(week)}&status=eq.approved&select=${fields}&order=submitted_at.desc&limit=300`),
     rest(env, deps, `hall_entries?week=eq.${week}&user_id=eq.${encodeURIComponent(user.id)}&select=${fields}&limit=1`),
   ]);
   if (!listRes.ok || !mineRes.ok) return json(503, { error: 'the hall is not ready' });
@@ -1247,7 +1262,8 @@ async function hall(request: Request, env: LabEnv, deps: LabDeps): Promise<Respo
   const mine = ((await mineRes.json()) as HallRow[])[0];
   const champion = await hallChampion(user.id, env, deps).catch(() => null);
   // A fresh random order every visit: no hero is always first.
-  const order = rows.map((row) => ({ row, key: Math.random() })).sort((a, b) => a.key - b.key);
+  // Lab heroes after the children's.
+  const order = rows.map((row) => ({ row, key: Math.random() + (row.user_id ? 0 : 1) })).sort((a, b) => a.key - b.key);
   return json(200, {
     week,
     champion,
@@ -1412,7 +1428,7 @@ async function hallReview(request: Request, env: LabEnv, deps: LabDeps): Promise
   if (!res.ok) return html(500, '😕 משהו השתבש', 'נסו ללחוץ שוב בעוד רגע.');
   const row = ((await res.json()) as Pick<HallRow, 'id' | 'user_id' | 'hero'>[])[0];
   if (row) {
-    await logActivity(env, deps, row.user_id, 'hall', `🏛️ ${done.title} · ${row.hero?.name ?? ''}`);
+    if (row.user_id) await logActivity(env, deps, row.user_id, 'hall', `🏛️ ${done.title} · ${row.hero?.name ?? ''}`);
     return html(200, done.title, done.text(row.hero?.name || 'הגיבור'));
   }
   // Nothing changed: already decided, or the child has sent another hero since.
@@ -1535,7 +1551,7 @@ async function hallDuel(request: Request, env: LabEnv, deps: LabDeps): Promise<R
   const week = hallWeek(now);
   const day = israelDay(now);
   const [listRes, today] = await Promise.all([
-    rest(env, deps, `hall_entries?week=eq.${week}&status=eq.approved&select=id,user_id,hero,nickname,emoji,submitted_at,duels&limit=300`),
+    rest(env, deps, `hall_entries?${hallWeekFilter(week)}&status=eq.approved&select=id,user_id,hero,nickname,emoji,submitted_at,duels&limit=300`),
     duelsToday(user.id, day, env, deps),
   ]);
   if (!listRes.ok || !today) return json(503, { error: 'the hall is not ready' });
@@ -1638,6 +1654,8 @@ interface WinnerRow {
   status: 'pending' | 'approved' | 'skipped' | 'none';
   /** The gift credits given to an approved winner: null = not decided yet, 0 = none. */
   prize?: number | null;
+  /** Set by hand on the admin page (not by the week's duels). */
+  manual?: boolean;
 }
 
 /** Signature of a winner button: the week + the decision. */
@@ -1689,6 +1707,12 @@ async function closeHallWeek(origin: string, env: LabEnv, deps: LabDeps): Promis
   if (!ins.ok) return;
   closedWeeks.add(week);
   if (!((await ins.json()) as unknown[]).length) return; // another server closed it first
+  // 🧪 The lab heroes start the new week from zero, like everyone.
+  await rest(env, deps, `hall_entries?week=eq.${HALL_LAB}`, {
+    method: 'PATCH',
+    headers: { Prefer: 'return=minimal' },
+    body: JSON.stringify({ duels: 0, wins: 0 }),
+  }).catch(() => undefined);
   if (!winner) {
     if (rows.length) await sendTelegram(env, deps, `🏛️ שבוע ההיכל נסגר – אף גיבור לא הגיע ל-${HALL_WIN_MIN_DUELS} קרבות, אז אין גיבור שבוע הפעם.`);
     return;
@@ -1813,7 +1837,8 @@ async function hallChampion(userId: string, env: LabEnv, deps: LabDeps) {
     picture: hallPictureUrl({ id: row.entry_id, submitted_at: row.submitted_at }),
     duels: row.duels,
     wins: row.wins,
-    mine: row.user_id === userId,
+    mine: Boolean(row.user_id) && row.user_id === userId,
+    ...(row.user_id || !row.entry_id ? {} : { house: true }),
     /** gift credits the winner got (0 = none / not decided yet) */
     credits: row.prize ?? 0,
   };
@@ -2283,15 +2308,20 @@ async function adminAction(action: string, request: Request, env: LabEnv, deps: 
   // 🏛️ The hall on the admin page: this week's entries (any status, the owner sees the ranking), the winners so far.
   if (request.method === 'GET' && action === 'admin-hall') {
     const week = hallWeek(deps.now());
-    const [entries, winners] = await Promise.all([
+    const [entries, lab, winners] = await Promise.all([
       rest(env, deps, `hall_entries?week=eq.${week}&select=id,user_id,status,hero,nickname,emoji,submitted_at,duels,wins&order=submitted_at.desc&limit=1000`),
-      rest(env, deps, 'hall_winners?select=week,entry_id,user_id,hero,nickname,emoji,duels,wins,status,prize,decided_at&order=week.desc&limit=20'),
+      rest(env, deps, `hall_entries?week=eq.${HALL_LAB}&select=id,hero_id,status,hero,submitted_at,duels,wins&order=submitted_at.asc&limit=20`),
+      rest(env, deps, 'hall_winners?select=week,entry_id,user_id,hero,nickname,emoji,duels,wins,status,prize,manual,decided_at&order=week.desc&limit=20'),
     ]);
     return json(200, {
       week,
       minDuels: HALL_WIN_MIN_DUELS,
+      /** the week whose winner is shown at the top of the hall now */
+      championWeek: previousHallWeek(deps.now()),
       credits: HALL_WIN_CREDITS,
       entries: entries.ok ? await entries.json() : [],
+      lab: lab.ok ? await lab.json() : [],
+      labMax: HALL_LAB_MAX,
       winners: winners.ok ? await winners.json() : [],
       ready: entries.ok,
     });
@@ -2304,6 +2334,93 @@ async function adminAction(action: string, request: Request, env: LabEnv, deps: 
     if (!photo) return json(404, { error: 'not found' });
     return new Response(await photo.arrayBuffer(), { status: 200, headers: { 'Content-Type': photo.type, 'Cache-Control': 'private, max-age=3600' } });
   }
+  // 🧪 A lab hero: one of the owner's own heroes plays in the hall every week (at most HALL_LAB_MAX), never wins.
+  if (request.method === 'POST' && action === 'admin-hall-lab') {
+    const raw = await request.text();
+    if (raw.length > 2_500_000) return json(413, { error: 'too large' });
+    let body: Record<string, unknown>;
+    try {
+      body = asObject(JSON.parse(raw));
+    } catch {
+      return json(400, { error: 'invalid JSON' });
+    }
+    const heroId = typeof body.heroId === 'string' && /^[A-Za-z0-9_-]{1,80}$/.test(body.heroId) ? body.heroId : '';
+    const hero = cleanHallHero(body.hero);
+    if (!heroId || !hero || !decodeHeroPicture(body.image)) return json(400, { error: 'hero' });
+    const now = await rest(env, deps, `hall_entries?week=eq.${HALL_LAB}&select=hero_id`);
+    if (!now.ok) return json(503, { error: 'the hall is not ready' });
+    const have = (await now.json()) as { hero_id: string }[];
+    if (have.some((r) => r.hero_id === heroId)) return json(409, { error: 'already' });
+    if (have.length >= HALL_LAB_MAX) return json(409, { error: 'full' });
+    const res = await rest(env, deps, 'hall_entries', {
+      method: 'POST',
+      headers: { Prefer: 'return=minimal' },
+      body: JSON.stringify({
+        week: HALL_LAB,
+        user_id: null,
+        hero_id: heroId,
+        status: 'approved',
+        hero,
+        picture: body.image,
+        nickname: '',
+        emoji: '🦉',
+        submitted_at: new Date(deps.now()).toISOString(),
+      }),
+    });
+    return res.ok ? json(200, { ok: true }) : json(502, { error: 'could not save' });
+  }
+  if (request.method === 'POST' && action === 'admin-hall-lab-remove') {
+    const body = await readJsonBody(request);
+    const entry = typeof body?.entry === 'string' && UUID.test(body.entry) ? body.entry : '';
+    if (!entry) return json(400, { error: 'entry' });
+    const res = await rest(env, deps, `hall_entries?id=eq.${entry}&week=eq.${HALL_LAB}`, { method: 'DELETE', headers: { Prefer: 'return=minimal' } });
+    return res.ok ? json(200, { ok: true }) : json(502, { error: 'could not save' });
+  }
+
+  // 👑 The owner sets the hall's winner right now (mostly while the app is new – to show what a winner looks like): any
+  // hero in the hall this week or a lab hero becomes "last week's hero" until the week closes. No credits; a child's
+  // hero also gives its child the crown. Replaces whatever was there (the confirm bubble says so).
+  if (request.method === 'POST' && action === 'admin-hall-champion') {
+    const body = await readJsonBody(request);
+    const entry = typeof body?.entry === 'string' && UUID.test(body.entry) ? body.entry : '';
+    if (!entry) return json(400, { error: 'entry' });
+    const found = await rest(env, deps, `hall_entries?id=eq.${entry}&${hallWeekFilter(hallWeek(deps.now()))}&status=eq.approved&select=id,user_id,hero,nickname,emoji,submitted_at,duels,wins`);
+    const row = found.ok ? ((await found.json()) as HallRow[])[0] : undefined;
+    if (!row) return json(404, { error: 'not in the hall' });
+    const week = previousHallWeek(deps.now());
+    const res = await rest(env, deps, 'hall_winners?on_conflict=week', {
+      method: 'POST',
+      headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+      body: JSON.stringify({
+        week,
+        entry_id: row.id,
+        user_id: row.user_id,
+        hero: row.hero,
+        nickname: row.nickname,
+        emoji: row.emoji,
+        submitted_at: row.submitted_at,
+        duels: Number(row.duels ?? 0),
+        wins: Number(row.wins ?? 0),
+        status: 'approved',
+        prize: 0,
+        manual: true,
+        decided_at: new Date(deps.now()).toISOString(),
+      }),
+    });
+    closedWeeks.add(week);
+    if (res.ok && row.user_id) await logActivity(env, deps, row.user_id, 'hall', `👑 נקבע ידנית כגיבור ההיכל · ${row.hero?.name ?? ''}`);
+    return res.ok ? json(200, { ok: true }) : json(502, { error: 'could not save' });
+  }
+  // 👑 Take the shown winner off the top of the hall (and its crown).
+  if (request.method === 'POST' && action === 'admin-hall-champion-clear') {
+    const res = await rest(env, deps, `hall_winners?week=eq.${previousHallWeek(deps.now())}&status=eq.approved`, {
+      method: 'PATCH',
+      headers: { Prefer: 'return=minimal' },
+      body: JSON.stringify({ status: 'skipped', decided_at: new Date(deps.now()).toISOString() }),
+    });
+    return res.ok ? json(200, { ok: true }) : json(502, { error: 'could not save' });
+  }
+
   // ✅ / ❌ / 🗑️ on an entry from the admin page (the same steps as the Telegram buttons).
   if (request.method === 'POST' && action === 'admin-hall-entry') {
     const body = await readJsonBody(request);
@@ -2318,7 +2435,7 @@ async function adminAction(action: string, request: Request, env: LabEnv, deps: 
     });
     if (!res.ok) return json(502, { error: 'could not save' });
     const row = ((await res.json()) as Pick<HallRow, 'id' | 'user_id' | 'hero'>[])[0];
-    if (row) await logActivity(env, deps, row.user_id, 'hall', `🏛️ ${done.title} · ${row.hero?.name ?? ''}`);
+    if (row?.user_id) await logActivity(env, deps, row.user_id, 'hall', `🏛️ ${done.title} · ${row.hero?.name ?? ''}`);
     return json(200, { changed: Boolean(row), status: row ? done.to : undefined });
   }
   // 👑 The week's winner from the admin page: ✅ +credits & crown / ❌ not this week.

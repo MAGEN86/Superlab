@@ -5,7 +5,7 @@ import { hallQuestion, type HallQuestionId } from '../../data/hallQuestions';
 import { onQuestionSpeaking, playQuestion, prefetchQuestions, stopQuestion, unlockHallVoice } from '../../services/hallVoice';
 import { useT } from '../../hooks/useLang';
 import type { MessageKey } from '../../i18n';
-import { drawDuel, voteDuel } from '../../services/hall';
+import { drawDuel, inventorOf, voteDuel } from '../../services/hall';
 import { playSound } from '../../services/sound';
 import type { DuelResult, HallDuel as Duel, HallEntry } from '../../types/hall';
 import { Button3D } from '../ui/Button3D';
@@ -24,12 +24,13 @@ const TAIL = 'M-18.9 3.1 C-9.5 6.5 14 12 24 34 C12 24 3 22 -2.4 21.1';
 
 /** What a card shows: the picture, the hero's name and the scientist's nickname (the button and every glass piece). */
 function CardFace({ entry }: { entry: HallEntry }) {
+  const t = useT();
   return (
     <>
       <img src={entry.picture} alt="" draggable={false} className="aspect-square w-full rounded-2xl bg-lab-mist object-cover" />
       <span className="font-display text-base leading-tight font-black text-balance break-words sm:text-2xl">{entry.hero.name}</span>
       <span className="truncate text-xs font-bold text-lab-ink/70 sm:text-sm">
-        {entry.emoji} {entry.nickname}
+        {inventorOf(entry, t)}
       </span>
     </>
   );
