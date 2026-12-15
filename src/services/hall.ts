@@ -1,5 +1,6 @@
 import type { AppConfig } from '../types/appConfig';
-import type { HallEntry, HallHero, HallMine, HallState, HallStatus } from '../types/hall';
+import type { DuelResult, HallDuel, HallEntry, HallHero, HallMine, HallState, HallStatus } from '../types/hall';
+import { HALL_QUESTIONS } from '../data/hallQuestions';
 import type { Hero } from '../types/hero';
 import type { KidProfile } from '../types/profile';
 import { accountsEnabled, currentAccessToken, LAB_API } from './auth';
@@ -156,4 +157,99 @@ export async function submitToHall(hero: Hero, profile: KidProfile): Promise<Hal
   // The hall again, so "my hero" shows the new state.
   await loadHall().catch(() => undefined);
   return status;
+}
+
+/* ---------- ⚔️ duels ---------- */
+
+/** Counted picks a day (api/lab.ts HALL_COUNTED_A_DAY). */
+const COUNTED_A_DAY = 20;
+let demoLeft = COUNTED_A_DAY;
+let demoLastQuestion = '';
+/** Tests: a fresh demo day (20 picks again). */
+export function resetDemoDuelsForTests() {
+  demoLeft = COUNTED_A_DAY;
+}
+
+function demoDuel(): DuelDraw {
+  // Demo hall (local development): never "see you tomorrow" – a new demo day starts, so testing can go on.
+  if (demoLeft <= 0) demoLeft = COUNTED_A_DAY;
+  const others = (state?.entries ?? demoHall().entries).filter((e) => !e.mine);
+  if (others.length < 2) return { duel: null, left: demoLeft };
+  const i = Math.floor(Math.random() * others.length);
+  let j = Math.floor(Math.random() * (others.length - 1));
+  if (j >= i) j += 1;
+  const questions = HALL_QUESTIONS.filter((q) => q.id !== demoLastQuestion);
+  const question = questions[Math.floor(Math.random() * questions.length)].id;
+  demoLastQuestion = question;
+  return { duel: { id: `demo-duel-${Date.now()}`, question, a: others[i], b: others[j] }, left: demoLeft };
+}
+
+/** A drawn duel. `done` = today's 20 picks are used – no more duels until tomorrow. */
+export interface DuelDraw {
+  duel: HallDuel | null;
+  left: number;
+  done?: boolean;
+}
+
+/**
+ * A new duel: two hall heroes (never the child's own) + a battle question. `duel` null = not enough heroes in the hall
+ * yet, or `done`. `left` = counted picks left today. Throws HallError.
+ */
+export async function drawDuel(): Promise<DuelDraw> {
+  if (!accountsEnabled()) return demoDuel();
+  let res: Response;
+  try {
+    res = await fetch(`${LAB_API}?action=hall-duel`, { method: 'POST', headers: authHeaders() });
+  } catch {
+    throw new HallError('offline');
+  }
+  if (!res.ok) throw new HallError('busy');
+  const data = (await res.json()) as { duel?: HallDuel; few?: boolean; done?: boolean; left?: number };
+  return { duel: data.duel ?? null, left: Number(data.left ?? 0), done: Boolean(data.done) };
+}
+
+/** The child's pick in a duel (once). Throws HallError. */
+export async function voteDuel(duel: HallDuel, pick: string): Promise<DuelResult> {
+  if (!accountsEnabled()) {
+    const counted = demoLeft > 0;
+    if (counted) demoLeft -= 1;
+    // The 20th demo pick: the counter starts again (no stop in the demo hall – local testing goes on).
+    if (demoLeft === 0) demoLeft = COUNTED_A_DAY;
+    return { counted, left: demoLeft, share: Math.random() < 0.25 ? null : 35 + Math.floor(Math.random() * 50) };
+  }
+  let res: Response;
+  try {
+    res = await fetch(`${LAB_API}?action=hall-vote`, {
+      method: 'POST',
+      headers: { ...authHeaders(), 'Content-Type': 'application/json' },
+      body: JSON.stringify({ duel: duel.id, pick }),
+    });
+  } catch {
+    throw new HallError('offline');
+  }
+  if (!res.ok) throw new HallError('busy');
+  const data = (await res.json()) as Partial<DuelResult>;
+  return { counted: Boolean(data.counted), left: Number(data.left ?? 0), share: typeof data.share === 'number' ? data.share : null };
+}
+
+/* ---------- ⏰ the week's close ---------- */
+
+/** Israel wall-clock parts of a moment. */
+function israelParts(now: number) {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Jerusalem', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', hourCycle: 'h23', weekday: 'short' })
+      .formatToParts(new Date(now))
+      .map((p) => [p.type, p.value]),
+  );
+  return { weekday: String(parts.weekday), y: Number(parts.year), m: Number(parts.month), d: Number(parts.day), h: Number(parts.hour), min: Number(parts.minute) };
+}
+
+/** When this hall week closes: the next Friday at 12:00 Israel time (api/lab.ts hallWeek starts the next one). */
+export function hallWeekEnds(now: number): number {
+  const p = israelParts(now);
+  const wall = Date.UTC(p.y, p.m - 1, p.d, p.h, p.min);
+  const offset = Math.round((wall - now) / 60_000) * 60_000; // Israel's distance from UTC right now
+  let ahead = (5 - ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(p.weekday) + 7) % 7;
+  if (ahead === 0 && p.h >= 12) ahead = 7;
+  return Date.UTC(p.y, p.m - 1, p.d + ahead, 12) - offset;
 }

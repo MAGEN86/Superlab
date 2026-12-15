@@ -1,7 +1,8 @@
 import type { StoryTone } from '../types/hero';
 import { getSpeechProvider } from './aiService';
 import type { LiveProvider } from './providers/types';
-import { DEFAULT_TTS_VOICE, loadSpeech, saveSpeech, speechKey } from './storage';
+import { appConfig } from './appConfig';
+import { loadSpeech, saveSpeech, speechKey } from './storage';
 
 /**
  * AI read-aloud ("הקרא לי") via Gemini TTS, with an in-memory cache so re-reading a page is free.
@@ -131,7 +132,8 @@ export async function synthesizeSpeech(text: string, options: SpeechOptions = {}
   const provider = options.provider === undefined ? getSpeechProvider() : options.provider;
   if (!provider?.generateSpeech) return null;
 
-  const voice = options.voice ?? DEFAULT_TTS_VOICE;
+  // The books' voice = the owner's pick on the admin page (default Erinome, chosen by ear).
+  const voice = options.voice ?? appConfig().voices.story;
   const key = `${voice}|${text}`;
 
   let pending = cache.get(key);

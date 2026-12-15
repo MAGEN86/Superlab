@@ -1,8 +1,11 @@
 import type { AppConfig } from '../../types/appConfig';
+import { VoicePicker } from './VoicePicker';
 
 interface SettingsEditorProps {
   draft: AppConfig;
   onChange: (next: AppConfig) => void;
+  /** The read-aloud voices the children hear now (saved). */
+  savedVoices: AppConfig['voices'];
 }
 
 const FEATURES: readonly { id: keyof AppConfig['features']; emoji: string; label: string; hint: string }[] = [
@@ -13,7 +16,7 @@ const FEATURES: readonly { id: keyof AppConfig['features']; emoji: string; label
 ];
 
 /** Feature switches, AI limits and the announcement banner. */
-export function SettingsEditor({ draft, onChange }: SettingsEditorProps) {
+export function SettingsEditor({ draft, onChange, savedVoices }: SettingsEditorProps) {
   const setFeature = (id: keyof AppConfig['features'], on: boolean) => onChange({ ...draft, features: { ...draft.features, [id]: on } });
   const setLimit = (id: keyof AppConfig['limits'], value: number) => onChange({ ...draft, limits: { ...draft.limits, [id]: value } });
   const setCredit = (id: keyof AppConfig['credits'], value: number) => onChange({ ...draft, credits: { ...draft.credits, [id]: value } });
@@ -105,6 +108,8 @@ export function SettingsEditor({ draft, onChange }: SettingsEditorProps) {
           </label>
         </div>
       </section>
+
+      <VoicePicker draft={draft} onChange={onChange} saved={savedVoices} />
 
       <section className="card-comic flex flex-col gap-3 p-5 lg:col-span-2">
         <h3 className="font-display text-xl font-black">📢 הודעה לכל המשתמשים</h3>

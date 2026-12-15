@@ -51,7 +51,13 @@ function SignInScreen() {
   const [busy, setBusy] = useState(false);
   return (
     <LabDoor>
-      <LanguageButton className="flex self-end" />
+      {/* At the top, never at the bottom of the page (the owner's decision): the privacy policy + the language. */}
+      <div className="flex w-full items-center justify-between gap-2">
+        <a href={t('account.privacyHref')} className="inline-flex min-h-12 items-center gap-1 text-sm text-cyan-100/80 underline underline-offset-4">
+          <span aria-hidden>🔒</span> {t('account.privacy')}
+        </a>
+        <LanguageButton className="flex" />
+      </div>
       <span className="text-7xl" aria-hidden>
         🔐
       </span>
@@ -70,9 +76,6 @@ function SignInScreen() {
         {busy ? t('signin.opening') : t('signin.google')}
       </button>
       <ReviewerSignIn />
-      <a href={t('account.privacyHref')} className="inline-flex min-h-12 items-center gap-1 text-sm text-cyan-100/80 underline underline-offset-4">
-        <span aria-hidden>🔒</span> {t('account.privacy')}
-      </a>
     </LabDoor>
   );
 }

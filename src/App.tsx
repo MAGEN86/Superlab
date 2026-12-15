@@ -26,8 +26,6 @@ import { trackStep } from './services/telemetry';
 import type { LabUser } from './services/auth';
 import { loadSettings, saveSettings, type AppSettings } from './services/storage';
 import { useT } from './hooks/useLang';
-import { useParentGate } from './hooks/useParentGate';
-import { LanguageButton } from './components/ui/LanguageButton';
 import type { Hero, HeroDraft, Story } from './types/hero';
 import { t as textNow } from './i18n';
 import { loadScreen } from './services/appUpdate';
@@ -74,6 +72,9 @@ interface AppProps {
   /** Signed-in Google user (published site); absent when accounts are off (local development). */
   account?: { user: LabUser; onSignOut: () => void };
 }
+
+/** The header menu's "user" when there are no accounts (local development / open mode). */
+const GUEST: LabUser = { id: 'guest', email: '', name: '🧑‍🔬' };
 
 export default function App({ account }: AppProps = {}) {
   const { heroes, save, remove } = useHeroes();
@@ -122,7 +123,6 @@ export default function App({ account }: AppProps = {}) {
     if (hallOn && view.name === 'home') loadHall(60_000).catch(() => undefined);
   }, [hallOn, view.name]);
   const t = useT();
-  const { ask: askParent, gate: parentGate } = useParentGate();
   // Drop-off stats (admin page): the app was opened.
   useEffect(() => trackStep('open'), []);
 
@@ -303,8 +303,8 @@ export default function App({ account }: AppProps = {}) {
               aria-pressed={settings.sounds}
               aria-label={settings.sounds ? t('sound.mute') : t('sound.unmute')}
               title={settings.sounds ? t('sound.mute') : t('sound.unmute')}
-              // Signed in on a phone: sound lives in the account menu (keeps the header one row on narrow phones).
-              className={`${account ? 'hidden sm:flex' : 'flex'} size-11 items-center justify-center rounded-2xl border-[3px] border-lab-neon/50 bg-white/10 text-white hover:bg-white/20 sm:size-[52px]`}
+              // Phones: sound lives in the header menu (keeps the header one row on narrow phones).
+              className={`hidden size-11 sm:flex items-center justify-center rounded-2xl border-[3px] border-lab-neon/50 bg-white/10 text-white hover:bg-white/20 sm:size-[52px]`}
             >
               {settings.sounds ? <Volume2 className="size-6" aria-hidden /> : <VolumeX className="size-6 text-white/60" aria-hidden />}
             </button>
@@ -322,19 +322,20 @@ export default function App({ account }: AppProps = {}) {
                 <ShieldCheck className="size-6" aria-hidden />
               </button>
             )}
-            {account && (
+            {/* The header menu – also without accounts (local / open mode: a guest, no sign-out / deletion). */}
+            {
               <AccountChip
-                user={account.user}
+                user={account?.user ?? GUEST}
                 profile={profile}
                 onProfile={() => setProfileOpen(true)}
                 onCertificate={() => setCertificateOpen(true)}
-                onSignOut={account.onSignOut}
+                onSignOut={account?.onSignOut}
                 sounds={settings.sounds}
                 onToggleSounds={() => updateSettings({ sounds: !settings.sounds })}
                 onAdmin={showAdmin ? () => go({ name: 'admin' }) : undefined}
-                canDelete={!showAdmin}
+                canDelete={Boolean(account) && !showAdmin}
               />
-            )}
+            }
           </div>
         </div>
       </header>
@@ -458,23 +459,7 @@ export default function App({ account }: AppProps = {}) {
         </Suspense>
       </main>
 
-      {/* Signed in: language, privacy policy + account deletion live in the account menu (tap the picture). */}
-      {!account && (
-        <footer className="flex flex-wrap items-center justify-center gap-x-6 py-6 text-center">
-          <LanguageButton look="link" />
-          <a
-            href={t('account.privacyHref')}
-            onClick={(e) => {
-              e.preventDefault();
-              askParent(() => window.location.assign(t('account.privacyHref')));
-            }}
-            className="inline-flex min-h-12 items-center gap-1 text-sm font-semibold text-lab-ink/60 underline-offset-4 hover:underline">
-            <span aria-hidden>🔒</span> {t('account.privacy')}
-          </a>
-        </footer>
-      )}
-
-      {parentGate}
+      {/* No footer (the owner's decision): the language and the privacy policy live only in the header's menu. */}
       <AnimatePresence>{loadingEmojis && <LabLoader emojis={loadingEmojis} expectedMs={HERO_EXPECTED_MS} />}</AnimatePresence>
     </div>
   );

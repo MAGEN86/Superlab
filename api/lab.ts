@@ -32,6 +32,8 @@ import { createHash, createHmac, createSign, timingSafeEqual } from 'node:crypto
  *  POST /api/lab?action=hall-submit {heroId, hero, nickname, emoji, image} → show one hero this week (replaces mine);
  *                                                      waits for the owner's ✅ / ❌ Telegram buttons (the owner's own: at once)
  *  GET  /api/lab?action=hall-review&entry&t&d&sig     → those buttons (signed, once; d = approve / reject / remove)
+ *  POST /api/lab?action=hall-duel                     → ⚔️ a new duel: two hall heroes (never mine) + a battle question
+ *  POST /api/lab?action=hall-vote {duel, pick}        → my pick (once; the first 20 a day count) → {counted, left, share}
  *  POST /api/lab?action=funnel {step}                → a step the child reached (wizard drop-off stats on the admin page;
  *                                                      once per user + step per 30 min; the owner's own steps are skipped)
  *  admin-* actions                                   → the owner's admin page (ADMIN_EMAIL only, checked on every call):
@@ -338,7 +340,17 @@ export interface AppConfig {
   credits: { perImage: number; signupGift: number };
   /** Short message shown at the top of the lab ('' = none). */
   announcement: string;
+  /** 🎙️ Read-aloud voices (Gemini TTS): the books', and פרופסור ינשופי's for the battle questions. */
+  voices: { story: string; questions: string };
 }
+
+/** Gemini TTS voices the owner may pick (src/data/ttsVoices.ts – a test keeps them equal). */
+export const TTS_VOICES = [
+  'Zephyr', 'Puck', 'Charon', 'Kore', 'Fenrir', 'Leda', 'Orus', 'Aoede', 'Callirrhoe', 'Autonoe',
+  'Enceladus', 'Iapetus', 'Umbriel', 'Algieba', 'Despina', 'Erinome', 'Algenib', 'Rasalgethi', 'Laomedeia', 'Achernar',
+  'Alnilam', 'Schedar', 'Gacrux', 'Pulcherrima', 'Achird', 'Zubenelgenubi', 'Vindemiatrix', 'Sadachbia', 'Sadaltager', 'Sulafat',
+] as const;
+export const DEFAULT_VOICES = { story: 'Erinome', questions: 'Sadaltager' } as const;
 
 const MAX_ITEMS = 200;
 
@@ -351,6 +363,7 @@ export function defaultConfig(env: LabEnv): AppConfig {
     // Gift = 5 pictures: e.g. a hero + a book of 4 pages (coloring pages are free).
     credits: { perImage: 1, signupGift: 5 },
     announcement: '',
+    voices: { ...DEFAULT_VOICES },
   };
 }
 
@@ -399,6 +412,7 @@ export function sanitizeConfig(input: unknown, env: LabEnv): AppConfig {
   const limits = asObject(root.limits);
   const credits = asObject(root.credits);
   const flag = (v: unknown, fallback: boolean) => (typeof v === 'boolean' ? v : fallback);
+  const voice = (v: unknown, fallback: string) => ((TTS_VOICES as readonly unknown[]).includes(v) ? (v as string) : fallback);
   return {
     catalog: {
       animals: list(catalog.animals),
@@ -422,6 +436,7 @@ export function sanitizeConfig(input: unknown, env: LabEnv): AppConfig {
       signupGift: clampInt(credits.signupGift, 0, 1000, base.credits.signupGift),
     },
     announcement: cleanText(root.announcement, 300),
+    voices: { story: voice(asObject(root.voices).story, base.voices.story), questions: voice(asObject(root.voices).questions, base.voices.questions) },
   };
 }
 
@@ -1178,7 +1193,19 @@ interface HallRow {
   emoji: string;
   submitted_at: string;
   picture?: string;
+  duels?: number;
+  wins?: number;
 }
+
+/** A hall entry as a child sees it: never the user id – only whether it is their own. */
+const hallEntryView = (row: HallRow, userId: string) => ({
+  id: row.id,
+  hero: row.hero,
+  nickname: row.nickname,
+  emoji: row.emoji,
+  picture: hallPictureUrl(row),
+  mine: row.user_id === userId,
+});
 
 export const HALL_DECISIONS = ['approve', 'reject', 'remove'] as const;
 type HallDecision = (typeof HALL_DECISIONS)[number];
@@ -1205,7 +1232,7 @@ async function hall(request: Request, env: LabEnv, deps: LabDeps): Promise<Respo
   if (!user) return json(401, { error: 'sign in first' });
   if (!(await isApproved(user, env, deps))) return json(403, { error: 'waiting for approval' });
   const week = hallWeek(deps.now());
-  const fields = 'id,user_id,hero_id,status,hero,nickname,emoji,submitted_at';
+  const fields = 'id,user_id,hero_id,status,hero,nickname,emoji,submitted_at,duels,wins';
   const [listRes, mineRes] = await Promise.all([
     rest(env, deps, `hall_entries?week=eq.${week}&status=eq.approved&select=${fields}&order=submitted_at.desc&limit=300`),
     rest(env, deps, `hall_entries?week=eq.${week}&user_id=eq.${encodeURIComponent(user.id)}&select=${fields}&limit=1`),
@@ -1217,15 +1244,18 @@ async function hall(request: Request, env: LabEnv, deps: LabDeps): Promise<Respo
   const order = rows.map((row) => ({ row, key: Math.random() })).sort((a, b) => a.key - b.key);
   return json(200, {
     week,
-    entries: order.map(({ row }) => ({
-      id: row.id,
-      hero: row.hero,
-      nickname: row.nickname,
-      emoji: row.emoji,
-      picture: hallPictureUrl(row),
-      mine: row.user_id === user.id,
-    })),
-    mine: mine ? { id: mine.id, heroId: mine.hero_id, status: mine.status, hero: mine.hero, picture: mine.status === 'approved' ? hallPictureUrl(mine) : null } : null,
+    entries: order.map(({ row }) => hallEntryView(row, user.id)),
+    mine: mine
+      ? {
+          id: mine.id,
+          heroId: mine.hero_id,
+          status: mine.status,
+          hero: mine.hero,
+          picture: mine.status === 'approved' ? hallPictureUrl(mine) : null,
+          duels: mine.duels ?? 0,
+          wins: mine.wins ?? 0,
+        }
+      : null,
   });
 }
 
@@ -1241,6 +1271,29 @@ async function hallPicture(request: Request, env: LabEnv, deps: LabDeps): Promis
     status: 200,
     // The address changes with every new picture (&v=), so it may be kept for long.
     headers: { 'Content-Type': photo.type, 'Cache-Control': 'public, max-age=86400, s-maxage=604800' },
+  });
+}
+
+/**
+ * 🦉 A battle question read by פרופסור ינשופי – recorded once on the admin page (table `hall_voices`), the same file
+ * for every child. Public (no names, nothing personal) and kept by the CDN: the address carries the voice + the text's
+ * fingerprint (&v=), so a new voice / wording is a new address. A missing / older recording → 404 (the duel stays silent).
+ */
+async function hallVoice(request: Request, env: LabEnv, deps: LabDeps): Promise<Response> {
+  const url = new URL(request.url);
+  const lang = url.searchParams.get('lang');
+  const question = url.searchParams.get('q') ?? '';
+  const version = url.searchParams.get('v') ?? '';
+  const missing = () => new Response(null, { status: 404, headers: { 'Cache-Control': 'no-store' } });
+  if ((lang !== 'he' && lang !== 'en') || !(HALL_QUESTIONS as readonly string[]).includes(question) || !/^[A-Za-z0-9._-]{1,80}$/.test(version)) return missing();
+  if (!authReady(env)) return missing();
+  const res = await rest(env, deps, `hall_voices?lang=eq.${lang}&question=eq.${question}&select=version,audio`);
+  const row = res.ok ? ((await res.json()) as { version: string; audio: string }[])[0] : undefined;
+  const m = row?.version === version ? /^data:audio\/wav;base64,([A-Za-z0-9+/=]+)$/.exec(row.audio) : null;
+  if (!m) return missing();
+  return new Response(Buffer.from(m[1], 'base64'), {
+    status: 200,
+    headers: { 'Content-Type': 'audio/wav', 'Cache-Control': 'public, max-age=31536000, s-maxage=31536000, immutable' },
   });
 }
 
@@ -1392,6 +1445,146 @@ async function hallReportExtras(
     buttons: row.status === 'removed' ? [] : [{ text: '🗑️ להוציא מההיכל', url: hallLink(origin, row, 'remove', env.APPROVE_SECRET) }],
     line: `🧑‍🔬 של: ${row.emoji} ${row.nickname} · ${hallAnimals(row.hero)}`,
   };
+}
+
+/* ---------- ⚔️ hall duels (two hall heroes + a battle question; the child picks one) ---------- */
+
+/** The battle questions' ids – the same as src/data/hallQuestions.ts (a test keeps them in step). */
+export const HALL_QUESTIONS = [
+  'battle', 'fast', 'strong', 'jump', 'city',
+  'underwater', 'space', 'volcano', 'arctic', 'jungle',
+  'funny', 'outfit', 'smart', 'hide', 'dance', 'pizza', 'special',
+] as const;
+/** Answers a child's day that count (add to the heroes' duels / wins). After that hall-duel answers `done` (see you tomorrow). */
+export const HALL_COUNTED_A_DAY = 20;
+/** Duels drawn for one child a day (a runaway loop can't fill the table). */
+const HALL_DUELS_A_DAY = 300;
+/** A duel must be answered within this time of being drawn. */
+const HALL_DUEL_TTL_MS = 30 * 60_000;
+/** The share of a hero's duels it won is shown from this many duels on (before: "one of the first"). */
+const HALL_SHARE_FROM = 3;
+
+/** The Israel calendar day (YYYY-MM-DD): the daily counted duels start again at midnight Israel time. */
+export function israelDay(now: number): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jerusalem', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(now));
+}
+
+const pairKey = (a: string, b: string) => (a < b ? `${a}|${b}` : `${b}|${a}`);
+
+/**
+ * Draws a fair duel: the hero with the FEWEST duels so far goes first (a hero sent on Thursday still gets its
+ * turn), against a random opponent this child hasn't seen it against today. The child's own hero is never in it
+ * (the caller leaves it out). The sides and the question are random (not the child's last question). null = fewer
+ * than two heroes.
+ */
+export function pickDuel<T extends { id: string; duels?: number }>(
+  entries: readonly T[],
+  seenPairs: ReadonlySet<string>,
+  lastQuestion: string | undefined,
+  random: () => number = Math.random,
+): { a: T; b: T; question: string } | null {
+  if (entries.length < 2) return null;
+  const order = entries.map((e) => ({ e, key: (e.duels ?? 0) + random() * 0.5 })).sort((x, y) => x.key - y.key).map((x) => x.e);
+  let first = order[0];
+  let opponents = order.filter((e) => e !== first && !seenPairs.has(pairKey(first.id, e.id)));
+  for (const candidate of order) {
+    const fresh = order.filter((e) => e !== candidate && !seenPairs.has(pairKey(candidate.id, e.id)));
+    if (fresh.length) {
+      first = candidate;
+      opponents = fresh;
+      break;
+    }
+  }
+  if (!opponents.length) opponents = order.filter((e) => e !== first);
+  const second = opponents[Math.floor(random() * opponents.length)];
+  const questions = HALL_QUESTIONS.filter((q) => q !== lastQuestion);
+  const question = questions[Math.floor(random() * questions.length)];
+  return random() < 0.5 ? { a: first, b: second, question } : { a: second, b: first, question };
+}
+
+interface DuelRow {
+  id: string;
+  a: string;
+  b: string;
+  question: string;
+  pick: string | null;
+  counted: boolean;
+  created_at: string;
+}
+
+/** The child's duels today (for the pairs already seen, the last question and the counted answers). */
+async function duelsToday(userId: string, day: string, env: LabEnv, deps: LabDeps): Promise<DuelRow[] | null> {
+  const res = await rest(env, deps, `hall_duels?voter=eq.${encodeURIComponent(userId)}&day=eq.${day}&select=id,a,b,question,pick,counted,created_at&order=created_at.asc&limit=${HALL_DUELS_A_DAY + 1}`);
+  return res.ok ? ((await res.json()) as DuelRow[]) : null;
+}
+const countedLeft = (today: readonly DuelRow[]) => Math.max(0, HALL_COUNTED_A_DAY - today.filter((d) => d.counted).length);
+
+/** ⚔️ A new duel for the child: two hall heroes (never their own) + a battle question. `few` = not enough heroes yet. */
+async function hallDuel(request: Request, env: LabEnv, deps: LabDeps): Promise<Response> {
+  const user = await sessionUser(request, env, deps);
+  if (!user) return json(401, { error: 'sign in first' });
+  if (!(await isApproved(user, env, deps))) return json(403, { error: 'waiting for approval' });
+  const now = deps.now();
+  const week = hallWeek(now);
+  const day = israelDay(now);
+  const [listRes, today] = await Promise.all([
+    rest(env, deps, `hall_entries?week=eq.${week}&status=eq.approved&select=id,user_id,hero,nickname,emoji,submitted_at,duels&limit=300`),
+    duelsToday(user.id, day, env, deps),
+  ]);
+  if (!listRes.ok || !today) return json(503, { error: 'the hall is not ready' });
+  if (today.length >= HALL_DUELS_A_DAY) return json(429, { error: 'too many' });
+  const rows = ((await listRes.json()) as HallRow[]).filter((row) => row.user_id !== user.id);
+  const seen = new Set(today.map((d) => pairKey(d.a, d.b)));
+  // 20 picks today: no more duels until tomorrow (the owner's decision – no "playing for fun" that doesn't count).
+  if (countedLeft(today) === 0) return json(200, { done: true, left: 0 });
+  const duel = pickDuel(rows, seen, today.at(-1)?.question);
+  if (!duel) return json(200, { few: true, left: countedLeft(today) });
+  const res = await rest(env, deps, 'hall_duels', {
+    method: 'POST',
+    headers: { Prefer: 'return=representation' },
+    body: JSON.stringify({ week, day, voter: user.id, a: duel.a.id, b: duel.b.id, question: duel.question, created_at: new Date(now).toISOString() }),
+  });
+  const row = res.ok ? ((await res.json()) as DuelRow[])[0] : undefined;
+  if (!row) return json(503, { error: 'the hall is not ready' });
+  return json(200, {
+    duel: { id: row.id, question: duel.question, a: hallEntryView(duel.a, user.id), b: hallEntryView(duel.b, user.id) },
+    left: countedLeft(today),
+  });
+}
+
+/**
+ * ⚔️ The child's pick in a duel the server drew for them (once – a second answer changes nothing). The first
+ * HALL_COUNTED_A_DAY answers of the day count: +1 duel for both heroes, +1 win for the picked one. Answers with how
+ * many of the picked hero's duels it won (`share`, from HALL_SHARE_FROM duels on) and the counted answers left today.
+ */
+async function hallVote(request: Request, env: LabEnv, deps: LabDeps): Promise<Response> {
+  const user = await sessionUser(request, env, deps);
+  if (!user) return json(401, { error: 'sign in first' });
+  if (!(await isApproved(user, env, deps))) return json(403, { error: 'waiting for approval' });
+  const body = await readJsonBody(request);
+  const duelId = String(body?.duel ?? '');
+  const pick = String(body?.pick ?? '');
+  if (!UUID.test(duelId) || !UUID.test(pick)) return json(400, { error: 'bad duel' });
+  const now = deps.now();
+  const today = await duelsToday(user.id, israelDay(now), env, deps);
+  if (!today) return json(503, { error: 'the hall is not ready' });
+  const duel = today.find((d) => d.id === duelId);
+  if (!duel || (pick !== duel.a && pick !== duel.b) || now - Date.parse(duel.created_at) > HALL_DUEL_TTL_MS) return json(400, { error: 'bad duel' });
+  if (duel.pick) return json(409, { error: 'already' });
+  const counted = countedLeft(today) > 0;
+  // One atomic step: only while no pick is there yet (two taps at once can't both count).
+  const res = await rest(env, deps, `hall_duels?id=eq.${duelId}&voter=eq.${encodeURIComponent(user.id)}&pick=is.null&select=id`, {
+    method: 'PATCH',
+    headers: { Prefer: 'return=representation' },
+    body: JSON.stringify({ pick, counted, voted_at: new Date(now).toISOString() }),
+  });
+  if (!res.ok) return json(503, { error: 'the hall is not ready' });
+  if (!((await res.json()) as unknown[]).length) return json(409, { error: 'already' });
+  if (counted) await rest(env, deps, 'rpc/hall_add_result', { method: 'POST', body: JSON.stringify({ duel: duelId }) });
+  const statsRes = await rest(env, deps, `hall_entries?id=eq.${pick}&select=duels,wins`);
+  const stats = statsRes.ok ? ((await statsRes.json()) as { duels: number; wins: number }[])[0] : undefined;
+  const share = stats && stats.duels >= HALL_SHARE_FROM ? Math.round((stats.wins / stats.duels) * 100) : null;
+  return json(200, { counted, left: countedLeft(today) - (counted ? 1 : 0), share });
 }
 
 /* ---------- 🛒 credit purchases (Google Play Billing) ---------- */
@@ -1812,6 +2005,26 @@ async function adminAction(action: string, request: Request, env: LabEnv, deps: 
     return json(200, { rows });
   }
 
+  // 🦉 The battle questions' recordings (made on the admin page, one by one): what is kept, and keep one more.
+  if (request.method === 'GET' && action === 'admin-hall-voices') {
+    const rows = await restJson(env, deps, 'hall_voices?select=lang,question,version');
+    return json(200, { rows });
+  }
+  if (request.method === 'POST' && action === 'admin-hall-voice') {
+    const body = await readJsonBody(request);
+    const lang = body?.lang === 'he' || body?.lang === 'en' ? body.lang : '';
+    const question = typeof body?.question === 'string' && (HALL_QUESTIONS as readonly string[]).includes(body.question) ? body.question : '';
+    const version = typeof body?.version === 'string' && /^[A-Za-z0-9._-]{1,80}$/.test(body.version) ? body.version : '';
+    const audio = typeof body?.audio === 'string' && /^data:audio\/wav;base64,[A-Za-z0-9+/=]+$/.test(body.audio) ? body.audio : '';
+    if (!lang || !question || !version || !audio) return json(400, { error: 'recording' });
+    const res = await rest(env, deps, 'hall_voices', {
+      method: 'POST',
+      headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+      body: JSON.stringify({ lang, question, version, audio, updated_at: new Date(deps.now()).toISOString() }),
+    });
+    return res.ok ? json(200, { ok: true }) : json(502, { error: 'could not save' });
+  }
+
   if (request.method === 'GET' && action === 'admin-purchases') {
     const rows = await restJson(env, deps, 'purchases?select=id,user_id,product_id,credits,test,order_id,created_at&order=id.desc&limit=300');
     return json(200, { rows });
@@ -1942,6 +2155,9 @@ export async function handleLab(request: Request, env: LabEnv, deps: LabDeps = {
     if (request.method === 'GET' && action === 'hall-picture') return await hallPicture(request, env, deps);
     if (request.method === 'POST' && action === 'hall-submit') return await hallSubmit(request, env, deps);
     if (request.method === 'GET' && action === 'hall-review') return await hallReview(request, env, deps);
+    if (request.method === 'POST' && action === 'hall-duel') return await hallDuel(request, env, deps);
+    if (request.method === 'POST' && action === 'hall-vote') return await hallVote(request, env, deps);
+    if (request.method === 'GET' && action === 'hall-voice') return await hallVoice(request, env, deps);
     if (action.startsWith('admin-')) return await adminAction(action, request, env, deps);
     return json(404, { error: 'unknown action' });
   } catch {

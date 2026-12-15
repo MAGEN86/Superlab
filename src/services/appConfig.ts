@@ -1,5 +1,5 @@
 import { applyCatalog } from '../data/catalog';
-import { DEFAULT_APP_CONFIG, type AppConfig } from '../types/appConfig';
+import { DEFAULT_APP_CONFIG, knownVoice, type AppConfig } from '../types/appConfig';
 import type { Hero, Story } from '../types/hero';
 import { currentAccessToken, LAB_API } from './auth';
 import { loadSettings, saveSettings } from './storage';
@@ -72,6 +72,7 @@ export function normalizeConfig(raw: unknown): AppConfig {
     limits: { ...d.limits, ...r.limits },
     credits: { ...d.credits, ...r.credits },
     announcement: typeof r.announcement === 'string' ? r.announcement : '',
+    voices: { story: knownVoice(r.voices?.story, d.voices.story), questions: knownVoice(r.voices?.questions, d.voices.questions) },
   };
 }
 
@@ -282,6 +283,9 @@ export const adminApi = {
   sources: (days: number) =>
     adminFetch<{ days: number; newUsers: number; sources: { source: string; users: number }[] }>('admin-sources', { days: String(days) }),
   coloring: (user: string, hero: string) => adminFetch<{ url: string }>('admin-coloring', { user, hero }),
+  /** 🦉 The battle questions' recordings kept on the server (lang + question + version), and keep one more. */
+  hallVoices: () => adminFetch<{ rows: { lang: string; question: string; version: string }[] }>('admin-hall-voices'),
+  saveHallVoice: (row: { lang: string; question: string; version: string; audio: string }) => adminFetch<{ ok: boolean }>('admin-hall-voice', {}, row),
   setAccess: (user: string, approved: boolean) => adminFetch<{ ok: boolean }>('admin-access', {}, { user, approved }),
   /** add (may be negative) or set an exact balance. The owner may change their own credits too. */
   async changeCredits(user: string, mode: 'add' | 'set', amount: number, isMe: boolean): Promise<number> {

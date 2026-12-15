@@ -61,3 +61,13 @@ describe('🏛️ hall service', () => {
     await expect(submitToHall(hero('b', { isMock: true }), { name: 'נמר' })).rejects.toMatchObject({ code: 'picture' });
   });
 });
+
+describe('⏰ hallWeekEnds', () => {
+  it('the next Friday at 12:00 Israel time (winter UTC+2, summer UTC+3)', async () => {
+    const { hallWeekEnds } = await import('./hall');
+    expect(new Date(hallWeekEnds(Date.parse('2026-12-15T10:00:00Z'))).toISOString()).toBe('2026-12-18T10:00:00.000Z');
+    expect(new Date(hallWeekEnds(Date.parse('2026-12-18T09:59:00Z'))).toISOString()).toBe('2026-12-18T10:00:00.000Z');
+    expect(new Date(hallWeekEnds(Date.parse('2026-12-18T10:00:00Z'))).toISOString()).toBe('2026-12-25T10:00:00.000Z');
+    expect(new Date(hallWeekEnds(Date.parse('2026-07-01T12:00:00Z'))).toISOString()).toBe('2026-07-03T09:00:00.000Z');
+  });
+});

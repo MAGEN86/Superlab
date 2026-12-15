@@ -558,3 +558,57 @@ create table if not exists public.hall_entries (
 create index if not exists hall_entries_week_status_idx on public.hall_entries (week, status);
 alter table public.hall_entries enable row level security;
 revoke all on table public.hall_entries from anon, authenticated;
+
+-- ⚔️ Hall duels (stage 2): the server draws two hall heroes for a child + a battle question; the child picks one.
+-- Only a duel the server drew for that child can be answered, once. The first 20 answers of a child's day are
+-- `counted` (they add to the heroes' duels / wins); after that the child may go on playing for fun.
+-- Server only (service role). Deleted with the account / the hall entry (cascade). Safe to run again.
+create table if not exists public.hall_duels (
+  id uuid primary key default gen_random_uuid(),
+  week text not null,
+  day text not null,
+  voter uuid not null references auth.users (id) on delete cascade,
+  a uuid not null references public.hall_entries (id) on delete cascade,
+  b uuid not null references public.hall_entries (id) on delete cascade,
+  question text not null,
+  pick uuid,
+  counted boolean not null default false,
+  created_at timestamptz not null default now(),
+  voted_at timestamptz
+);
+create index if not exists hall_duels_voter_day_idx on public.hall_duels (voter, day);
+alter table public.hall_duels enable row level security;
+revoke all on table public.hall_duels from anon, authenticated;
+
+-- A counted duel's result: +1 duel for both heroes, +1 win for the picked one – in one step (no lost counts).
+-- Only heroes still approved and sent BEFORE the duel was drawn (a replaced hero starts from 0).
+create or replace function public.hall_add_result(duel uuid)
+returns void
+language sql
+security definer
+set search_path = public
+as $$
+  update public.hall_entries e
+     set duels = e.duels + 1,
+         wins = e.wins + case when e.id = d.pick then 1 else 0 end
+    from public.hall_duels d
+   where d.id = duel and d.counted and d.pick is not null
+     and e.id in (d.a, d.b) and e.status = 'approved' and e.submitted_at <= d.created_at;
+$$;
+revoke execute on function public.hall_add_result(uuid) from public, anon, authenticated;
+grant execute on function public.hall_add_result(uuid) to service_role;
+
+-- ---------------------------------------------------------------------------------------------------------------
+-- 🦉 Hall battle questions read aloud by פרופסור ינשופי: recorded once on the admin page (one row per language +
+-- question, the current voice only), served to every child by /api/lab?action=hall-voice. Server only.
+create table if not exists public.hall_voices (
+  lang text not null check (lang in ('he', 'en')),
+  question text not null,
+  version text not null,           -- voice + a fingerprint of the read text (the client asks for this exact version)
+  audio text not null,             -- data:audio/wav;base64,…
+  updated_at timestamptz not null default now(),
+  primary key (lang, question)
+);
+alter table public.hall_voices enable row level security;
+revoke all on public.hall_voices from anon, authenticated;
+grant all on public.hall_voices to service_role;

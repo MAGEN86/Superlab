@@ -49,11 +49,6 @@ export interface AppSettings {
   approvedUser?: string;
 }
 
-/**
- * The "הקרא לי" voice for everyone (Gemini prebuilt voice). Erinome was picked by ear (Dec 2026) as the most natural
- * Israeli Hebrew together with the he-IL language code. There is no voice picker, so an old saved choice is ignored.
- */
-export const DEFAULT_TTS_VOICE = 'Erinome';
 const DEFAULT_SETTINGS: AppSettings = { demoMode: false, sounds: true };
 
 /* ---------- per-user scope + cloud sync hooks ---------- */

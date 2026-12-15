@@ -1,8 +1,10 @@
 import { createVerify, generateKeyPairSync } from 'node:crypto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CREDIT_PACKS as APP_PACKS } from '../../src/data/creditPacks.ts';
+import { HALL_QUESTIONS as APP_QUESTIONS } from '../../src/data/hallQuestions.ts';
+import { DEFAULT_VOICES as APP_DEFAULT_VOICES, TTS_VOICES as APP_VOICES } from '../../src/data/ttsVoices.ts';
 import { COLORING_PAGE_ANCHOR } from '../../src/data/coloringAnchor.ts';
-import { allowedModels, approveSignature, cleanHallHero, cleanSource, hallSignature, hallWeek, COLORING_ANCHOR, CREDIT_PACKS, creditSignature, escapeHtml, funnelCounts, handleLab, isImageRequest, paidLine, playServiceAccount, isGoogleAccountProblem, resetLabState, sanitizeConfig, sourceCounts, type LabDeps, type LabEnv } from '../lab.ts';
+import { allowedModels, approveSignature, DEFAULT_VOICES, TTS_VOICES, cleanHallHero, cleanSource, HALL_QUESTIONS, hallSignature, hallWeek, israelDay, pickDuel, COLORING_ANCHOR, CREDIT_PACKS, creditSignature, escapeHtml, funnelCounts, handleLab, isImageRequest, paidLine, playServiceAccount, isGoogleAccountProblem, resetLabState, sanitizeConfig, sourceCounts, type LabDeps, type LabEnv } from '../lab.ts';
 
 const ENV: LabEnv = {
   GEMINI_API_KEY: 'gemini-secret',
@@ -43,6 +45,9 @@ interface FakeDb {
   kept?: Record<string, { status: string; response: string | null; created_at: string }>;
   /** 🏛️ hall_entries rows; undefined = the table is not there yet (404). */
   hall?: ({ id?: string; status?: string } & Record<string, unknown>)[];
+  /** ⚔️ hall_duels rows. */
+  duels?: Record<string, unknown>[];
+  voices?: { lang: string; question: string; version: string; audio: string }[];
 }
 
 /** PostgREST-like filters of a URL (col=eq.x / col=in.(a,b)) applied to a row. */
@@ -57,6 +62,8 @@ function matchesFilters(url: string, row: Record<string, unknown>): boolean {
       if (!same) return false;
     } else if (raw.startsWith('in.(')) {
       if (!raw.slice(4, -1).split(',').includes(String(value))) return false;
+    } else if (raw === 'is.null') {
+      if (value !== null && value !== undefined) return false;
     }
   }
   return true;
@@ -143,6 +150,17 @@ function fakeServices(db: FakeDb) {
     }
     if (url === 'https://db.test/rest/v1/rpc/admin_overview') return Response.json({ users: 2 });
     if (url === 'https://db.test/rest/v1/rpc/admin_user_stats') return Response.json([{ id: 'kid-1' }]);
+    if (url.startsWith('https://db.test/rest/v1/hall_voices')) {
+      db.voices ??= [];
+      if (init?.method === 'POST') {
+        const row = JSON.parse(init.body as string);
+        db.voices = [...db.voices.filter((v) => !(v.lang === row.lang && v.question === row.question)), row];
+        return new Response(null, { status: 201 });
+      }
+      const q = new URL(url).searchParams;
+      const eq = (name: string) => q.get(name)?.replace(/^eq\./, '');
+      return Response.json(db.voices.filter((v) => (!eq('lang') || v.lang === eq('lang')) && (!eq('question') || v.question === eq('question'))));
+    }
     if (url.startsWith('https://db.test/rest/v1/app_config')) {
       expect(headers.apikey).toBe('service-secret');
       if (init?.method === 'POST') {
@@ -230,6 +248,28 @@ function fakeServices(db: FakeDb) {
       }
       const row = db.kept[`${uid}|${key}`];
       return Response.json(row ? [row] : []);
+    }
+    if (url.startsWith('https://db.test/rest/v1/hall_duels')) {
+      db.duels ??= [];
+      if (init?.method === 'POST') {
+        const row = { id: `d000000${db.duels.length + 1}-0000-4000-8000-000000000000`.slice(-36), pick: null, counted: false, ...JSON.parse(init.body as string) };
+        db.duels.push(row);
+        return Response.json([row], { status: 201 });
+      }
+      const rows = db.duels.filter((r) => matchesFilters(url, r));
+      if (init?.method === 'PATCH') rows.forEach((r) => Object.assign(r, JSON.parse(init.body as string)));
+      return Response.json(rows);
+    }
+    if (url === 'https://db.test/rest/v1/rpc/hall_add_result') {
+      const { duel } = JSON.parse(init!.body as string) as { duel: string };
+      const d = db.duels?.find((r) => r.id === duel);
+      if (d?.counted && d.pick)
+        for (const e of db.hall ?? [])
+          if ((e.id === d.a || e.id === d.b) && e.status === 'approved') {
+            e.duels = Number(e.duels ?? 0) + 1;
+            e.wins = Number(e.wins ?? 0) + (e.id === d.pick ? 1 : 0);
+          }
+      return new Response(null, { status: 204 });
     }
     if (url.startsWith('https://db.test/rest/v1/hall_entries')) {
       expect(headers.apikey).toBe('service-secret');
@@ -546,6 +586,34 @@ describe('lab server – config and the owner’s admin page', () => {
     expect(c.features).toEqual({ story: true, coloring: false, readAloud: true, hall: false });
     expect(c.catalog.personality.added).toEqual(['שמח 😀']);
     expect(c.catalog.gear).toEqual({ added: [], hidden: [] });
+    expect(c.voices).toEqual({ story: 'Erinome', questions: 'Sadaltager' });
+    expect(sanitizeConfig({ voices: { story: 'Puck', questions: 'NotAVoice' } }, ENV).voices).toEqual({ story: 'Puck', questions: 'Sadaltager' });
+  });
+
+  it('the voice list and defaults match the app', () => {
+    expect([...TTS_VOICES]).toEqual(APP_VOICES.map((v) => v.id));
+    expect(DEFAULT_VOICES).toEqual(APP_DEFAULT_VOICES);
+  });
+
+  it('🦉 battle-question recordings: only the owner keeps them; everyone gets the exact version, CDN-kept', async () => {
+    const wav = `data:audio/wav;base64,${Buffer.from('RIFFfake').toString('base64')}`;
+    const row = { lang: 'he', question: 'battle', version: 'Sadaltager.abc', audio: wav };
+    expect((await call('/api/lab?action=admin-hall-voice', 'kid-token', row)).status).toBe(403);
+    expect((await call('/api/lab?action=admin-hall-voice', 'owner-token', { ...row, question: 'nope' })).status).toBe(400);
+    expect((await call('/api/lab?action=admin-hall-voice', 'owner-token', { ...row, audio: 'data:text/html;base64,AA==' })).status).toBe(400);
+    expect((await call('/api/lab?action=admin-hall-voice', 'owner-token', row)).status).toBe(200);
+    const kept = (await (await call('/api/lab?action=admin-hall-voices', 'owner-token')).json()) as Json;
+    expect(kept.rows).toEqual([expect.objectContaining({ lang: 'he', question: 'battle', version: 'Sadaltager.abc' })]);
+
+    const get = (v: string, q = 'battle') => call(`/api/lab?action=hall-voice&lang=he&q=${q}&v=${v}`);
+    const ok = await get('Sadaltager.abc');
+    expect(ok.status).toBe(200);
+    expect(ok.headers.get('Content-Type')).toBe('audio/wav');
+    expect(ok.headers.get('Cache-Control')).toContain('immutable');
+    expect(Buffer.from(await ok.arrayBuffer()).toString()).toBe('RIFFfake');
+    expect((await get('Puck.abc')).status).toBe(404); // another voice / wording → not this file
+    expect((await get('Sadaltager.abc', 'fast')).status).toBe(404);
+    expect((await get('../x')).status).toBe(404);
   });
 });
 
@@ -1337,5 +1405,122 @@ describe('🏛️ Hall of Heroes', () => {
     db.hall = undefined;
     expect((await hallOf('kid-token')).status).toBe(503);
     expect((await submit('kid-token')).status).toBe(503);
+  });
+  describe('⚔️ duels', () => {
+    const entry = (n: number, user: string, extra: Record<string, unknown> = {}) => ({
+      id: `e000000${n}-0000-4000-8000-000000000000`,
+      week: hallWeek(deps.now()),
+      user_id: user,
+      hero_id: `hero-${n}`,
+      status: 'approved',
+      hero: { ...hero, name: `גיבור ${n}` },
+      nickname: `כינוי ${n}`,
+      emoji: '🦁',
+      picture: JPEG,
+      submitted_at: new Date(deps.now() - 60_000).toISOString(),
+      duels: 0,
+      wins: 0,
+      ...extra,
+    });
+    const draw = async (token: string) => (await handleLab(req('/api/lab?action=hall-duel', { method: 'POST', token }), ENV, deps)).json() as Promise<Json>;
+    const vote = (token: string, duel: string, pick: string) =>
+      handleLab(req('/api/lab?action=hall-vote', { method: 'POST', token, body: JSON.stringify({ duel, pick }) }), ENV, deps);
+
+    beforeEach(() => {
+      db.duels = [];
+      db.hall = [entry(1, 'kid-1'), entry(2, 'kid-2'), entry(3, 'owner-1'), entry(4, 'kid-4', { status: 'pending' })];
+    });
+
+    it('pickDuel: the hero with the fewest duels first, a pair not seen today, never the last question', () => {
+      const list = [
+        { id: 'a', duels: 9 },
+        { id: 'b', duels: 0 },
+        { id: 'c', duels: 9 },
+      ];
+      for (let i = 0; i < 30; i++) {
+        const d = pickDuel(list, new Set(['a|b']), 'battle')!;
+        expect([d.a.id, d.b.id].sort()).toEqual(['b', 'c']);
+        expect(d.question).not.toBe('battle');
+        expect(HALL_QUESTIONS).toContain(d.question);
+      }
+      // Every pair seen already → still a duel (any opponent).
+      expect(pickDuel(list, new Set(['a|b', 'b|c', 'a|c']), undefined)).not.toBeNull();
+      expect(pickDuel([{ id: 'a' }], new Set(), undefined)).toBeNull();
+    });
+
+    it('the battle questions are the same ids in the app and on the server (17: the owner removed three)', () => {
+      expect(APP_QUESTIONS.map((q) => q.id)).toEqual([...HALL_QUESTIONS]);
+      expect(HALL_QUESTIONS).toHaveLength(17);
+    });
+
+    it('israelDay follows the Israel calendar', () => {
+      expect(israelDay(Date.parse('2026-12-15T21:59:00Z'))).toBe('2026-12-15');
+      expect(israelDay(Date.parse('2026-12-15T22:00:00Z'))).toBe('2026-12-16'); // midnight in Israel (UTC+2)
+    });
+
+    it('a duel: two approved heroes, never my own, no user ids; a pick counts once', async () => {
+      const got = await draw('kid-token');
+      expect(got.left).toBe(20);
+      const ids = [got.duel.a.id, got.duel.b.id].sort();
+      expect(ids).toEqual([db.hall![1].id, db.hall![2].id]); // not kid-1's own, not the pending one
+      expect(JSON.stringify(got)).not.toContain('kid-2');
+      expect(got.duel.a).toMatchObject({ mine: false, picture: expect.stringContaining('hall-picture') });
+
+      const res = await vote('kid-token', got.duel.id, got.duel.a.id);
+      expect(res.status).toBe(200);
+      expect(await (res.json() as Promise<Json>)).toEqual({ counted: true, left: 19, share: null });
+      const winner = db.hall!.find((e) => e.id === got.duel.a.id)!;
+      const loser = db.hall!.find((e) => e.id === got.duel.b.id)!;
+      expect(winner).toMatchObject({ duels: 1, wins: 1 });
+      expect(loser).toMatchObject({ duels: 1, wins: 0 });
+      expect((await vote('kid-token', got.duel.id, got.duel.b.id)).status).toBe(409);
+      expect(loser).toMatchObject({ duels: 1, wins: 0 });
+    });
+
+    it('only a duel drawn for me, only one of its two heroes, only for a while', async () => {
+      const got = await draw('kid-token');
+      expect((await vote('kid2-token', got.duel.id, got.duel.a.id)).status).toBe(400);
+      expect((await vote('kid-token', got.duel.id, db.hall![0].id!)).status).toBe(400);
+      const later = deps.now() + 31 * 60_000;
+      const at = deps.now;
+      deps.now = () => later;
+      expect((await vote('kid-token', got.duel.id, got.duel.a.id)).status).toBe(400);
+      deps.now = at;
+      expect(db.hall!.every((e) => !e.duels)).toBe(true);
+    });
+
+    it('20 picks a day count – then no more duels until tomorrow', async () => {
+      for (let i = 0; i < 20; i++) {
+        const got = await draw('kid-token');
+        expect((await vote('kid-token', got.duel.id, got.duel.a.id)).status).toBe(200);
+      }
+      const total = () => db.hall!.reduce((n, e) => n + Number(e.duels ?? 0), 0);
+      expect(total()).toBe(40);
+      const got = await draw('kid-token');
+      expect(got).toMatchObject({ done: true, left: 0 });
+      expect(got.duel).toBeUndefined();
+      expect(total()).toBe(40);
+    });
+
+    it('the share of the picked hero’s duels it won shows from 3 duels on', async () => {
+      db.hall![1].duels = 3;
+      db.hall![1].wins = 1;
+      const got = await draw('kid-token');
+      const res = await (await vote('kid-token', got.duel.id, db.hall![1].id!)).json() as Json;
+      expect(res.share).toBe(50); // 2 of 4
+    });
+
+    it('fewer than two other heroes → no duel ("few")', async () => {
+      db.hall = [entry(1, 'kid-1'), entry(2, 'kid-2')];
+      expect(await draw('kid-token')).toEqual({ few: true, left: 20 });
+      expect(db.duels).toEqual([]);
+    });
+
+    it('"my hero" shows its duels and wins', async () => {
+      db.hall![0].duels = 7;
+      db.hall![0].wins = 4;
+      const mine = (await ((await hallOf('kid-token')).json() as Promise<Json>)).mine;
+      expect(mine).toMatchObject({ duels: 7, wins: 4 });
+    });
   });
 });

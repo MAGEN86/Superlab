@@ -5,7 +5,7 @@ import { loadSettings } from './storage';
  * Respects the parents' "sounds" setting; silently does nothing where audio is unavailable.
  */
 
-export type SoundName = 'pop' | 'unpop' | 'whoosh' | 'fanfare' | 'page' | 'splash' | 'hoot' | 'sparkle';
+export type SoundName = 'pop' | 'unpop' | 'whoosh' | 'fanfare' | 'page' | 'splash' | 'hoot' | 'sparkle' | 'shatter';
 
 let ctx: AudioContext | null = null;
 
@@ -162,6 +162,11 @@ export function playSound(name: SoundName): void {
       break;
     case 'sparkle':
       [1320, 1760, 2093].forEach((f, i) => tone(ac, f, t + i * 0.06, 0.18, 'sine', 0.08));
+      break;
+    case 'shatter':
+      // Glass breaking: a sharp crack of bright noise, then little tinkling pieces falling.
+      noise(ac, t, 0.16, 0.12, 5000, 2200);
+      [2637, 3136, 2349, 3520, 2794].forEach((f, i) => tone(ac, f, t + 0.08 + i * 0.07 + (i % 2) * 0.02, 0.12, 'triangle', 0.05));
       break;
     case 'fanfare':
       [523, 659, 784, 1047].forEach((f, i) => tone(ac, f, t + i * 0.12, i === 3 ? 0.5 : 0.16, 'square', 0.07));

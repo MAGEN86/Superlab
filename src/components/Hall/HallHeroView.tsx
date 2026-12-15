@@ -59,12 +59,13 @@ export function HallHeroView({ entries, index, onIndex, onClose }: HallHeroViewP
         animate={{ scale: 1, y: 0 }}
         transition={{ type: 'spring', stiffness: 320, damping: 24 }}
         onClick={(e) => e.stopPropagation()}
-        className="card-comic relative flex max-h-full w-full max-w-xl flex-col items-center gap-3 overflow-y-auto border-amber-400 p-3 text-center sm:p-5"
+        // Always fits the screen – never a scroll: the picture is the part that gives way (it shrinks when there is more text).
+        className="card-comic relative flex max-h-full w-full max-w-xl flex-col items-center gap-2 overflow-hidden border-amber-400 p-3 text-center sm:gap-3 sm:p-5"
       >
         {/* The title row: the name in the middle, the close button in its own corner (never over the picture). */}
-        <div className="flex w-full items-center gap-2">
+        <div className="flex w-full shrink-0 items-center gap-2">
           <span className="size-12 shrink-0" aria-hidden />
-          <h2 id="hall-hero-name" className="font-display min-w-0 flex-1 text-2xl leading-tight font-black text-balance break-words sm:text-4xl">
+          <h2 id="hall-hero-name" className="font-display min-w-0 flex-1 text-xl leading-tight font-black text-balance break-words sm:text-4xl">
             {hero.name}
           </h2>
           <button
@@ -77,14 +78,16 @@ export function HallHeroView({ entries, index, onIndex, onClose }: HallHeroViewP
           </button>
         </div>
 
-        <div className="relative w-full">
+        {/* The picture's box: as tall as the card's width (up to 62% of the screen), and it SHRINKS when the text below
+            needs the room – the picture stays square inside it. */}
+        <div className="relative min-h-0 w-full shrink basis-[min(calc(100vw-3rem),62dvh,34rem)]">
           <motion.img
             key={entry.id}
             src={entry.picture}
             alt={hero.name}
             initial={{ opacity: 0, scale: 0.96 }}
             animate={{ opacity: 1, scale: 1 }}
-            className="mx-auto aspect-square max-h-[58dvh] w-full rounded-2xl border-[3px] border-lab-ink bg-white object-contain"
+            className="absolute inset-y-0 left-1/2 aspect-square h-full max-w-full -translate-x-1/2 rounded-2xl border-[3px] border-lab-ink bg-white object-cover"
           />
           {count > 1 && (
             <>
@@ -99,31 +102,32 @@ export function HallHeroView({ entries, index, onIndex, onClose }: HallHeroViewP
           )}
         </div>
 
-        <p className="text-base font-bold sm:text-lg">
+        <p className="shrink-0 text-sm font-bold sm:text-lg">
           {hero.animals[0].emoji} {animalName(hero.animals[0], lang)} ➕ {hero.animals[1].emoji} {animalName(hero.animals[1], lang)}
         </p>
 
         {hero.powers.length > 0 && (
-          <ul className="flex flex-wrap justify-center gap-2" aria-label={t('hall.powers')}>
+          <ul className="flex shrink-0 flex-wrap justify-center gap-1.5 sm:gap-2" aria-label={t('hall.powers')}>
             {hero.powers.map((p) => (
-              <li key={p} className="rounded-full border-2 border-lab-ink bg-lab-yellow px-3 py-1 text-sm font-bold sm:text-base">
+              <li key={p} className="rounded-full border-2 border-lab-ink bg-lab-yellow px-2.5 py-0.5 text-xs font-bold sm:px-3 sm:py-1 sm:text-base">
                 ⚡ {heroItemName(p, 'power', lang)}
               </li>
             ))}
           </ul>
         )}
 
-        <p className="rounded-full bg-lab-mist px-4 py-1 text-base font-bold">
-          {entry.mine ? `⭐ ${t('hall.yours')}` : t('hall.by', { who: `${entry.emoji} ${entry.nickname}` })}
-        </p>
-
-        {count > 1 && (
-          <p className="text-sm font-semibold text-lab-ink/60" aria-live="polite">
-            {index + 1} / {count}
+        {/* who made it · which hero of the hall · report – one row */}
+        <div className="flex w-full shrink-0 flex-wrap items-center justify-center gap-2">
+          <p className="rounded-full bg-lab-mist px-3 py-1 text-sm font-bold sm:px-4 sm:text-base">
+            {entry.mine ? `⭐ ${t('hall.yours')}` : t('hall.by', { who: `${entry.emoji} ${entry.nickname}` })}
           </p>
-        )}
-
-        {!entry.mine && <ReportButton key={entry.id} getReport={() => ({ what: 'hall', name: hero.name, entry: entry.id })} />}
+          {count > 1 && (
+            <p className="text-sm font-semibold text-lab-ink/60" aria-live="polite">
+              {index + 1} / {count}
+            </p>
+          )}
+          {!entry.mine && <ReportButton key={entry.id} getReport={() => ({ what: 'hall', name: hero.name, entry: entry.id })} />}
+        </div>
       </motion.div>
     </motion.div>,
   );

@@ -43,8 +43,8 @@ src/
                          an Israeli time zone → Hebrew, anywhere else → English); once the user picks a language (setLang)
                          it is saved in settings and always wins. English is open to everyone (FEATURES.english).
                          Components use hooks/useLang (useT, useLang); ui/LanguageButton = the 🌐 switch: inside the account
-                         menu next to "🔒 מדיניות פרטיות" (look="menu"), and in the footer when signed out (look="link") –
-                         never in the header row. A tap goes through i18n/switchLang → ui/LangCurtain (mounted in main.tsx): a
+                         menu next to "🔒 מדיניות פרטיות" (look="menu"; the menu shows without accounts too – a guest, no sign-out) and on
+                         the sign-in screen's top row. NO FOOTER anywhere (the owner's decision); never in the header row. A tap goes through i18n/switchLang → ui/LangCurtain (mounted in main.tsx): a
                          short night curtain with 🌐 + the new language's name fades in, the language / direction flip under it,
                          it fades out – the screen never mirrors in view (reduced motion → instant switch).
                          English layout: English words are longer – keep tiles even by short labels (i18n/en.ts, options.ts
@@ -118,7 +118,8 @@ src/
                          book's niqqud asked for on its first reading is kept on it (onNiqqudAdded → storage addStorySpeech, own
                          books only). speakableText lives in services/speakable.ts.
                          A page that fails / is slow keeps its plain text. Old books and demo / English books: no niqqud.
-                         Voice: Erinome for everyone (DEFAULT_TTS_VOICE, chosen by ear) + languageCode he-IL on every call
+                         Voice: the owner picks it on the admin page (config `voices.story`, default Erinome – chosen by ear;
+                         data/ttsVoices.ts = api TTS_VOICES) + languageCode he-IL on every call
                          (without it the accent drifts to American from page to page).
                          Uses getSpeechProvider(): any Gemini key, even in demo mode. Device voice ONLY if it is Hebrew.
     activityPages.ts     Coloring page = the hero picture itself converted to line art by the AI (image-to-image,
@@ -193,7 +194,20 @@ src/
                          `features.hall` is on – the owner always sees it (to try it first). Local dev without accounts = a demo
                          hall of this device's heroes. components/Hall: HallOfHeroes (the hall + "my hero" + add / change a hero
                          right inside the hall; also "🏛️ להציג בהיכל" on the hero card → the hall opens with that hero offered), HallHeroPicker, HallHeroView (any hero big, arrows / keys go through the hall).
-                         Next stages (decided): ⚔️ hero duels with battle questions, weekly winner → the OWNER approves before any
+                         ⚔️ DUELS (stage 2): "⚔️ לדו-קרב!" in the hall (2+ other heroes) → Hall/HallDuel: the server draws two hall
+                         heroes (`hall-duel`, pickDuel: fewest duels first, never the child's own, not a pair seen today, table
+                         `hall_duels`) + a battle question (data/hallQuestions.ts = api HALL_QUESTIONS, 17 – the owner removed
+                         friends / baby animal / bedtime hug; words in i18n `duel.q.*`). A tap = `hall-vote` (only a duel drawn for
+                         that child, once, within 30 min); the first 20 a day (Israel day) are counted → `hall_add_result` RPC adds
+                         duels / wins atomically; after 20 a "see you tomorrow" screen – no more duels that day (the owner's decision; the local demo hall never stops – its counter starts again). Shows "X% picked this hero" (from 3 duels).
+                         🦉 פרופסור ינשופי READS THE QUESTION the moment a duel shows (services/hallVoice.ts; tap the owl = again):
+                         the 17 × he/en questions are recorded ONCE on the admin page (Settings → 🎙️ קולות הקראה: the books' voice +
+                         the professor's, `voices.questions`, default Sadaltager; "▶️ להשמיע" samples) into table `hall_voices` and
+                         served to all by `hall-voice` (public, CDN-immutable; &v = voice + fingerprint of the read text – a new voice /
+                         wording = a new file, missing → silent). Hebrew is read WITH niqqud (HALL_QUESTION_SPEECH_HE, never shown; a
+                         test checks the letters). The tap that opens a duel unlocks the phone's audio (unlockHallVoice). Obeys 🔊.
+                         "My hero" shows its duels / wins – no ranking. Free, no AI. Demo hall: pretend duels.
+                         Next stages (decided): weekly winner (win share, a minimum of duels) → the OWNER approves before any
                          credits (+5) and the 👑 crown (on the profile picture for the winning week only), then polish.
     pwa.ts               registerServiceWorker (production build only) → public/sw.js: pages network-first with a Hebrew
                          offline screen, /assets + /icons cache-first, /api and other sites never touched
@@ -350,8 +364,8 @@ Tests live next to the code they test as `*.test.ts(x)`.
   owner's approval on the admin page (one Telegram notice).
 - GOOGLE PLAY rules (the app ships as a TWA of the site): every AI picture / book has "🚩 דיווח" (ReportButton →
   Telegram photo + reason to the owner, 10 an hour); signed-in users can delete their account in the app (account
-  menu – tap the picture in the header, on every screen size – "🗑️ מחיקת החשבון", next to "🔒 מדיניות פרטיות"; the
-  footer link to the policy is shown only when signed out), two confirmations → `delete-account` → `delete_account()` in the database: the auth user and, by
+  menu – tap the picture in the header, on every screen size – "🗑️ מחיקת החשבון", next to "🔒 מדיניות פרטיות"; no
+  footer – signed out, the policy link is at the top of the sign-in screen), two confirmations → `delete-account` → `delete_account()` in the database: the auth user and, by
   cascade, all their data; only a sha256 email fingerprint stays in `private.deleted_accounts` so re-joining gives no
   second welcome gift and keeps a block). The web deletion link is `/privacy.html#delete`. The owner account can't be deleted.
 - Owner notices on Telegram: a visit (config call of an approved user, at most once per 30 min per user – checked in the

@@ -1,3 +1,8 @@
+import { DEFAULT_VOICES, TTS_VOICES } from '../data/ttsVoices';
+
+/** A voice the owner may pick (anything else → the fallback). */
+export const knownVoice = (v: unknown, fallback: string): string => (TTS_VOICES.some((x) => x.id === v) ? (v as string) : fallback);
+
 /**
  * Settings + content the owner manages on the admin page. Stored in Supabase (`app_config`), validated by the
  * server (api/lab.ts `sanitizeConfig` – keep the two shapes in sync) and served to everyone at start-up.
@@ -32,6 +37,8 @@ export interface AppConfig {
   credits: { perImage: number; signupGift: number };
   /** Short message shown at the top of the lab ('' = none). */
   announcement: string;
+  /** 🎙️ Read-aloud voices (Gemini TTS, data/ttsVoices.ts): the books', and פרופסור ינשופי's for the battle questions. */
+  voices: { story: string; questions: string };
 }
 
 export const DEFAULT_APP_CONFIG: AppConfig = {
@@ -47,4 +54,5 @@ export const DEFAULT_APP_CONFIG: AppConfig = {
   // Gift = 5 pictures: e.g. a hero + a book of 4 pages (coloring pages are free).
   credits: { perImage: 1, signupGift: 5 },
   announcement: '',
+  voices: { ...DEFAULT_VOICES },
 };

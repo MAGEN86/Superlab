@@ -154,7 +154,7 @@ export function AdminPage() {
       {data && tab === 'activity' && <ActivityFeed users={data.users} onOpenUser={showUser} />}
       {data && tab === 'purchases' && <PurchasesPanel users={data.users} onOpenUser={showUser} />}
       {tab === 'content' && <ContentEditor draft={draft} onChange={setDraft} />}
-      {tab === 'settings' && <SettingsEditor draft={draft} onChange={setDraft} />}
+      {tab === 'settings' && <SettingsEditor draft={draft} onChange={setDraft} savedVoices={saved.voices} />}
 
       {(tab === 'content' || tab === 'settings') && (
         <div className="sticky bottom-[max(0.5rem,env(safe-area-inset-bottom))] z-30 flex flex-wrap items-center justify-center gap-3 rounded-3xl border-[3px] border-lab-ink bg-lab-night/95 p-3 text-white shadow-soft">

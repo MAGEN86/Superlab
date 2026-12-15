@@ -2,13 +2,15 @@ import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { ArrowRight } from 'lucide-react';
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { useT } from '../../hooks/useLang';
-import { hallSnapshot, HallError, loadHall, submitToHall, subscribeHall } from '../../services/hall';
+import { hallSnapshot, HallError, hallWeekEnds, loadHall, submitToHall, subscribeHall } from '../../services/hall';
+import { unlockHallVoice } from '../../services/hallVoice';
 import { playSound } from '../../services/sound';
 import type { HallEntry, HallMine } from '../../types/hall';
 import type { Hero } from '../../types/hero';
 import type { KidProfile } from '../../types/profile';
 import { Button3D } from '../ui/Button3D';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
+import { HallDuel } from './HallDuel';
 import { HallHeroPicker } from './HallHeroPicker';
 import { HallHeroView } from './HallHeroView';
 
@@ -83,6 +85,9 @@ function MyHallHero({ mine, heroes, onAdd }: { mine: HallMine | null; heroes: re
         <p className="text-sm font-semibold text-balance sm:text-lg" role="status">
           {text}
         </p>
+        {mine?.status === 'approved' && Boolean(mine.duels) && (
+          <p className="text-sm font-black text-rose-700 sm:text-lg">{t('hall.myStats', { duels: mine.duels ?? 0, wins: mine.wins ?? 0 })}</p>
+        )}
       </div>
       {mine?.status !== 'removed' && (
         <Button3D variant={mine ? 'white' : 'green'} size="lg" onClick={onAdd} className="shrink-0 max-sm:w-full">
@@ -90,6 +95,114 @@ function MyHallHero({ mine, heroes, onAdd }: { mine: HallMine | null; heroes: re
         </Button3D>
       )}
     </section>
+  );
+}
+
+/** "⏰ the contest closes in …" – the time left to this week's close (Friday 12:00 Israel time), redone every minute. */
+function useClosesIn(): string {
+  const t = useT();
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(Date.now()), 60_000);
+    return () => window.clearInterval(id);
+  }, []);
+  const hours = Math.floor((hallWeekEnds(now) - now) / 3_600_000);
+  if (hours >= 48) return t('hall.endsDays', { days: Math.floor(hours / 24) });
+  if (hours >= 24) return t('hall.endsDay');
+  if (hours >= 2) return t('hall.endsHours', { hours });
+  return t('hall.endsSoon');
+}
+
+/** A gold pillar on the side of the hall's gate (bigger screens). */
+function Pillar({ side }: { side: 'start' | 'end' }) {
+  return (
+    <span aria-hidden className={`absolute inset-y-3 hidden w-7 flex-col items-center sm:flex ${side === 'start' ? 'start-4' : 'end-4'}`}>
+      <span className="h-3 w-9 rounded-sm border-2 border-lab-ink/60 bg-gradient-to-b from-amber-100 to-amber-400" />
+      <span className="w-full flex-1 border-x-2 border-lab-ink/40 bg-[repeating-linear-gradient(90deg,#fde68a_0_4px,#f59e0b_4px_7px)] opacity-90" />
+      <span className="h-3 w-9 rounded-sm border-2 border-lab-ink/60 bg-gradient-to-b from-amber-400 to-amber-600" />
+    </span>
+  );
+}
+
+/**
+ * 🏛️ The hall's gate: royal red with turning golden light, gold pillars, a glowing crown – and what the hall is: a weekly
+ * contest (show a hero → kids pick in duels → a new Hall Hero every week) with the time left this week.
+ */
+function HallGate({ demo }: { demo: boolean }) {
+  const t = useT();
+  const reduceMotion = useReducedMotion();
+  const closesIn = useClosesIn();
+  const steps = [
+    { emoji: '🦸', text: t('hall.step1') },
+    { emoji: '⚔️', text: t('hall.step2') },
+    { emoji: '👑', text: t('hall.step3') },
+  ];
+  return (
+    <header className="relative isolate overflow-hidden rounded-[2rem] border-4 border-amber-300 bg-gradient-to-b from-rose-600 via-red-700 to-rose-950 px-3 pt-3 pb-4 text-center text-white shadow-[0_6px_0_var(--color-lab-ink),0_0_30px_rgb(251_191_36_/_0.45)] sm:px-16 sm:pt-5 sm:pb-6">
+      {/* turning golden light behind the crown */}
+      <motion.span
+        aria-hidden
+        className="absolute top-[-55%] left-1/2 -z-10 aspect-square w-[160%] -translate-x-1/2 sm:w-[110%]"
+        style={{
+          background: 'repeating-conic-gradient(from 0deg, rgb(253 224 71 / 0.16) 0deg 8deg, transparent 8deg 20deg)',
+          maskImage: 'radial-gradient(circle, black 15%, transparent 60%)',
+          WebkitMaskImage: 'radial-gradient(circle, black 15%, transparent 60%)',
+        }}
+        animate={reduceMotion ? undefined : { rotate: 360 }}
+        transition={{ duration: 60, ease: 'linear', repeat: Infinity }}
+      />
+      {/* a thin gold frame inside the border */}
+      <span aria-hidden className="pointer-events-none absolute inset-1.5 -z-10 rounded-[1.6rem] border-2 border-amber-200/50" />
+      <Pillar side="start" />
+      <Pillar side="end" />
+      {!reduceMotion &&
+        ['top-4 start-[22%]', 'top-10 end-[20%]', 'top-[46%] start-[12%]', 'bottom-16 end-[13%]'].map((spot, i) => (
+          <motion.span
+            key={spot}
+            aria-hidden
+            className={`absolute text-sm text-amber-200 sm:text-xl ${spot}`}
+            animate={{ opacity: [0, 1, 0], scale: [0.6, 1.1, 0.6] }}
+            transition={{ duration: 2.2, repeat: Infinity, delay: i * 0.55 }}
+          >
+            ✦
+          </motion.span>
+        ))}
+
+      <motion.span
+        aria-hidden
+        className="inline-block text-4xl drop-shadow-[0_0_14px_rgb(253_224_71_/_0.9)] sm:text-6xl"
+        animate={reduceMotion ? undefined : { y: [0, -5, 0], rotate: [0, -6, 6, 0] }}
+        transition={{ duration: 2.6, repeat: Infinity, ease: 'easeInOut' }}
+      >
+        👑
+      </motion.span>
+      <h2 className="font-display text-3xl font-black whitespace-nowrap text-amber-100 [text-shadow:0_3px_0_#1e1b4b] sm:text-5xl">{t('hall.title')}</h2>
+      <p className="mx-auto mt-1 max-w-xl text-base font-black text-balance text-amber-50 sm:mt-2 sm:text-xl">{t('hall.subtitle')}</p>
+
+      {/* how the contest works – three steps */}
+      <ol className="mx-auto mt-3 grid max-w-2xl grid-cols-3 gap-1.5 sm:mt-4 sm:gap-3">
+        {steps.map((step, i) => (
+          <li
+            key={step.emoji}
+            className="relative flex flex-col items-center gap-0.5 rounded-2xl border-2 border-amber-300/80 bg-black/25 px-1 pt-3 pb-1.5 sm:gap-1 sm:px-2 sm:pt-4 sm:pb-2"
+          >
+            <span className="absolute -top-2.5 grid size-5 place-items-center rounded-full border-2 border-lab-ink bg-amber-300 text-[0.7rem] font-black text-lab-ink sm:size-7 sm:text-sm">
+              {i + 1}
+            </span>
+            <span aria-hidden className="text-2xl sm:text-3xl">
+              {step.emoji}
+            </span>
+            <span className="text-xs leading-tight font-bold text-balance text-amber-50 sm:text-base">{step.text}</span>
+          </li>
+        ))}
+      </ol>
+
+      <p className="mt-3 inline-flex flex-wrap items-center justify-center gap-x-2 rounded-full border-2 border-amber-300/70 bg-black/30 px-3 py-1 text-sm font-black text-amber-100 sm:mt-4 sm:px-5 sm:text-lg">
+        <span>{closesIn}</span>
+        <span className="text-xs font-bold text-amber-200/80 sm:text-sm">· {t('hall.week')}</span>
+      </p>
+      {demo && <p className="mt-1 text-xs font-bold text-amber-200 sm:text-sm">{t('hall.demo')}</p>}
+    </header>
   );
 }
 
@@ -105,6 +218,7 @@ export function HallOfHeroes({ heroes, profile, onEditProfile, onCreateHero, onB
   const [loading, setLoading] = useState(!hall);
   const [failed, setFailed] = useState(false);
   const [picking, setPicking] = useState(false);
+  const [dueling, setDueling] = useState(false);
   const [chosen, setChosen] = useState<Hero | null>(null);
   /** The card's hero, offered as soon as the child has a nickname (the profile may be filled in first). */
   const [waiting, setWaiting] = useState<Hero | null>(initialHero ?? null);
@@ -134,7 +248,7 @@ export function HallOfHeroes({ heroes, profile, onEditProfile, onCreateHero, onB
   // The picker and the hall each start at the top (the picker opens from the middle of the hall).
   useEffect(() => {
     window.scrollTo({ top: 0 });
-  }, [picking]);
+  }, [picking, dueling]);
 
   const startAdd = () => {
     setMessage(null);
@@ -178,6 +292,18 @@ export function HallOfHeroes({ heroes, profile, onEditProfile, onCreateHero, onB
     </AnimatePresence>
   );
 
+  if (dueling) {
+    return (
+      <HallDuel
+        onBack={() => {
+          setDueling(false);
+          // "My hero" may have new duels / wins.
+          void load();
+        }}
+      />
+    );
+  }
+
   if (picking) {
     return (
       <>
@@ -195,6 +321,7 @@ export function HallOfHeroes({ heroes, profile, onEditProfile, onCreateHero, onB
   }
 
   const entries = hall?.entries ?? [];
+  const canDuel = entries.filter((e) => !e.mine).length >= 2;
 
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-5">
@@ -203,21 +330,25 @@ export function HallOfHeroes({ heroes, profile, onEditProfile, onCreateHero, onB
         {t('hall.back')}
       </Button3D>
 
-      {/* The hall's gate: royal red and gold. */}
-      <header className="relative overflow-hidden rounded-[2rem] border-4 border-amber-300 bg-gradient-to-br from-rose-600 via-red-700 to-rose-900 px-4 py-3 text-center text-white shadow-[0_6px_0_var(--color-lab-ink),0_0_30px_rgb(251_191_36_/_0.45)] sm:py-6">
-        <motion.span
-          aria-hidden
-          className="inline-block text-4xl sm:text-6xl"
-          animate={reduceMotion ? undefined : { y: [0, -5, 0], rotate: [0, -6, 6, 0] }}
-          transition={{ duration: 2.6, repeat: Infinity, ease: 'easeInOut' }}
-        >
-          👑
-        </motion.span>
-        <h2 className="font-display text-3xl font-black whitespace-nowrap text-amber-100 [text-shadow:0_3px_0_#1e1b4b] sm:text-5xl">{t('hall.title')}</h2>
-        <p className="mx-auto mt-1 max-w-xl text-sm font-semibold text-balance text-rose-50 sm:mt-2 sm:text-lg">{t('hall.subtitle')}</p>
-        <p className="mt-2 inline-block rounded-full bg-black/25 px-3 py-0.5 text-xs font-bold text-amber-100 sm:px-4 sm:py-1 sm:text-base">{t('hall.week')}</p>
-        {hall?.demo && <p className="mt-1 text-xs font-bold text-amber-200 sm:text-sm">{t('hall.demo')}</p>}
-      </header>
+      <HallGate demo={Boolean(hall?.demo)} />
+
+      {canDuel && (
+        <div className="flex flex-col items-center gap-1 text-center">
+          <Button3D
+            variant="pink"
+            size="lg"
+            onClick={() => {
+              playSound('pop');
+              unlockHallVoice(); // inside the tap – phones allow פרופסור ינשופי's voice then
+              setDueling(true);
+            }}
+            className="w-full max-w-md border-amber-300! bg-gradient-to-br from-rose-500 via-red-600 to-rose-800 text-2xl text-amber-50 ring-2 ring-lab-ink [text-shadow:0_2px_0_#1e1b4b] sm:text-3xl"
+          >
+            {t('hall.duelButton')}
+          </Button3D>
+          <p className="text-sm font-bold text-lab-ink/70 sm:text-base">{t('hall.duelHint')}</p>
+        </div>
+      )}
 
       <MyHallHero mine={hall?.mine ?? null} heroes={heroes} onAdd={startAdd} />
 

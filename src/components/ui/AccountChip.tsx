@@ -13,7 +13,8 @@ import { inDialog } from './dialogLayer';
 
 interface AccountChipProps {
   user: LabUser;
-  onSignOut: () => void;
+  /** Missing = no accounts (local / open mode): a guest menu without sign-out. */
+  onSignOut?: () => void;
   /** "הפרופיל שלי": the child's nickname and picture replace Google's in the header. */
   profile?: KidProfile;
   onProfile?: () => void;
@@ -138,18 +139,20 @@ export function AccountChip({ user, onSignOut, profile = {}, onProfile, onCertif
                   {t('nav.admin')}
                 </button>
               )}
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  setMenu(false);
-                  ask(() => setAsking(true));
-                }}
-                className={item}
-              >
-                <LogOut className="size-6" aria-hidden />
-                {t('account.signOut')}
-              </button>
+              {onSignOut && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setMenu(false);
+                    ask(() => setAsking(true));
+                  }}
+                  className={item}
+                >
+                  <LogOut className="size-6" aria-hidden />
+                  {t('account.signOut')}
+                </button>
+              )}
 
               <hr className="mx-2 my-1 border-t-2 border-dashed border-lab-ink/15" />
               <LanguageButton look="menu" className={small} onSwitch={() => setMenu(false)} />
@@ -197,7 +200,7 @@ export function AccountChip({ user, onSignOut, profile = {}, onProfile, onCertif
             text={t('account.signOutText')}
             options={[
               // The dialog adds its own "✋ ביטול" button.
-              { label: t('account.signOutConfirm'), variant: 'orange', onClick: onSignOut },
+              { label: t('account.signOutConfirm'), variant: 'orange', onClick: () => onSignOut?.() },
             ]}
             onCancel={() => setAsking(false)}
           />

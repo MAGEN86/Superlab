@@ -37,6 +37,25 @@ export interface HallMine {
   hero: HallHero;
   /** The hall's picture once approved (null before). */
   picture: string | null;
+  /** ⚔️ Counted duels this week and how many of them it won. */
+  duels?: number;
+  wins?: number;
+}
+
+/** ⚔️ A duel the server drew for the child: two hall heroes (never their own) + a battle question's id. */
+export interface HallDuel {
+  id: string;
+  question: string;
+  a: HallEntry;
+  b: HallEntry;
+}
+
+/** The answer to a pick: did it count (the first 20 a day), counted picks left today, the picked hero's win share. */
+export interface DuelResult {
+  counted: boolean;
+  left: number;
+  /** % of the picked hero's duels it won (null = too few duels yet). */
+  share: number | null;
 }
 
 export interface HallState {
