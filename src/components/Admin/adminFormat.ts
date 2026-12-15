@@ -16,6 +16,7 @@ export const KIND_LABELS: Record<string, { emoji: string; label: string }> = {
   report: { emoji: '🚩', label: 'דיווח על תוכן' },
   'client-error': { emoji: '🐞', label: 'תקלה באפליקציה' },
   purchase: { emoji: '🛒', label: 'קניית קרדיטים' },
+  hall: { emoji: '🏛️', label: 'היכל הגיבורים' },
 };
 
 export const kindLabel = (kind: string) => KIND_LABELS[kind] ?? { emoji: '•', label: kind };
@@ -163,4 +164,23 @@ export function purchaseTotals(rows: readonly { product_id: string; credits: num
     net: Math.round((gross / 1.18) * 0.85 * 100) / 100,
     tests: inRange.length - real.length,
   };
+}
+
+/** % of duels won (0 with no duels). */
+export const winShare = (e: { duels: number; wins: number }) => (e.duels > 0 ? Math.round((e.wins / e.duels) * 100) : 0);
+
+/**
+ * 🏛️ The owner's view of the race (kids never see a ranking): approved heroes, those with enough duels first – ordered
+ * exactly like the server's pickWinner (win share → more duels → sent first) – then the rest by duels.
+ */
+export function hallRanking<T extends { status: string; duels: number; wins: number; submitted_at: string }>(entries: readonly T[], minDuels: number): T[] {
+  const share = (e: T) => (e.duels > 0 ? e.wins / e.duels : 0);
+  const ok = (e: T) => e.duels >= minDuels;
+  return entries
+    .filter((e) => e.status === 'approved')
+    .sort(
+      (a, b) =>
+        Number(ok(b)) - Number(ok(a)) ||
+        (ok(a) && ok(b) ? share(b) - share(a) || b.duels - a.duels || Date.parse(a.submitted_at) - Date.parse(b.submitted_at) : b.duels - a.duels),
+    );
 }

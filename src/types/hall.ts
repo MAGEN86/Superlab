@@ -70,6 +70,8 @@ export interface HallChampion {
   wins: number;
   /** The signed-in child's own hero won. */
   mine: boolean;
+  /** Gift credits the owner gave the winner (0 / missing = none, or not decided yet). */
+  credits?: number;
 }
 
 export interface HallState {

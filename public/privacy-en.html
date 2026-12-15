@@ -90,6 +90,8 @@
       <ul>
         <li><strong>Google account details:</strong> name, email address and profile picture – only what Google provides at sign-in. We have no access to your password, your emails or any other information in the account.</li>
         <li><strong>What you create in the lab:</strong> the heroes (the choices, the name and the picture), the books and the coloring pages.</li>
+        <li><strong>"My profile" (optional):</strong> a nickname, an emoji, girl / boy and an age range. Age and gender are used only to fit the books' language to the reader. The nickname is never sent to the artificial intelligence.</li>
+        <li><strong>The Hall of Heroes (optional):</strong> a hero the child chose to show, the picks in duels and the duel results (see below).</li>
         <li><strong>Buying credits in the app:</strong> payment happens entirely at Google Play – we never see or keep card or payment details. We keep only the order number, the pack bought, the number of credits and the date, so the credits are added to the account exactly once. Every purchase is behind a "parent gate".</li>
         <li><strong>Basic technical information:</strong> the IP address is used temporarily, only to limit load (requests per minute and pictures per day), and is not saved in the database.</li>
       </ul>
@@ -103,13 +105,24 @@
       </ul>
       <p>No ads, no marketing tracking, and we <strong>never sell or share</strong> information with anyone for any other purpose.</p>
 
+      <h2 id="hall">🏛️ The Hall of Heroes</h2>
+      <p>The Hall of Heroes is a shared place where children can show a hero they made, and every user of the app can see it.</p>
+      <ul>
+        <li><strong>Only by choice:</strong> a hero enters the hall only when the child taps "Show in the hall". One hero can be shown a week, and a new one replaces the old one.</li>
+        <li><strong>What everyone sees:</strong> the hero's picture, its name, the two animals, up to 3 powers, and the nickname and emoji the child picked in the profile. <strong>Never</strong> the real name, the email or the account picture.</li>
+        <li><strong>Every hero is checked first:</strong> the site owner approves every hero before it is shown. A hero in the hall can be reported with the "🚩 Report" button, and the site owner can take it out.</li>
+        <li><strong>Duels:</strong> children pick between two heroes. Only what is needed to count the results is kept. Nobody sees who picked whom, and children are never ranked.</li>
+        <li><strong>Hero of the week:</strong> every Friday the hero that won the biggest share of its duels is chosen. Once the site owner approves, it is shown at the top of the hall for a week, and the child who made it gets a crown next to their picture (and sometimes gift credits too).</li>
+        <li>The hall has no chat, no messages and no free text, and there is no way to contact another child.</li>
+      </ul>
+
       <h2>🤝 Outside services the site uses</h2>
       <ul>
         <li><strong>Google</strong> – sign-in with a Google account, and creating pictures, text and read-aloud (Gemini). The child's choices (for example "lion + eagle, flying power") are sent to Google to create the work. Account details (name, email, picture) are not sent.</li>
         <li><strong>Google Play</strong> – payment for credit packs in the app (receipts and refunds follow Google Play's rules).</li>
         <li><strong>Supabase</strong> – the database where the account and the creations are saved. Each user can access only their own data.</li>
         <li><strong>Vercel</strong> – hosting of the site.</li>
-        <li><strong>Telegram</strong> – private messages to the site owner only: the name and email of a user who signs in, pictures of new heroes and reports.</li>
+        <li><strong>Telegram</strong> – private messages to the site owner only: the name and email of a user who signs in, pictures of new heroes, heroes sent to the hall (for approval) and reports.</li>
       </ul>
 
       <h2>💾 Saving on the device</h2>
@@ -129,8 +142,8 @@
         <li><strong>By email:</strong> send a request from the account's email address to the address below, and the account will be deleted within 7 days.</li>
       </ol>
       <p>
-        Deletion immediately and permanently removes the account, all the heroes, books and coloring pages, the credits
-        and the activity log. Only a one-way "fingerprint" of the email address is kept (an encoded number that the
+        Deletion immediately and permanently removes the account, all the heroes, books and coloring pages, the profile,
+        the heroes in the hall and the duel picks, the credits and the activity log. Only a one-way "fingerprint" of the email address is kept (an encoded number that the
         address cannot be recovered from), so that joining again does not give the welcome gift again and does not undo
         a block. You can also delete single heroes and books from inside the site.
       </p>

@@ -615,7 +615,8 @@ grant all on public.hall_voices to service_role;
 
 -- ---------------------------------------------------------------------------------------------------------------
 -- 👑 The hall's weekly winner (stage 3): one row a week, made when the week closes (Friday 12:00 Israel time) –
--- 'pending' until the owner's Telegram ✅ (+5 credits, the crown, top of the hall the next week) or ❌ ('skipped');
+-- 'pending' until the owner's Telegram ✅ (the crown, top of the hall the next week; then a second question: +5 credits
+-- or none → `prize`) or ❌ ('skipped');
 -- 'none' = no hero had enough duels. A copy of the hero's card (the entry may be removed later). Server only.
 create table if not exists public.hall_winners (
   week date primary key,
@@ -631,6 +632,8 @@ create table if not exists public.hall_winners (
   created_at timestamptz not null default now(),
   decided_at timestamptz
 );
+-- The owner's second question after ✅: the gift credits given (null = not decided yet, 0 = none).
+alter table public.hall_winners add column if not exists prize int;
 create index if not exists hall_winners_user on public.hall_winners (user_id);
 alter table public.hall_winners enable row level security;
 revoke all on public.hall_winners from anon, authenticated;

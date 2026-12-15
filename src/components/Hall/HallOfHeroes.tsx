@@ -123,7 +123,7 @@ function HallChampionCard({ champion, onOpen }: { champion: HallChampion; onOpen
       </div>
       {champion.mine && (
         <p role="status" className="relative mt-3 rounded-2xl border-[3px] border-lab-ink bg-white p-2 text-center text-base font-black text-balance sm:mt-4 sm:text-lg">
-          {t('hall.championMine')}
+          {champion.credits ? t('hall.championMineCredits', { credits: champion.credits }) : t('hall.championMine')}
         </p>
       )}
     </motion.section>

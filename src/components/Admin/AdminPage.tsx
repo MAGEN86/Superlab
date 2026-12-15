@@ -8,18 +8,20 @@ import { formatDate, timeAgo } from './adminFormat';
 import { ContentEditor } from './ContentEditor';
 import { FunnelChart } from './FunnelChart';
 import { SourcesChart } from './SourcesChart';
+import { HallPanel } from './HallPanel';
 import { PurchasesPanel } from './PurchasesPanel';
 import { SettingsEditor } from './SettingsEditor';
 import { AccessButton, StatusBadge, UserAvatar } from './UserBits';
 import { UserDetail } from './UserDetail';
 
-type Tab = 'overview' | 'users' | 'activity' | 'purchases' | 'content' | 'settings';
+type Tab = 'overview' | 'users' | 'activity' | 'purchases' | 'hall' | 'content' | 'settings';
 
 const TABS: readonly { id: Tab; emoji: string; label: string }[] = [
   { id: 'overview', emoji: '📊', label: 'סקירה' },
   { id: 'users', emoji: '👥', label: 'משתמשים' },
   { id: 'activity', emoji: '📜', label: 'פעילות' },
   { id: 'purchases', emoji: '🛒', label: 'קניות' },
+  { id: 'hall', emoji: '🏛️', label: 'היכל' },
   { id: 'content', emoji: '🧩', label: 'תוכן' },
   { id: 'settings', emoji: '⚙️', label: 'הגדרות' },
 ];
@@ -153,6 +155,7 @@ export function AdminPage() {
       )}
       {data && tab === 'activity' && <ActivityFeed users={data.users} onOpenUser={showUser} />}
       {data && tab === 'purchases' && <PurchasesPanel users={data.users} onOpenUser={showUser} />}
+      {data && tab === 'hall' && <HallPanel users={data.users} onOpenUser={showUser} />}
       {tab === 'content' && <ContentEditor draft={draft} onChange={setDraft} />}
       {tab === 'settings' && <SettingsEditor draft={draft} onChange={setDraft} savedVoices={saved.voices} />}
 

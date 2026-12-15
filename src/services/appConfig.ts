@@ -1,6 +1,7 @@
 import { applyCatalog } from '../data/catalog';
 import { DEFAULT_APP_CONFIG, knownVoice, type AppConfig } from '../types/appConfig';
 import type { Hero, Story } from '../types/hero';
+import type { HallHero } from '../types/hall';
 import { currentAccessToken, LAB_API } from './auth';
 import { loadSettings, saveSettings } from './storage';
 import { t } from '../i18n';
@@ -260,6 +261,45 @@ export interface PurchaseRow {
   created_at: string;
 }
 
+/** 🏛️ A hall entry this week, as the admin page sees it (any status, with the owner-only ranking numbers). */
+export interface AdminHallEntry {
+  id: string;
+  user_id: string | null;
+  status: 'pending' | 'approved' | 'rejected' | 'removed';
+  hero: HallHero;
+  nickname: string;
+  emoji: string;
+  submitted_at: string;
+  duels: number;
+  wins: number;
+}
+
+/** 👑 A week's winner row ('none' = no hero had enough duels). */
+export interface AdminHallWinner {
+  week: string;
+  entry_id: string | null;
+  user_id: string | null;
+  hero: HallHero | null;
+  nickname: string | null;
+  emoji: string | null;
+  duels: number;
+  wins: number;
+  status: 'pending' | 'approved' | 'skipped' | 'none';
+  /** Gift credits after ✅: null = not decided yet, 0 = none. */
+  prize?: number | null;
+  decided_at: string | null;
+}
+
+export interface AdminHall {
+  week: string;
+  minDuels: number;
+  credits: number;
+  entries: AdminHallEntry[];
+  winners: AdminHallWinner[];
+  /** false = the hall's table is not in the database yet. */
+  ready: boolean;
+}
+
 export interface AdminUserData {
   heroes: { data: Hero; updated_at: string }[];
   stories: { id: string; hero_id: string; updated_at: string; title: string | null }[];
@@ -287,6 +327,19 @@ export const adminApi = {
   user: (user: string, offset = 0) => adminFetch<AdminUserData>('admin-user', { user, offset: String(offset) }),
   story: (id: string) => adminFetch<{ story: Story }>('admin-story', { id }),
   purchases: () => adminFetch<{ rows: PurchaseRow[] }>('admin-purchases'),
+  /** 🏛️ This week's hall (every entry, any status) and the winners so far. */
+  hall: () => adminFetch<AdminHall>('admin-hall'),
+  /** A hall entry's picture (any status) as a local address for <img> – revoke it when done. */
+  async hallPicture(id: string): Promise<string> {
+    const res = await fetch(`${LAB_API}?action=admin-hall-picture&id=${encodeURIComponent(id)}`, { headers: authHeaders() });
+    if (!res.ok) throw new Error(`admin hall picture ${res.status}`);
+    return URL.createObjectURL(await res.blob());
+  },
+  /** ✅ approve / ❌ reject (pending) or 🗑️ take out (pending / approved) – the same steps as the Telegram buttons. */
+  hallEntry: (entry: string, decision: 'approve' | 'reject' | 'remove') =>
+    adminFetch<{ changed: boolean; status?: AdminHallEntry['status'] }>('admin-hall-entry', {}, { entry, decision }),
+  /** 👑 The week's winner: ✅ crown / ❌ not this week; then 🪙 gift the credits / none. */
+  hallWinner: (week: string, decision: 'approve' | 'skip' | 'gift' | 'nogift') => adminFetch<{ changed: boolean; text: string }>('admin-hall-winner', {}, { week, decision }),
   /** How many different users reached each step (open → wizard → hero → story) in the last `days` days. */
   funnel: (days: number) => adminFetch<{ days: number; steps: { step: string; users: number }[] }>('admin-funnel', { days: String(days) }),
   /** 📣 New users in the last `days` days, and how many came from each marked link (?src=). */

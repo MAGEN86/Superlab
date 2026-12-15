@@ -211,12 +211,20 @@ src/
                          `hall-close`; CRON_SECRET when set) and, as a backup, the first `hall` visit after it (closeHallWeek, once a
                          week: table `hall_winners`, one row a week, insert-if-missing → only one Telegram). pickWinner = the best win
                          share among heroes with ≥ HALL_WIN_MIN_DUELS (10) duels; tie → more duels → sent first. The owner gets the
-                         picture + "✅ לאשר: +5 וכתר" / "❌ לא השבוע" (`hall-winner`, HMAC-signed, atomic – a second tap does nothing);
-                         nothing is given before ✅. Approved → +HALL_WIN_CREDITS (5) with the gift pop-up, `champion` at the top of the
-                         hall all next week (HallChampionCard: gold podium, crowned picture, win %; "🎉 הגיבור שלכם ניצח!" for the
-                         winner) and `crown` in the config answer → 👑 on the child's ProfileAvatar (header + profile dialog) for that
-                         week only. No hero with enough duels → a short note, no winner. Demo hall: a pretend champion.
-                         Next stage (decided): admin tab for the hall + privacy policy wording, then polish.
+                         picture + "✅ לאשר כגיבור השבוע" / "❌ לא השבוע" (`hall-winner`, HMAC-signed, atomic – a second tap does nothing).
+                         TWO STEPS (the owner's decision, Dec 15 2026 – not sure every winner should get credits): ✅ gives only the crown +
+                         the top of the hall, then a SECOND Telegram question "🪙 כן, +5 קרדיטים" / "🚫 בלי קרדיטים" (d=gift / nogift,
+                         `hall_winners.prize`: null = not decided, 0 = none) – only "gift" adds HALL_WIN_CREDITS (5) with the gift pop-up.
+                         Approved → `champion` at the top of the hall all next week (HallChampionCard: gold podium, crowned picture, win %;
+                         "🎉 הגיבור שלכם ניצח!" for the winner, with the credits only when given) and `crown` in the config answer → 👑
+                         on the child's ProfileAvatar (header + profile dialog) for that week only. No hero with enough duels → a short note, no winner. Demo hall: a pretend champion.
+                         🛠️ ADMIN TAB "🏛️ היכל" (stage 4, Admin/HallPanel): this week's numbers, the winner waiting for ✅ / ❌ (same
+                         step as Telegram – decideHallWinner), entries waiting for approval, "the race" (hallRanking = pickWinner's
+                         order; the OWNER only – kids never see a ranking), rejected / removed, and the winners so far. Every button
+                         asks first (ConfirmBubble). Server: admin-hall, admin-hall-picture (any status, owner session → blob URL),
+                         admin-hall-entry (✅ ❌ 🗑️ = HALL_DONE), admin-hall-winner. Deleting an account blanks its winner row (hero /
+                         nickname / entry) – the row stays so the week is not closed again. Privacy policy (he + en): "#hall" section +
+                         "My profile" item. Next: polish (e.g. the phone back button inside the picker / duel leaves the hall).
     pwa.ts               registerServiceWorker (production build only) → public/sw.js: pages network-first with a Hebrew
                          offline screen, /assets + /icons cache-first, /api and other sites never touched
     share.ts             "📤 שיתוף": hero picture / coloring page / book (ONE file: the same A4 PDF book as the
@@ -276,7 +284,7 @@ src/
                          screen stays on (services/wakeLock.ts). No voice → the pages turn after a quiet pause (bedtime.ts)
     VideoStudio/         Short video builder + FallbackMovie – FROZEN (FEATURES.video = false), code + tests kept
     Admin/               Owner-only admin page (lazy chunk): overview + 14-day chart, users (approve / block, their heroes,
-                         books, coloring pages, activity), activity log, content editor (add / hide animals, powers,
+                         books, coloring pages, activity), activity log, 🛒 purchases, 🏛️ hall, content editor (add / hide animals, powers,
                          wear, gear, personality), settings (feature switches, AI limits, announcement banner)
     AdventureHub.tsx     Stage-2 menu (story / video) + the hero's saved stories
     Home.tsx             Home doors: 🧪 the lab = the BIGGEST door; "גיבורי-העל שלי" and "📚 הסיפורים שלי" = two EQUAL doors

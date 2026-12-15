@@ -4,7 +4,7 @@ import { CREDIT_PACKS as APP_PACKS } from '../../src/data/creditPacks.ts';
 import { HALL_QUESTIONS as APP_QUESTIONS } from '../../src/data/hallQuestions.ts';
 import { DEFAULT_VOICES as APP_DEFAULT_VOICES, TTS_VOICES as APP_VOICES } from '../../src/data/ttsVoices.ts';
 import { COLORING_PAGE_ANCHOR } from '../../src/data/coloringAnchor.ts';
-import { allowedModels, approveSignature, DEFAULT_VOICES, TTS_VOICES, HALL_WIN_CREDITS, HALL_WIN_MIN_DUELS, pickWinner, previousHallWeek, cleanHallHero, cleanSource, HALL_QUESTIONS, hallSignature, hallWeek, israelDay, pickDuel, COLORING_ANCHOR, CREDIT_PACKS, creditSignature, escapeHtml, funnelCounts, handleLab, isImageRequest, paidLine, playServiceAccount, isGoogleAccountProblem, resetLabState, sanitizeConfig, sourceCounts, type LabDeps, type LabEnv } from '../lab.ts';
+import { allowedModels, approveSignature, DEFAULT_VOICES, TTS_VOICES, HALL_WIN_CREDITS, HALL_WIN_MIN_DUELS, hallWinSignature, pickWinner, previousHallWeek, cleanHallHero, cleanSource, HALL_QUESTIONS, hallSignature, hallWeek, israelDay, pickDuel, COLORING_ANCHOR, CREDIT_PACKS, creditSignature, escapeHtml, funnelCounts, handleLab, isImageRequest, paidLine, playServiceAccount, isGoogleAccountProblem, resetLabState, sanitizeConfig, sourceCounts, type LabDeps, type LabEnv } from '../lab.ts';
 
 const ENV: LabEnv = {
   GEMINI_API_KEY: 'gemini-secret',
@@ -1590,7 +1590,7 @@ describe('🏛️ Hall of Heroes', () => {
       expect(db.photos).toHaveLength(1);
       expect(db.photos[0].caption).toContain('גיבור 1');
       expect(db.photos[0].caption).toContain('75%');
-      expect(db.photos[0].buttons!.map((b) => b.text)).toEqual([`✅ לאשר: +${HALL_WIN_CREDITS} וכתר`, '❌ לא השבוע']);
+      expect(db.photos[0].buttons!.map((b) => b.text)).toEqual(['✅ לאשר כגיבור השבוע', '❌ לא השבוע']);
       expect(db.profiles['kid-1'].credits).toBe(start);
       // the first hall visit and the cron again: no second message
       resetLabState();
@@ -1600,23 +1600,40 @@ describe('🏛️ Hall of Heroes', () => {
       expect(db.winners).toHaveLength(1);
     });
 
-    it('✅ adds the credits once (with the gift pop-up), the crown and the hero at the top of the hall; ❌ gives nothing', async () => {
+    it('two steps: ✅ gives the crown and the top of the hall, then a SECOND question gives the credits – once', async () => {
       db.hall!.push(entry(1, 'kid-1', 20, 15));
       const start = Number(db.profiles['kid-1'].credits);
       await close();
       const [ok, no] = db.photos[0].buttons!.map((b) => b.url);
       const forged = ok.replace(/sig=[0-9a-f]+/, 'sig=' + '0'.repeat(64));
       expect((await tap(forged)).status).toBe(403);
+      // the credits button can't come before ✅
+      const giftEarly = ok.replace('d=approve', 'd=gift').replace(/sig=[0-9a-f]+/, `sig=${hallWinSignature(lastWeek(), 'gift', ENV.APPROVE_SECRET!)}`);
+      expect(await (await tap(giftEarly)).text()).toContain('קודם צריך לאשר');
+      expect(db.profiles['kid-1'].credits).toBe(start);
+
       expect((await tap(ok)).status).toBe(200);
-      expect(db.profiles['kid-1'].credits).toBe(start + HALL_WIN_CREDITS);
-      expect(db.profiles['kid-1'].credit_gift).toBe(HALL_WIN_CREDITS);
+      expect(db.winners![0].status).toBe('approved');
+      expect(db.profiles['kid-1'].credits).toBe(start); // ✅ alone gives no credits
+      const ask = db.telegram.at(-1)!;
+      expect(ask.text).toContain(`${HALL_WIN_CREDITS} קרדיטים במתנה`);
+      const [gift, nogift] = ask.urls;
+      expect(gift).toContain('d=gift');
+      expect(nogift).toContain('d=nogift');
       await tap(ok);
       await tap(no); // too late – already approved
+      expect(db.telegram.filter((m) => m.text?.includes('במתנה'))).toHaveLength(1);
+
+      expect(((await (await hallOf('kid-token')).json()) as Json).champion.credits).toBe(0);
+      await tap(gift);
+      await tap(gift);
+      await tap(nogift); // too late – already given
       expect(db.profiles['kid-1'].credits).toBe(start + HALL_WIN_CREDITS);
-      expect(db.winners![0].status).toBe('approved');
+      expect(db.profiles['kid-1'].credit_gift).toBe(HALL_WIN_CREDITS);
+      expect(db.winners![0].prize).toBe(HALL_WIN_CREDITS);
 
       const mine = (await (await hallOf('kid-token')).json()) as Json;
-      expect(mine.champion).toMatchObject({ hero: { name: 'גיבור 1' }, nickname: 'כינוי 1', duels: 20, wins: 15, mine: true });
+      expect(mine.champion).toMatchObject({ hero: { name: 'גיבור 1' }, nickname: 'כינוי 1', duels: 20, wins: 15, mine: true, credits: HALL_WIN_CREDITS });
       expect(mine.champion.picture).toContain('action=hall-picture');
       expect(((await (await hallOf('kid2-token')).json()) as Json).champion.mine).toBe(false);
       const cfg = (token: string) => handleLab(req('/api/lab?action=config', { token }), ENV, deps).then((r) => r.json() as Promise<Json>);
@@ -1630,6 +1647,7 @@ describe('🏛️ Hall of Heroes', () => {
       await close();
       await tap(db.photos[0].buttons![1].url);
       expect(db.winners![0].status).toBe('skipped');
+      expect(db.telegram.some((m) => m.text?.includes('במתנה'))).toBe(false);
       expect(db.profiles['kid-1'].credits).toBe(start);
       expect(((await (await hallOf('kid-token')).json()) as Json).champion).toBeNull();
     });
@@ -1655,6 +1673,88 @@ describe('🏛️ Hall of Heroes', () => {
       db.winners = undefined;
       expect((await close()).status).toBe(200);
       expect((await hallOf('kid-token')).status).toBe(200);
+    });
+
+    it('a deleted account leaves its winner row (the week stays closed) without the hero or the nickname', async () => {
+      db.hall!.push(entry(1, 'kid-1', 20, 15));
+      await close();
+      await tap(db.photos[0].buttons![0].url);
+      const del = await handleLab(req('/api/lab?action=delete-account', { method: 'POST', token: 'kid-token' }), ENV, deps);
+      expect(del.status).toBe(200);
+      expect(db.winners![0]).toMatchObject({ week: lastWeek(), status: 'approved', hero: null, nickname: null, entry_id: null });
+      expect(((await (await hallOf('kid2-token')).json()) as Json).champion).toBeNull();
+    });
+  });
+
+  describe('🛠️ the hall on the admin page', () => {
+    const admin = (action: string, body?: unknown, token = 'owner-token') =>
+      handleLab(
+        req(`/api/lab?action=${action}`, body === undefined ? { token } : { method: 'POST', token, body: JSON.stringify(body) }),
+        ENV,
+        deps,
+      );
+    const row = (n: number, status: string, user = `kid-${n}`) => ({
+      id: `a000000${n}-0000-4000-8000-000000000000`,
+      week: hallWeek(deps.now()),
+      user_id: user,
+      hero_id: `hero-${n}`,
+      status,
+      hero: { ...hero, name: `גיבור ${n}` },
+      nickname: `כינוי ${n}`,
+      emoji: '🦁',
+      picture: JPEG,
+      submitted_at: new Date(deps.now() - n * 60_000).toISOString(),
+      duels: 0,
+      wins: 0,
+    });
+
+    beforeEach(() => {
+      db.winners = [];
+    });
+
+    it('only the owner: every entry of this week (any status) and its picture', async () => {
+      db.hall!.push(row(1, 'pending'), row(2, 'approved'), row(3, 'removed'));
+      expect((await admin('admin-hall', undefined, 'kid-token')).status).toBe(403);
+      const data = (await (await admin('admin-hall')).json()) as Json;
+      expect(data.ready).toBe(true);
+      expect(data.minDuels).toBe(HALL_WIN_MIN_DUELS);
+      expect(data.entries.map((e: Json) => e.status).sort()).toEqual(['approved', 'pending', 'removed']);
+      const pic = await admin(`admin-hall-picture&id=${db.hall![0].id}`);
+      expect(pic.status).toBe(200);
+      expect(pic.headers.get('Content-Type')).toBe('image/jpeg');
+      expect((await admin(`admin-hall-picture&id=${db.hall![0].id}`, undefined, 'kid-token')).status).toBe(403);
+    });
+
+    it('✅ / ❌ / 🗑️ an entry – each only from the right status', async () => {
+      db.hall!.push(row(1, 'pending'), row(2, 'pending'), row(3, 'approved'));
+      const [a, b, c] = db.hall!;
+      expect(((await (await admin('admin-hall-entry', { entry: a.id, decision: 'approve' })).json()) as Json).changed).toBe(true);
+      expect(a.status).toBe('approved');
+      await admin('admin-hall-entry', { entry: b.id, decision: 'reject' });
+      expect(b.status).toBe('rejected');
+      await admin('admin-hall-entry', { entry: c.id, decision: 'remove' });
+      expect(c.status).toBe('removed');
+      // an approved hero can't be "rejected"; a removed one can't come back
+      expect(((await (await admin('admin-hall-entry', { entry: a.id, decision: 'reject' })).json()) as Json).changed).toBe(false);
+      expect(((await (await admin('admin-hall-entry', { entry: c.id, decision: 'approve' })).json()) as Json).changed).toBe(false);
+      expect((await admin('admin-hall-entry', { entry: 'nope', decision: 'approve' })).status).toBe(400);
+      expect((await admin('admin-hall-entry', { entry: a.id, decision: 'approve' }, 'kid-token')).status).toBe(403);
+    });
+
+    it('the week\'s winner can be decided from the admin page too: ✅, then "no credits" – nothing is given', async () => {
+      const week = previousHallWeek(deps.now());
+      db.winners!.push({ week, entry_id: null, user_id: 'kid-1', hero: { ...hero }, nickname: 'x', emoji: '🦁', duels: 12, wins: 9, status: 'pending' });
+      const start = Number(db.profiles['kid-1'].credits);
+      const first = (await (await admin('admin-hall-winner', { week, decision: 'approve' })).json()) as Json;
+      expect(first.changed).toBe(true);
+      expect(db.telegram.some((m) => m.text?.includes('במתנה'))).toBe(false); // the admin page asks by itself
+      expect((await (await admin('admin-hall-winner', { week, decision: 'skip' })).json()) as Json).toMatchObject({ changed: false });
+      expect(((await (await admin('admin-hall-winner', { week, decision: 'nogift' })).json()) as Json).changed).toBe(true);
+      expect(((await (await admin('admin-hall-winner', { week, decision: 'gift' })).json()) as Json).changed).toBe(false);
+      expect(db.winners![0].prize).toBe(0);
+      expect(db.profiles['kid-1'].credits).toBe(start);
+      expect(db.winners![0].status).toBe('approved');
+      expect((await admin('admin-hall-winner', { week: 'bad', decision: 'approve' })).status).toBe(400);
     });
   });
 });
