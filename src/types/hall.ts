@@ -1,0 +1,49 @@
+import type { Lang } from '../i18n';
+import type { AnimalChoice } from './hero';
+
+/**
+ * 🏛️ The Hall of Heroes (services/hall.ts): a shared hall where every child may show ONE hero a week. Every entry is
+ * approved by the owner first; only approved entries are shown to everyone. The hall keeps its own copy of the hero.
+ */
+
+/** What the hall shows of a hero: its name, the two animals, up to 3 powers (Hebrew labels) and its language. */
+export interface HallHero {
+  name: string;
+  animals: [AnimalChoice, AnimalChoice];
+  powers: string[];
+  lang?: Lang;
+}
+
+/** A hero in the hall, as everyone sees it. The child behind it is shown only by nickname + lab emoji. */
+export interface HallEntry {
+  id: string;
+  hero: HallHero;
+  nickname: string;
+  emoji: string;
+  /** The picture's address (the server's cached picture, or the hero's own picture in demo mode). */
+  picture: string;
+  /** The signed-in child's own entry. */
+  mine: boolean;
+}
+
+/** pending = waiting for the owner, rejected = not this one (another may be sent), removed = taken out for the week. */
+export type HallStatus = 'pending' | 'approved' | 'rejected' | 'removed';
+
+/** The child's own entry this week (any status). */
+export interface HallMine {
+  id: string;
+  heroId: string;
+  status: HallStatus;
+  hero: HallHero;
+  /** The hall's picture once approved (null before). */
+  picture: string | null;
+}
+
+export interface HallState {
+  /** The week's key: the date of the Friday (12:00 Israel time) it started. */
+  week: string;
+  entries: HallEntry[];
+  mine: HallMine | null;
+  /** Local development without accounts: a pretend hall made of this device's heroes. */
+  demo?: boolean;
+}

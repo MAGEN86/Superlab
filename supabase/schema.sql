@@ -532,3 +532,29 @@ create policy "own profile" on public.lab_profiles
   for all to authenticated
   using (auth.uid() = user_id and private.is_approved())
   with check (auth.uid() = user_id and private.is_approved());
+
+-- ===================== 🏛️ Hall of Heroes (Dec 2026) =====================
+-- A shared hall: every child may show ONE hero a week (a new one replaces the old). The week starts on Friday at
+-- 12:00 Israel time; `week` = that Friday's date. Every entry waits for the owner's approval (Telegram buttons);
+-- only approved entries are shown to everyone. The entry keeps its own COPY of the picture and the card's details, so
+-- editing / deleting the hero later does not change the hall. duels / wins = the hero duels (a later stage).
+-- Server only (service role): no policies for users. Deleted with the account (cascade). Safe to run again.
+create table if not exists public.hall_entries (
+  id uuid primary key default gen_random_uuid(),
+  week text not null,
+  user_id uuid not null references auth.users (id) on delete cascade,
+  hero_id text not null,
+  status text not null default 'pending' check (status in ('pending', 'approved', 'rejected', 'removed')),
+  hero jsonb not null,
+  picture text not null,
+  nickname text not null,
+  emoji text not null default '',
+  submitted_at timestamptz not null default now(),
+  reviewed_at timestamptz,
+  duels integer not null default 0,
+  wins integer not null default 0,
+  unique (week, user_id)
+);
+create index if not exists hall_entries_week_status_idx on public.hall_entries (week, status);
+alter table public.hall_entries enable row level security;
+revoke all on table public.hall_entries from anon, authenticated;

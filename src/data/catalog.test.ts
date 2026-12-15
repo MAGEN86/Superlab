@@ -57,7 +57,7 @@ describe('catalog – the owner’s content changes', () => {
 
   it('normalizeConfig fills anything missing from an older / partial config', () => {
     const c = normalizeConfig({ features: { story: false }, catalog: { animals: { added: [] } } });
-    expect(c.features).toEqual({ story: false, coloring: true, readAloud: true });
+    expect(c.features).toEqual({ story: false, coloring: true, readAloud: true, hall: false });
     expect(c.catalog.animals.hidden).toEqual([]);
     expect(c.catalog.personality).toEqual({ added: [], hidden: [] });
     expect(normalizeConfig(null)).toEqual(DEFAULT_APP_CONFIG);

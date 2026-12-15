@@ -4,7 +4,6 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNod
 import { Creator } from './components/Creator/Creator';
 import { Gallery } from './components/Gallery/Gallery';
 import { HeroCard } from './components/HeroCard/HeroCard';
-import { HeroIntro } from './components/HeroCard/HeroIntro';
 import { Home } from './components/Home';
 import { FloatingDecor } from './components/ui/FloatingDecor';
 import { AccountChip } from './components/ui/AccountChip';
@@ -22,6 +21,7 @@ import { generateHero, isMockMode } from './services/aiService';
 import { creditsMissing, isAdmin, refreshCredits, watchCredits } from './services/appConfig';
 import { isOutOfCredits, pictureFailMessage, PictureFailedError } from './services/providers/types';
 import { notifyHeroCreated } from './services/notices';
+import { hallAvailable, loadHall } from './services/hall';
 import { trackStep } from './services/telemetry';
 import type { LabUser } from './services/auth';
 import { loadSettings, saveSettings, type AppSettings } from './services/storage';
@@ -44,6 +44,7 @@ const HERO_EXPECTED_MS = 16_000;
 const ActivityStudio = lazy(loadScreen(() => import('./components/Activities/ActivityStudio').then((m) => ({ default: m.ActivityStudio }))));
 const AdventureHub = lazy(loadScreen(() => import('./components/AdventureHub').then((m) => ({ default: m.AdventureHub }))));
 const StoriesShelf = lazy(loadScreen(() => import('./components/StoriesShelf').then((m) => ({ default: m.StoriesShelf }))));
+const HallOfHeroes = lazy(loadScreen(() => import('./components/Hall/HallOfHeroes').then((m) => ({ default: m.HallOfHeroes }))));
 const AdminPage = lazy(loadScreen(() => import('./components/Admin/AdminPage').then((m) => ({ default: m.AdminPage }))));
 
 const ScreenLoading = () => (
@@ -64,12 +65,10 @@ type View =
   /** `story` = open that book right away; `direct` = the new-story form right away (both from "📚 my stories"). */
   | { name: 'adventure'; hero: Hero; story?: Story; direct?: boolean }
   | { name: 'activity'; hero: Hero; kind: 'color' | 'puzzle' | 'maze' }
+  /** 🏛️ the Hall of Heroes (services/hall.ts). */
+  /** `hero` = came from that hero's card: it is offered for the hall right away. */
+  | { name: 'hall'; hero?: Hero }
   | { name: 'admin' };
-
-function toDraft(hero: Hero): HeroDraft {
-  const { animals, fusionLayout, artStyle, name, powers, outfit, colors, personality } = hero;
-  return { animals, fusionLayout, artStyle, name, powers, outfit, colors, personality };
-}
 
 interface AppProps {
   /** Signed-in Google user (published site); absent when accounts are off (local development). */
@@ -116,6 +115,12 @@ export default function App({ account }: AppProps = {}) {
   const mock = isMockMode();
   const { announcement, features } = useAppConfig();
   const showAdmin = Boolean(account) && isAdmin();
+  // 🏛️ The hall's door: open to everyone once the owner switches it on (the owner always sees it).
+  const hallOn = hallAvailable(features, showAdmin);
+  // The home door shows the hall's newest heroes: loaded when the home screen shows (at most once a minute).
+  useEffect(() => {
+    if (hallOn && view.name === 'home') loadHall(60_000).catch(() => undefined);
+  }, [hallOn, view.name]);
   const t = useT();
   const { ask: askParent, gate: parentGate } = useParentGate();
   // Drop-off stats (admin page): the app was opened.
@@ -146,8 +151,6 @@ export default function App({ account }: AppProps = {}) {
     setSettings((old) => ({ ...old, ...changes }));
   };
 
-  /** The new hero's intro movie is playing (the card comes after it). */
-  const [intro, setIntro] = useState<Hero | null>(null);
   const showCard = (hero: Hero) => {
     if (viewRef.current.name === 'card') setView({ name: 'card', hero });
     else go({ name: 'card', hero });
@@ -188,9 +191,8 @@ export default function App({ account }: AppProps = {}) {
       if (!save(hero)) setError(t('error.galleryFull'));
       else if (!hero.isMock) notifyHeroCreated(hero, job.redraw);
       trackStep('hero-made');
-      // 🎬 A short intro movie of the new hero first (not with reduced motion) – then the card.
-      if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) showCard(hero);
-      else setIntro(hero);
+      // The card right away (no intro movie – the owner's decision, Dec 2026).
+      showCard(hero);
     } catch (err) {
       if (isOutOfCredits(err)) setMissingCredits(1);
       // The AI picture failed: an error, never a demo drawing (its credits were given back by the server).
@@ -371,6 +373,7 @@ export default function App({ account }: AppProps = {}) {
             onLab={() => go({ name: 'create' })}
             onGallery={() => go({ name: 'gallery' })}
             onStories={features.story ? () => go({ name: 'stories' }) : undefined}
+            onHall={hallOn ? () => go({ name: 'hall' }) : undefined}
           />
         )}
 
@@ -396,12 +399,7 @@ export default function App({ account }: AppProps = {}) {
             onActivity={(activity) =>
               go(activity === 'story' ? { name: 'adventure', hero: view.hero } : { name: 'activity', hero: view.hero, kind: activity })
             }
-            onRegenerate={(mode) =>
-              runGeneration(toDraft(view.hero), { id: mode === 'replace' ? view.hero.id : undefined, variant: view.hero.variant + 1 })
-            }
-            onEdit={(mode) => go({ name: 'create', draft: toDraft(view.hero), heroId: mode === 'replace' ? view.hero.id : undefined })}
-            // Local development only: watch the new-hero intro again without making (and paying for) a hero.
-            onPreviewIntro={import.meta.env.DEV ? () => setIntro(view.hero) : undefined}
+            onShowInHall={hallOn ? () => go({ name: 'hall', hero: view.hero }) : undefined}
           />
         )}
 
@@ -421,6 +419,18 @@ export default function App({ account }: AppProps = {}) {
           )}
 
           {view.name === 'admin' && showAdmin && <AdminPage />}
+
+          {view.name === 'hall' && (
+            <HallOfHeroes
+              key={view.hero?.id ?? 'hall'}
+              initialHero={view.hero}
+              heroes={heroes}
+              profile={profile}
+              onEditProfile={() => setProfileOpen(true)}
+              onCreateHero={() => go({ name: 'create' })}
+              onBack={goBack}
+            />
+          )}
 
           {view.name === 'stories' && (
             <StoriesShelf
@@ -465,18 +475,6 @@ export default function App({ account }: AppProps = {}) {
       )}
 
       {parentGate}
-      <AnimatePresence>
-        {intro && (
-          <HeroIntro
-            key={intro.id}
-            hero={intro}
-            onDone={() => {
-              setIntro(null);
-              showCard(intro);
-            }}
-          />
-        )}
-      </AnimatePresence>
       <AnimatePresence>{loadingEmojis && <LabLoader emojis={loadingEmojis} expectedMs={HERO_EXPECTED_MS} />}</AnimatePresence>
     </div>
   );

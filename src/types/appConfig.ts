@@ -25,7 +25,8 @@ export interface AppConfig {
     /** Personality ideas are plain Hebrew phrases (hidden = the phrase itself). */
     personality: { added: string[]; hidden: string[] };
   };
-  features: { story: boolean; coloring: boolean; readAloud: boolean };
+  /** hall = 🏛️ the Hall of Heroes is open to everyone (off: only the owner sees it, to try it first). */
+  features: { story: boolean; coloring: boolean; readAloud: boolean; hall: boolean };
   limits: { imagesPerUserPerDay: number; requestsPerMinute: number };
   /** Credits per AI picture (0 = free) and the welcome gift of a new user. */
   credits: { perImage: number; signupGift: number };
@@ -41,7 +42,7 @@ export const DEFAULT_APP_CONFIG: AppConfig = {
     gear: { added: [], hidden: [] },
     personality: { added: [], hidden: [] },
   },
-  features: { story: true, coloring: true, readAloud: true },
+  features: { story: true, coloring: true, readAloud: true, hall: false },
   limits: { imagesPerUserPerDay: 40, requestsPerMinute: 30 },
   // Gift = 5 pictures: e.g. a hero + a book of 4 pages (coloring pages are free).
   credits: { perImage: 1, signupGift: 5 },

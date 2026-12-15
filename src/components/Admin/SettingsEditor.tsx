@@ -9,6 +9,7 @@ const FEATURES: readonly { id: keyof AppConfig['features']; emoji: string; label
   { id: 'story', emoji: '📖', label: 'ספרי סיפורים', hint: 'כפתור "סיפור" בכרטיס הגיבור ובגלריה' },
   { id: 'coloring', emoji: '🖍️', label: 'דפי צביעה', hint: 'כפתור "דף צביעה" בכרטיס הגיבור' },
   { id: 'readAloud', emoji: '🔊', label: 'הקראה', hint: 'כפתור "הקרא לי" בספר' },
+  { id: 'hall', emoji: '🏛️', label: 'היכל הגיבורים', hint: 'הדלת הרביעית בעמוד הבית – לכולם (כבוי: רק את/ה רואה אותה)' },
 ];
 
 /** Feature switches, AI limits and the announcement banner. */

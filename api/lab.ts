@@ -27,6 +27,11 @@ import { createHash, createHmac, createSign, timingSafeEqual } from 'node:crypto
  *                                                      consumed at Google, Telegram to the owner → { credits, added }
  *  POST /api/lab?action=client-error                 → 🐞 an error in the app: logged + a Telegram alert to the owner
  *                                                      (10 an hour per user; the same error alerts at most once an hour)
+ *  GET  /api/lab?action=hall                         → 🏛️ the Hall of Heroes of this week: approved entries (random order) + mine
+ *  GET  /api/lab?action=hall-picture&id=…&v=…         → an approved entry's picture (public, cached – the id is a UUID)
+ *  POST /api/lab?action=hall-submit {heroId, hero, nickname, emoji, image} → show one hero this week (replaces mine);
+ *                                                      waits for the owner's ✅ / ❌ Telegram buttons (the owner's own: at once)
+ *  GET  /api/lab?action=hall-review&entry&t&d&sig     → those buttons (signed, once; d = approve / reject / remove)
  *  POST /api/lab?action=funnel {step}                → a step the child reached (wizard drop-off stats on the admin page;
  *                                                      once per user + step per 30 min; the owner's own steps are skipped)
  *  admin-* actions                                   → the owner's admin page (ADMIN_EMAIL only, checked on every call):
@@ -278,8 +283,8 @@ async function telegramCall(env: LabEnv, deps: LabDeps, method: string, init: ()
   return false;
 }
 
-/** A photo with a caption to the owner's Telegram (multipart upload). */
-async function sendTelegramPhoto(env: LabEnv, deps: LabDeps, photo: Blob, caption: string): Promise<boolean> {
+/** A photo with a caption to the owner's Telegram (multipart upload), optionally with one row of link buttons. */
+async function sendTelegramPhoto(env: LabEnv, deps: LabDeps, photo: Blob, caption: string, buttons: { text: string; url: string }[] = []): Promise<boolean> {
   if (!env.TELEGRAM_BOT_TOKEN || !env.TELEGRAM_CHAT_ID) return false;
   const chatId = env.TELEGRAM_CHAT_ID;
   return telegramCall(env, deps, 'sendPhoto', () => {
@@ -287,6 +292,7 @@ async function sendTelegramPhoto(env: LabEnv, deps: LabDeps, photo: Blob, captio
     form.append('chat_id', chatId);
     form.append('caption', caption.slice(0, 1000));
     form.append('photo', photo, 'hero.jpg');
+    if (buttons.length) form.append('reply_markup', JSON.stringify({ inline_keyboard: [buttons] }));
     return { method: 'POST', body: form };
   });
 }
@@ -325,7 +331,8 @@ export interface AppConfig {
     /** Personality ideas are plain Hebrew phrases (hidden = the phrase itself). */
     personality: { added: string[]; hidden: string[] };
   };
-  features: { story: boolean; coloring: boolean; readAloud: boolean };
+  /** hall = 🏛️ the Hall of Heroes is open to everyone (off: only the owner sees it). */
+  features: { story: boolean; coloring: boolean; readAloud: boolean; hall: boolean };
   limits: { imagesPerUserPerDay: number; requestsPerMinute: number };
   /** Credits per AI picture (0 = free) and the welcome gift of a new user. */
   credits: { perImage: number; signupGift: number };
@@ -339,7 +346,7 @@ export function defaultConfig(env: LabEnv): AppConfig {
   const empty = (): CatalogList => ({ added: [], hidden: [] });
   return {
     catalog: { animals: empty(), powers: empty(), wear: empty(), gear: empty(), personality: { added: [], hidden: [] } },
-    features: { story: true, coloring: true, readAloud: true },
+    features: { story: true, coloring: true, readAloud: true, hall: false },
     limits: { imagesPerUserPerDay: intEnv(env.MAX_IMAGES_PER_DAY, 40), requestsPerMinute: intEnv(env.MAX_REQUESTS_PER_MINUTE, 30) },
     // Gift = 5 pictures: e.g. a hero + a book of 4 pages (coloring pages are free).
     credits: { perImage: 1, signupGift: 5 },
@@ -404,6 +411,7 @@ export function sanitizeConfig(input: unknown, env: LabEnv): AppConfig {
       story: flag(features.story, base.features.story),
       coloring: flag(features.coloring, base.features.coloring),
       readAloud: flag(features.readAloud, base.features.readAloud),
+      hall: flag(features.hall, base.features.hall),
     },
     limits: {
       imagesPerUserPerDay: clampInt(limits.imagesPerUserPerDay, 0, 500, base.limits.imagesPerUserPerDay),
@@ -565,6 +573,7 @@ export function resetLabState(): void {
   creationNotices.hero.clear();
   creationNotices.story.clear();
   reportHits.clear();
+  hallSends.clear();
   errorHits.clear();
   purchaseHits.clear();
   playToken = null;
@@ -1065,7 +1074,7 @@ export const REPORT_REASONS: Record<string, string> = {
   wrong: '🤔 משהו לא בסדר בתוכן',
   other: '✏️ אחר',
 };
-const REPORT_WHAT: Record<string, string> = { hero: '🦸 ציור גיבור', story: '📖 ספר', coloring: '🖍️ דף צביעה' };
+const REPORT_WHAT: Record<string, string> = { hero: '🦸 ציור גיבור', story: '📖 ספר', coloring: '🖍️ דף צביעה', hall: '🏛️ גיבור בהיכל הגיבורים' };
 const reportHits = new Map<string, number[]>();
 
 /**
@@ -1095,17 +1104,294 @@ async function report(request: Request, env: LabEnv, deps: LabDeps): Promise<Res
   const name = cleanText(body.name, 60);
   const note = cleanText(body.note, 300);
   const page = clampInt(body.page, 0, 100, 0);
+  // A hall entry: its own picture from the hall + a "🗑️ take it out of the hall" button.
+  const hallExtras = body.what === 'hall' && !open ? await hallReportExtras(String(body.entry ?? ''), new URL(request.url).origin, env, deps) : null;
   const caption =
     `🚩 דיווח על תוכן
 ${what}${name ? `: ${name}` : ''}${page ? ` · עמוד ${page}` : ''}
 סיבה: ${reason}` +
+    `${hallExtras ? `
+${hallExtras.line}` : ''}` +
     `${note ? `
 💬 ${note}` : ''}
 👤 ${user ? `${user.name} · ${user.email}` : 'אורח/ת'}`;
-  const photo = decodeHeroPicture(body.image);
-  const sent = photo ? await sendTelegramPhoto(env, deps, photo, caption) : await sendTelegram(env, deps, caption);
+  const photo = hallExtras?.photo ?? decodeHeroPicture(body.image);
+  const buttons = hallExtras?.buttons ?? [];
+  const sent = photo
+    ? await sendTelegramPhoto(env, deps, photo, caption, buttons)
+    : await sendTelegram(env, deps, caption, buttons[0]?.text, buttons[0]?.url);
   if (user) await logActivity(env, deps, user.id, 'report', `🚩 ${what}${name ? ` · ${name}` : ''} · ${reason}`);
   return json(200, { sent });
+}
+
+/* ---------- 🏛️ Hall of Heroes (a shared hall: one hero a week per child, every entry approved by the owner) ---------- */
+
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+/**
+ * The hall's week starts on Friday at 12:00 Israel time (the owner's decision); its key = that Friday's date
+ * (YYYY-MM-DD, Israel calendar). Summer / winter time is handled by the Asia/Jerusalem time zone.
+ */
+export function hallWeek(now: number): string {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Jerusalem', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', hourCycle: 'h23', weekday: 'short' })
+      .formatToParts(new Date(now))
+      .map((p) => [p.type, p.value]),
+  );
+  let back = (WEEKDAYS.indexOf(parts.weekday) - 5 + 7) % 7;
+  if (back === 0 && Number(parts.hour) < 12) back = 7;
+  return new Date(Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day) - back)).toISOString().slice(0, 10);
+}
+
+/** What the hall shows of a hero (its own copy, made when it is sent): name, the two animals, powers, language. */
+export interface HallHero {
+  name: string;
+  animals: { id: string; emoji: string; nameHe: string; nameEn?: string }[];
+  powers: string[];
+  lang: 'he' | 'en';
+}
+
+/** Validates the hero the app sent (untrusted). null = not a hero. */
+export function cleanHallHero(raw: unknown): HallHero | null {
+  const o = asObject(raw);
+  const name = cleanText(o.name, 40);
+  const animals = asArray(o.animals)
+    .slice(0, 2)
+    .map((a) => {
+      const i = asObject(a);
+      const id = typeof i.id === 'string' && /^[a-z0-9-]{1,40}$/.test(i.id) ? i.id : 'custom';
+      const nameEn = cleanText(i.nameEn, 60);
+      return { id, emoji: cleanText(i.emoji, 16), nameHe: cleanText(i.nameHe, 30), ...(nameEn ? { nameEn } : {}) };
+    });
+  if (!name || animals.length !== 2 || animals.some((a) => !a.emoji || !a.nameHe)) return null;
+  const powers = asArray(o.powers).map((p) => cleanText(p, 40)).filter(Boolean).slice(0, 3);
+  return { name, animals, powers, lang: o.lang === 'en' ? 'en' : 'he' };
+}
+
+interface HallRow {
+  id: string;
+  user_id: string;
+  hero_id: string;
+  status: 'pending' | 'approved' | 'rejected' | 'removed';
+  hero: HallHero;
+  nickname: string;
+  emoji: string;
+  submitted_at: string;
+  picture?: string;
+}
+
+export const HALL_DECISIONS = ['approve', 'reject', 'remove'] as const;
+type HallDecision = (typeof HALL_DECISIONS)[number];
+
+/** Signature of a hall button: the entry + the time it was sent (a replaced hero's old buttons do nothing) + the decision. */
+export function hallSignature(entryId: string, submittedAt: number, decision: string, secret: string): string {
+  return createHmac('sha256', secret).update(`hall:${entryId}:${submittedAt}:${decision}`).digest('hex');
+}
+
+const hallLink = (origin: string, row: Pick<HallRow, 'id' | 'submitted_at'>, decision: HallDecision, secret: string) => {
+  const t = Date.parse(row.submitted_at);
+  return `${origin}/api/lab?action=hall-review&entry=${row.id}&t=${t}&d=${decision}&sig=${hallSignature(row.id, t, decision, secret)}`;
+};
+
+const hallPictureUrl = (row: Pick<HallRow, 'id' | 'submitted_at'>) => `/api/lab?action=hall-picture&id=${row.id}&v=${Date.parse(row.submitted_at)}`;
+const hallAnimals = (hero: HallHero) => hero.animals.map((a) => `${a.emoji} ${a.nameHe}`).join(' + ');
+
+/** Sends to the hall per user (memory of one server instance): at most 6 an hour. */
+const hallSends = new Map<string, number[]>();
+
+/** The child's hall this week: approved entries in a random order (no user ids) + their own entry, if any. */
+async function hall(request: Request, env: LabEnv, deps: LabDeps): Promise<Response> {
+  const user = await sessionUser(request, env, deps);
+  if (!user) return json(401, { error: 'sign in first' });
+  if (!(await isApproved(user, env, deps))) return json(403, { error: 'waiting for approval' });
+  const week = hallWeek(deps.now());
+  const fields = 'id,user_id,hero_id,status,hero,nickname,emoji,submitted_at';
+  const [listRes, mineRes] = await Promise.all([
+    rest(env, deps, `hall_entries?week=eq.${week}&status=eq.approved&select=${fields}&order=submitted_at.desc&limit=300`),
+    rest(env, deps, `hall_entries?week=eq.${week}&user_id=eq.${encodeURIComponent(user.id)}&select=${fields}&limit=1`),
+  ]);
+  if (!listRes.ok || !mineRes.ok) return json(503, { error: 'the hall is not ready' });
+  const rows = (await listRes.json()) as HallRow[];
+  const mine = ((await mineRes.json()) as HallRow[])[0];
+  // A fresh random order every visit: no hero is always first.
+  const order = rows.map((row) => ({ row, key: Math.random() })).sort((a, b) => a.key - b.key);
+  return json(200, {
+    week,
+    entries: order.map(({ row }) => ({
+      id: row.id,
+      hero: row.hero,
+      nickname: row.nickname,
+      emoji: row.emoji,
+      picture: hallPictureUrl(row),
+      mine: row.user_id === user.id,
+    })),
+    mine: mine ? { id: mine.id, heroId: mine.hero_id, status: mine.status, hero: mine.hero, picture: mine.status === 'approved' ? hallPictureUrl(mine) : null } : null,
+  });
+}
+
+/** An approved entry's picture (an <img> can't send the session, and the id is a random UUID). Cached by the CDN. */
+async function hallPicture(request: Request, env: LabEnv, deps: LabDeps): Promise<Response> {
+  const id = uuidParam(new URL(request.url), 'id');
+  if (!id || !authReady(env)) return json(404, { error: 'not found' });
+  const res = await rest(env, deps, `hall_entries?id=eq.${id}&status=eq.approved&select=picture`);
+  const row = res.ok ? ((await res.json()) as { picture: string }[])[0] : undefined;
+  const photo = decodeHeroPicture(row?.picture);
+  if (!photo) return json(404, { error: 'not found' });
+  return new Response(await photo.arrayBuffer(), {
+    status: 200,
+    // The address changes with every new picture (&v=), so it may be kept for long.
+    headers: { 'Content-Type': photo.type, 'Cache-Control': 'public, max-age=86400, s-maxage=604800' },
+  });
+}
+
+/**
+ * 🏛️ Show a hero in the hall this week (it replaces the child's earlier one – one hero a week). It waits for the
+ * owner: a Telegram photo with ✅ / ❌ buttons. The owner's own hero is shown at once. A hero the owner took out
+ * (🗑️ after a report) can't be sent again this week.
+ */
+async function hallSubmit(request: Request, env: LabEnv, deps: LabDeps): Promise<Response> {
+  const user = await sessionUser(request, env, deps);
+  if (!user) return json(401, { error: 'sign in first' });
+  const profile = await loadProfile(user.id, env, deps);
+  if (!profile?.approved || profile.blocked) return json(403, { error: 'waiting for approval' });
+  const now = deps.now();
+  const recent = (hallSends.get(user.id) ?? []).filter((t) => now - t < 60 * 60_000);
+  if (recent.length >= 6) return json(429, { error: 'too many' });
+
+  const raw = await request.text();
+  if (raw.length > 2_500_000) return json(413, { error: 'too large' });
+  let body: Record<string, unknown>;
+  try {
+    body = asObject(JSON.parse(raw));
+  } catch {
+    return json(400, { error: 'invalid JSON' });
+  }
+  const heroId = typeof body.heroId === 'string' && /^[A-Za-z0-9_-]{1,80}$/.test(body.heroId) ? body.heroId : '';
+  const hero = cleanHallHero(body.hero);
+  if (!heroId || !hero) return json(400, { error: 'hero' });
+  const nickname = cleanText(body.nickname, 16);
+  if (!nickname) return json(409, { error: 'nickname' });
+  const photo = decodeHeroPicture(body.image);
+  if (!photo) return json(400, { error: 'picture' });
+
+  const week = hallWeek(now);
+  const mineRes = await rest(env, deps, `hall_entries?week=eq.${week}&user_id=eq.${encodeURIComponent(user.id)}&select=status&limit=1`);
+  if (!mineRes.ok) return json(503, { error: 'the hall is not ready' });
+  if (((await mineRes.json()) as { status: string }[])[0]?.status === 'removed') return json(403, { error: 'removed' });
+  hallSends.set(user.id, [...recent, now]);
+
+  const owner = isAdminUser(user, env);
+  const status = owner ? 'approved' : 'pending';
+  const res = await rest(env, deps, 'hall_entries?on_conflict=week,user_id', {
+    method: 'POST',
+    headers: { Prefer: 'resolution=merge-duplicates,return=representation' },
+    body: JSON.stringify({
+      week,
+      user_id: user.id,
+      hero_id: heroId,
+      status,
+      hero,
+      picture: body.image,
+      nickname,
+      emoji: cleanText(body.emoji, 16),
+      submitted_at: new Date(now).toISOString(),
+      reviewed_at: owner ? new Date(now).toISOString() : null,
+      duels: 0,
+      wins: 0,
+    }),
+  });
+  const row = res.ok ? ((await res.json()) as HallRow[])[0] : undefined;
+  if (!row) return json(503, { error: 'the hall is not ready' });
+
+  if (!owner && env.APPROVE_SECRET) {
+    const origin = new URL(request.url).origin;
+    await sendTelegramPhoto(
+      env,
+      deps,
+      photo,
+      `🏛️ גיבור חדש מחכה להיכל\n🦸 ${hero.name}\n${hallAnimals(hero)}\n🧑‍🔬 כינוי: ${cleanText(body.emoji, 16)} ${nickname}\n👤 ${user.name} · ${user.email}`,
+      [
+        { text: '✅ לאשר', url: hallLink(origin, row, 'approve', env.APPROVE_SECRET) },
+        { text: '❌ לדחות', url: hallLink(origin, row, 'reject', env.APPROVE_SECRET) },
+      ],
+    );
+  }
+  await logActivity(env, deps, user.id, 'hall', `🏛️ שלח/ה להיכל: ${hero.name}`);
+  return json(200, { id: row.id, status });
+}
+
+const HALL_DONE: Record<HallDecision, { title: string; text: (name: string) => string; to: HallRow['status']; from: string }> = {
+  approve: { title: '✅ אושר!', text: (n) => `${n} מוצג עכשיו בהיכל הגיבורים.`, to: 'approved', from: 'eq.pending' },
+  reject: { title: '❌ נדחה', text: (n) => `${n} לא ייכנס להיכל. הילד/ה יכולים לשלוח גיבור אחר.`, to: 'rejected', from: 'eq.pending' },
+  remove: { title: '🗑️ הוצא מההיכל', text: (n) => `${n} כבר לא מוצג בהיכל, ולא יוכל להישלח שוב השבוע.`, to: 'removed', from: 'in.(pending,approved)' },
+};
+const HALL_STATUS_HE: Record<string, string> = { pending: 'מחכה לאישור', approved: 'מוצג בהיכל', rejected: 'נדחה', removed: 'הוצא מההיכל' };
+
+/** The owner's Telegram buttons on a hall entry (signed; one atomic step – a second tap changes nothing). */
+async function hallReview(request: Request, env: LabEnv, deps: LabDeps): Promise<Response> {
+  const url = new URL(request.url);
+  const entry = uuidParam(url, 'entry');
+  const t = Number(url.searchParams.get('t'));
+  const decision = url.searchParams.get('d') as HallDecision;
+  const sig = url.searchParams.get('sig') ?? '';
+  const valid =
+    entry &&
+    env.APPROVE_SECRET &&
+    authReady(env) &&
+    HALL_DECISIONS.includes(decision) &&
+    Number.isFinite(t) &&
+    safeEqual(sig, hallSignature(entry, t, decision, env.APPROVE_SECRET));
+  if (!valid) return html(403, '⛔ קישור לא תקין', 'אפשר לאשר גיבורים להיכל רק מהכפתור בהודעת הטלגרם.');
+  const done = HALL_DONE[decision];
+  const when = new Date(t).toISOString();
+  const res = await rest(env, deps, `hall_entries?id=eq.${entry}&submitted_at=eq.${encodeURIComponent(when)}&status=${done.from}&select=id,user_id,hero`, {
+    method: 'PATCH',
+    headers: { Prefer: 'return=representation' },
+    body: JSON.stringify({ status: done.to, reviewed_at: new Date(deps.now()).toISOString() }),
+  });
+  if (!res.ok) return html(500, '😕 משהו השתבש', 'נסו ללחוץ שוב בעוד רגע.');
+  const row = ((await res.json()) as Pick<HallRow, 'id' | 'user_id' | 'hero'>[])[0];
+  if (row) {
+    await logActivity(env, deps, row.user_id, 'hall', `🏛️ ${done.title} · ${row.hero?.name ?? ''}`);
+    return html(200, done.title, done.text(row.hero?.name || 'הגיבור'));
+  }
+  // Nothing changed: already decided, or the child has sent another hero since.
+  const now = await rest(env, deps, `hall_entries?id=eq.${entry}&select=status,submitted_at,hero`);
+  const current = now.ok ? ((await now.json()) as Pick<HallRow, 'status' | 'submitted_at' | 'hero'>[])[0] : undefined;
+  if (!current) return html(200, '🤔 לא נמצא', 'הגיבור כבר לא בהיכל (אולי השבוע נגמר או שהחשבון נמחק).');
+  if (Date.parse(current.submitted_at) !== t) return html(200, '🔄 הוחלף', 'הילד/ה שלחו גיבור אחר מאז – הוא יגיע אליך בהודעה משלו.');
+  return html(200, '✔️ כבר טופל', `${current.hero?.name ?? 'הגיבור'}: ${HALL_STATUS_HE[current.status] ?? current.status}.`);
+}
+
+/** A blocked user leaves the hall (best effort – the hall only shows approved entries anyway). */
+async function removeFromHall(userId: string, env: LabEnv, deps: LabDeps): Promise<void> {
+  try {
+    await rest(env, deps, `hall_entries?user_id=eq.${encodeURIComponent(userId)}&status=in.(pending,approved)`, {
+      method: 'PATCH',
+      headers: { Prefer: 'return=minimal' },
+      body: JSON.stringify({ status: 'removed', reviewed_at: new Date(deps.now()).toISOString() }),
+    });
+  } catch {
+    // the table may not be there yet
+  }
+}
+
+/** A reported hall entry: its own picture + a "🗑️ take it out" button for the owner. null = not a hall entry. */
+async function hallReportExtras(
+  entryId: string,
+  origin: string,
+  env: LabEnv,
+  deps: LabDeps,
+): Promise<{ photo: Blob | null; buttons: { text: string; url: string }[]; line: string } | null> {
+  if (!UUID.test(entryId) || !env.APPROVE_SECRET) return null;
+  const res = await rest(env, deps, `hall_entries?id=eq.${entryId}&select=id,submitted_at,picture,nickname,emoji,hero,status`);
+  const row = res.ok ? ((await res.json()) as HallRow[])[0] : undefined;
+  if (!row) return null;
+  return {
+    photo: decodeHeroPicture(row.picture),
+    buttons: row.status === 'removed' ? [] : [{ text: '🗑️ להוציא מההיכל', url: hallLink(origin, row, 'remove', env.APPROVE_SECRET) }],
+    line: `🧑‍🔬 של: ${row.emoji} ${row.nickname} · ${hallAnimals(row.hero)}`,
+  };
 }
 
 /* ---------- 🛒 credit purchases (Google Play Billing) ---------- */
@@ -1602,6 +1888,7 @@ async function adminAction(action: string, request: Request, env: LabEnv, deps: 
     if (user === admin.id) return json(400, { error: 'the owner always has access' });
     if (!(await updateProfile(user, { approved: input.approved, blocked: !input.approved }, env, deps))) return json(502, { error: 'could not save' });
     approvedCache.delete(user);
+    if (!input.approved) await removeFromHall(user, env, deps);
     await logActivity(env, deps, user, input.approved ? 'approved' : 'blocked', 'דף הניהול');
     return json(200, { ok: true });
   }
@@ -1651,6 +1938,10 @@ export async function handleLab(request: Request, env: LabEnv, deps: LabDeps = {
     if (request.method === 'POST' && action === 'purchase') return await purchase(request, env, deps);
     if (request.method === 'POST' && action === 'funnel') return await funnel(request, env, deps);
     if (request.method === 'POST' && action === 'kept-done') return await keptDone(request, env, deps);
+    if (request.method === 'GET' && action === 'hall') return await hall(request, env, deps);
+    if (request.method === 'GET' && action === 'hall-picture') return await hallPicture(request, env, deps);
+    if (request.method === 'POST' && action === 'hall-submit') return await hallSubmit(request, env, deps);
+    if (request.method === 'GET' && action === 'hall-review') return await hallReview(request, env, deps);
     if (action.startsWith('admin-')) return await adminAction(action, request, env, deps);
     return json(404, { error: 'unknown action' });
   } catch {

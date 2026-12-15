@@ -2,7 +2,7 @@ import { createVerify, generateKeyPairSync } from 'node:crypto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CREDIT_PACKS as APP_PACKS } from '../../src/data/creditPacks.ts';
 import { COLORING_PAGE_ANCHOR } from '../../src/data/coloringAnchor.ts';
-import { allowedModels, approveSignature, cleanSource, COLORING_ANCHOR, CREDIT_PACKS, creditSignature, escapeHtml, funnelCounts, handleLab, isImageRequest, paidLine, playServiceAccount, isGoogleAccountProblem, resetLabState, sanitizeConfig, sourceCounts, type LabDeps, type LabEnv } from '../lab.ts';
+import { allowedModels, approveSignature, cleanHallHero, cleanSource, hallSignature, hallWeek, COLORING_ANCHOR, CREDIT_PACKS, creditSignature, escapeHtml, funnelCounts, handleLab, isImageRequest, paidLine, playServiceAccount, isGoogleAccountProblem, resetLabState, sanitizeConfig, sourceCounts, type LabDeps, type LabEnv } from '../lab.ts';
 
 const ENV: LabEnv = {
   GEMINI_API_KEY: 'gemini-secret',
@@ -24,7 +24,7 @@ interface FakeDb {
   telegram: { text: string; url: string; urls: string[]; chat?: string }[];
   google: string[];
   activity: { user_id: string; kind: string; detail: string | null; created_at?: string }[];
-  photos: { caption: string; type: string; size: number }[];
+  photos: { caption: string; type: string; size: number; buttons?: { text: string; url: string }[] }[];
   config: unknown;
   /** Make the next calls fail: Google returns 503 / the database is down. */
   failGoogle?: 'error' | 'db';
@@ -41,6 +41,25 @@ interface FakeDb {
   telegramTries?: number;
   /** kept_pictures rows by "<user>|<key>"; undefined = the table is not there yet (404). */
   kept?: Record<string, { status: string; response: string | null; created_at: string }>;
+  /** 🏛️ hall_entries rows; undefined = the table is not there yet (404). */
+  hall?: ({ id?: string; status?: string } & Record<string, unknown>)[];
+}
+
+/** PostgREST-like filters of a URL (col=eq.x / col=in.(a,b)) applied to a row. */
+function matchesFilters(url: string, row: Record<string, unknown>): boolean {
+  const query = new URL(url).searchParams;
+  for (const [col, raw] of query) {
+    if (['select', 'order', 'limit', 'on_conflict'].includes(col)) continue;
+    const value = row[col];
+    if (raw.startsWith('eq.')) {
+      const want = raw.slice(3);
+      const same = col.endsWith('_at') ? Date.parse(String(value)) === Date.parse(want) : String(value) === want;
+      if (!same) return false;
+    } else if (raw.startsWith('in.(')) {
+      if (!raw.slice(4, -1).split(',').includes(String(value))) return false;
+    }
+  }
+  return true;
 }
 
 /** Fake Supabase + Telegram + Google behind one fetch. */
@@ -147,7 +166,9 @@ function fakeServices(db: FakeDb) {
       const form = init?.body as FormData;
       expect(form.get('chat_id')).toBe('123');
       const photo = form.get('photo') as File;
-      db.photos.push({ caption: String(form.get('caption')), type: photo.type, size: photo.size });
+      const markup = form.get('reply_markup');
+      const buttons = markup ? ((JSON.parse(String(markup)).inline_keyboard[0] ?? []) as { text: string; url: string }[]) : [];
+      db.photos.push({ caption: String(form.get('caption')), type: photo.type, size: photo.size, buttons });
       return Response.json({ ok: true });
     }
     if (url === 'https://oauth2.googleapis.com/token') {
@@ -209,6 +230,23 @@ function fakeServices(db: FakeDb) {
       }
       const row = db.kept[`${uid}|${key}`];
       return Response.json(row ? [row] : []);
+    }
+    if (url.startsWith('https://db.test/rest/v1/hall_entries')) {
+      expect(headers.apikey).toBe('service-secret');
+      if (!db.hall) return new Response('{"message":"relation does not exist"}', { status: 404 });
+      if (init?.method === 'POST') {
+        const row = JSON.parse(init.body as string) as Record<string, unknown>;
+        const old = db.hall.find((r) => r.week === row.week && r.user_id === row.user_id);
+        if (old) Object.assign(old, row);
+        else db.hall.push({ id: `0000000${db.hall.length + 1}-0000-4000-8000-000000000000`.slice(-36), ...row });
+        return Response.json([old ?? db.hall.at(-1)], { status: 201 });
+      }
+      const rows = db.hall.filter((r) => matchesFilters(url, r));
+      if (init?.method === 'PATCH') {
+        rows.forEach((r) => Object.assign(r, JSON.parse(init.body as string)));
+        return headers.Prefer?.includes('return=representation') ? Response.json(rows) : new Response(null, { status: 204 });
+      }
+      return Response.json(rows);
     }
     throw new Error(`unexpected fetch ${url}`);
   });
@@ -455,7 +493,7 @@ describe('lab server – config and the owner’s admin page', () => {
   it('serves the config to everyone and tells only the owner that they are the admin', async () => {
     const anon: Json = await (await call('/api/lab?action=config')).json();
     expect(anon.admin).toBe(false);
-    expect(anon.config.features).toEqual({ story: true, coloring: true, readAloud: true });
+    expect(anon.config.features).toEqual({ story: true, coloring: true, readAloud: true, hall: false });
     expect(anon.config.limits.imagesPerUserPerDay).toBe(2); // MAX_IMAGES_PER_DAY
     expect(((await (await call('/api/lab?action=config', 'kid-token')).json()) as Json).admin).toBe(false);
     expect(((await (await call('/api/lab?action=config', 'owner-token')).json()) as Json).admin).toBe(true); // email case does not matter
@@ -505,7 +543,7 @@ describe('lab server – config and the owner’s admin page', () => {
 
   it('sanitizeConfig fills defaults for anything missing or wrong', () => {
     const c = sanitizeConfig({ features: { story: 'yes', coloring: false }, catalog: { personality: { added: ['שמח 😀', 'שמח 😀', 42] } } }, ENV);
-    expect(c.features).toEqual({ story: true, coloring: false, readAloud: true });
+    expect(c.features).toEqual({ story: true, coloring: false, readAloud: true, hall: false });
     expect(c.catalog.personality.added).toEqual(['שמח 😀']);
     expect(c.catalog.gear).toEqual({ added: [], hidden: [] });
   });
@@ -1124,5 +1162,180 @@ describe('lab server – kept pictures (paid once, even if the app closed while 
     );
     expect(done.status).toBe(200);
     expect(Object.keys(db.kept!)).toEqual(['kid-1|job-9999-0']);
+  });
+});
+
+describe('🏛️ Hall of Heroes', () => {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  type Json = any;
+  const JPEG = 'data:image/jpeg;base64,/9j/4AAQSkZJRg==';
+  const hero = {
+    name: 'קיקי',
+    animals: [
+      { id: 'parrot', emoji: '🦜', nameHe: 'תוכי', nameEn: 'parrot' },
+      { id: 'deer', emoji: '🦌', nameHe: 'צבי', nameEn: 'deer' },
+    ],
+    powers: ['עף מהר', 'חזק', 'מצחיק', 'רביעי נוסף'],
+    lang: 'he',
+  };
+  const submit = (token: string, body: Record<string, unknown> = {}) =>
+    handleLab(
+      req('/api/lab?action=hall-submit', { method: 'POST', token, body: JSON.stringify({ heroId: 'hero-1', hero, nickname: 'ד״ר נמר', emoji: '🐯', image: JPEG, ...body }) }),
+      ENV,
+      deps,
+    );
+  const hallOf = (token: string) => handleLab(req('/api/lab?action=hall', { token }), ENV, deps);
+  const tap = (url: string) => handleLab(new Request(url.replace(/^https?:\/\/[^/]+/, 'https://lab.test')), ENV, deps);
+
+  beforeEach(() => {
+    db.hall = [];
+    db.profiles['kid-1'].approved = true;
+    db.profiles['owner-1'].approved = true;
+    db.users['kid2-token'] = { id: 'kid-2', email: 'kid2@test.com', name: 'Dan' };
+    db.profiles['kid-2'] = { approved: true, notified_at: null, email: 'kid2@test.com', name: 'Dan', credits: 5 };
+  });
+
+  it('the week starts on Friday at 12:00 Israel time (winter and summer)', () => {
+    expect(hallWeek(Date.parse('2026-12-18T09:59:00Z'))).toBe('2026-12-11'); // Friday 11:59 in Israel (UTC+2)
+    expect(hallWeek(Date.parse('2026-12-18T10:00:00Z'))).toBe('2026-12-18'); // Friday 12:00
+    expect(hallWeek(Date.parse('2026-12-24T21:00:00Z'))).toBe('2026-12-18'); // Thursday night
+    expect(hallWeek(Date.parse('2026-07-03T08:59:00Z'))).toBe('2026-06-26'); // summer (UTC+3): Friday 11:59
+    expect(hallWeek(Date.parse('2026-07-03T09:00:00Z'))).toBe('2026-07-03');
+  });
+
+  it('cleanHallHero: two animals and a name are a must; at most 3 powers; odd ids become "custom"', () => {
+    const clean = cleanHallHero({ ...hero, animals: [{ ...hero.animals[0], id: 'Bad Id!' }, hero.animals[1]] });
+    expect(clean?.powers).toEqual(['עף מהר', 'חזק', 'מצחיק']);
+    expect(clean?.animals[0].id).toBe('custom');
+    expect(cleanHallHero({ ...hero, name: '' })).toBeNull();
+    expect(cleanHallHero({ ...hero, animals: [hero.animals[0]] })).toBeNull();
+  });
+
+  it('a child’s hero waits for the owner: a Telegram photo with ✅ / ❌; nobody sees it before approval', async () => {
+    const res = await submit('kid-token');
+    expect(await res.json()).toMatchObject({ status: 'pending' });
+    expect(db.hall).toHaveLength(1);
+    expect(db.hall![0]).toMatchObject({ status: 'pending', nickname: 'ד״ר נמר', emoji: '🐯', hero_id: 'hero-1', picture: JPEG });
+    expect(db.photos).toHaveLength(1);
+    expect(db.photos[0].caption).toContain('קיקי');
+    expect(db.photos[0].caption).toContain('kid@test.com');
+    expect(db.photos[0].buttons?.map((b) => b.text)).toEqual(['✅ לאשר', '❌ לדחות']);
+
+    const other = await ((await hallOf('kid2-token')).json() as Promise<Json>);
+    expect(other.entries).toEqual([]);
+    const mine = await ((await hallOf('kid-token')).json() as Promise<Json>);
+    expect(mine.mine).toMatchObject({ heroId: 'hero-1', status: 'pending', picture: null });
+  });
+
+  it('✅ approve: shown to everyone (nickname + emoji, never the user id); a second tap changes nothing', async () => {
+    await submit('kid-token');
+    const approve = db.photos[0].buttons![0].url;
+    expect((await tap(approve)).status).toBe(200);
+    expect(db.hall![0].status).toBe('approved');
+    const second = await tap(approve);
+    expect(await second.text()).toContain('כבר טופל');
+
+    const seen = await ((await hallOf('kid2-token')).json() as Promise<Json>);
+    expect(seen.entries).toHaveLength(1);
+    expect(seen.entries[0]).toMatchObject({ nickname: 'ד״ר נמר', emoji: '🐯', mine: false, hero: { name: 'קיקי' } });
+    expect(JSON.stringify(seen)).not.toContain('kid-1');
+    expect(seen.entries[0].picture).toMatch(/^\/api\/lab\?action=hall-picture&id=[0-9a-f-]+&v=\d+$/);
+    const own = await ((await hallOf('kid-token')).json() as Promise<Json>);
+    expect(own.entries[0].mine).toBe(true);
+
+    // The picture is served (public, cached)
+    const picture = await handleLab(req(seen.entries[0].picture), ENV, deps);
+    expect(picture.status).toBe(200);
+    expect(picture.headers.get('Content-Type')).toBe('image/jpeg');
+    expect(picture.headers.get('Cache-Control')).toContain('public');
+  });
+
+  it('❌ reject: stays hidden, and another hero may be sent', async () => {
+    await submit('kid-token');
+    await tap(db.photos[0].buttons![1].url);
+    expect(db.hall![0].status).toBe('rejected');
+    const picture = await handleLab(req(`/api/lab?action=hall-picture&id=${db.hall![0].id}&v=1`), ENV, deps);
+    expect(picture.status).toBe(404);
+    expect(await (await submit('kid-token', { heroId: 'hero-2' })).json()).toMatchObject({ status: 'pending' });
+    expect(db.hall).toHaveLength(1);
+    expect(db.hall![0]).toMatchObject({ hero_id: 'hero-2', status: 'pending' });
+  });
+
+  it('a new hero replaces the old one: the old message’s buttons no longer work', async () => {
+    await submit('kid-token');
+    const oldApprove = db.photos[0].buttons![0].url;
+    deps.now = () => 1_000_000 + 60_000;
+    await submit('kid-token', { heroId: 'hero-2' });
+    expect(await (await tap(oldApprove)).text()).toContain('הוחלף');
+    expect(db.hall![0].status).toBe('pending');
+    await tap(db.photos[1].buttons![0].url);
+    expect(db.hall![0]).toMatchObject({ hero_id: 'hero-2', status: 'approved' });
+  });
+
+  it('a forged or changed button is refused', async () => {
+    await submit('kid-token');
+    const approve = db.photos[0].buttons![0].url;
+    expect((await tap(approve.replace('d=approve', 'd=remove'))).status).toBe(403);
+    const t = Date.parse(String(db.hall![0].submitted_at));
+    expect(hallSignature(String(db.hall![0].id), t, 'approve', 'wrong-secret')).not.toBe(new URL(approve).searchParams.get('sig'));
+    expect(db.hall![0].status).toBe('pending');
+  });
+
+  it('the owner’s own hero is shown at once (no Telegram)', async () => {
+    expect(await (await submit('owner-token')).json()).toMatchObject({ status: 'approved' });
+    expect(db.photos).toHaveLength(0);
+  });
+
+  it('a nickname and a real picture are a must; signed-out / waiting users can’t send or look', async () => {
+    expect((await submit('kid-token', { nickname: '  ' })).status).toBe(409);
+    expect((await submit('kid-token', { image: 'data:image/svg+xml;base64,PHN2Zz4=' })).status).toBe(400);
+    expect((await handleLab(req('/api/lab?action=hall'), ENV, deps)).status).toBe(401);
+    db.profiles['kid-1'].approved = false;
+    resetLabState();
+    expect((await submit('kid-token')).status).toBe(403);
+    expect((await hallOf('kid-token')).status).toBe(403);
+    expect(db.hall).toHaveLength(0);
+  });
+
+  it('🚩 a report on a hall hero: its picture from the hall + "🗑️ take it out"; then it can’t come back this week', async () => {
+    await submit('kid-token');
+    await tap(db.photos[0].buttons![0].url);
+    const id = String(db.hall![0].id);
+    await handleLab(
+      req('/api/lab?action=report', { method: 'POST', token: 'kid2-token', body: JSON.stringify({ what: 'hall', name: 'קיקי', entry: id, reason: 'scary' }) }),
+      ENV,
+      deps,
+    );
+    const report = db.photos.at(-1)!;
+    expect(report.caption).toContain('היכל');
+    expect(report.caption).toContain('ד״ר נמר');
+    expect(report.buttons?.[0].text).toBe('🗑️ להוציא מההיכל');
+    await tap(report.buttons![0].url);
+    expect(db.hall![0].status).toBe('removed');
+    expect((await ((await hallOf('kid2-token')).json() as Promise<Json>)).entries).toEqual([]);
+    expect((await submit('kid-token', { heroId: 'hero-3' })).status).toBe(403);
+  });
+
+  it('blocking a user on the admin page takes their hero out of the hall', async () => {
+    const uid = '33333333-3333-4333-8333-333333333333';
+    db.users['kid3-token'] = { id: uid, email: 'kid3@test.com', name: 'Gal' };
+    db.profiles[uid] = { approved: true, notified_at: null, email: 'kid3@test.com', name: 'Gal', credits: 5 };
+    await submit('kid3-token');
+    await tap(db.photos[0].buttons![0].url);
+    expect(db.hall![0].status).toBe('approved');
+    await handleLab(req('/api/lab?action=admin-access', { method: 'POST', token: 'owner-token', body: JSON.stringify({ user: uid, approved: false }) }), ENV, deps);
+    expect(db.hall![0].status).toBe('removed');
+    expect((await ((await hallOf('kid-token')).json() as Promise<Json>)).entries).toEqual([]);
+  });
+
+  it('the hall is closed by default on the admin page (only the owner sees it) and the switch is kept', () => {
+    expect(sanitizeConfig({}, ENV).features.hall).toBe(false);
+    expect(sanitizeConfig({ features: { hall: true } }, ENV).features.hall).toBe(true);
+  });
+
+  it('no hall table yet → a calm "not ready", never a crash', async () => {
+    db.hall = undefined;
+    expect((await hallOf('kid-token')).status).toBe(503);
+    expect((await submit('kid-token')).status).toBe(503);
   });
 });

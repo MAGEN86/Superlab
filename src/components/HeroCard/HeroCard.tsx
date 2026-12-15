@@ -1,19 +1,17 @@
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { useEffect, useState } from 'react';
-import { Pencil, RefreshCw } from 'lucide-react';
 import { OUTFIT, POWERS } from '../../data/options';
 import { useAppConfig, useCredits } from '../../hooks/useAppConfig';
 import { FIRST_BOOK_PAGES, markStoryInviteSeen, storyInviteDue } from '../../services/storyNudge';
 import { downloadHeroImage } from '../../services/download';
 import type { Hero } from '../../types/hero';
 import { Button3D } from '../ui/Button3D';
-import { CreditCost } from '../ui/CreditCost';
 import { priceOf } from '../../services/appConfig';
 import { playSound } from '../../services/sound';
-import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { Confetti } from '../ui/Confetti';
 import { DownloadButton } from '../ui/DownloadButton';
 import { ReportButton } from '../ui/ReportButton';
+import { canShowInHall } from '../../services/hall';
 import { ShareButton } from '../ui/ShareButton';
 import { heroSharePack } from '../../services/share';
 import { HoloCard } from './HoloCard';
@@ -26,14 +24,9 @@ export type HeroActivity = 'story' | 'color' | 'puzzle' | 'maze';
 interface HeroCardProps {
   hero: Hero;
   onActivity: (activity: HeroActivity) => void;
-  /** 'replace' = new picture instead of the old one, 'copy' = keep the old hero and add a new one. */
-  onRegenerate: (mode: KeepMode) => void;
-  onEdit: (mode: KeepMode) => void;
-  /** Local development only: replay the new-hero intro movie on this hero (no AI, no cost). */
-  onPreviewIntro?: () => void;
+  /** 🏛️ Show this hero in the Hall of Heroes (only when the hall is open and the hero has a real picture). */
+  onShowInHall?: () => void;
 }
-
-export type KeepMode = 'replace' | 'copy';
 
 const emojiOf = (label: string, list: readonly { labelHe: string; emoji: string }[], fallback: string) =>
   list.find((o) => o.labelHe === label)?.emoji ?? fallback;
@@ -49,13 +42,12 @@ const ACTIVITIES: readonly { id: HeroActivity; emoji: string; cls: string }[] = 
  * Hero reveal: the Hebrew name on top (never over the picture), a huge picture, then what to do next.
  * Heroes are saved automatically.
  */
-export function HeroCard({ hero, onActivity, onRegenerate, onEdit, onPreviewIntro }: HeroCardProps) {
+export function HeroCard({ hero, onActivity, onShowInHall }: HeroCardProps) {
   const t = useT();
   const lang = useLang();
   const { features } = useAppConfig();
   const activities = ACTIVITIES.filter((a) => (a.id === 'story' ? features.story : a.id === 'color' ? features.coloring : true));
   const reduceMotion = useReducedMotion();
-  const [ask, setAsk] = useState<'redraw' | 'edit' | null>(null);
   const [a, b] = hero.animals;
   // 📖 פרופסור ינשופי invites a new user to a first book – once ever (credits may arrive a moment after the card).
   const credits = useCredits();
@@ -171,25 +163,28 @@ export function HeroCard({ hero, onActivity, onRegenerate, onEdit, onPreviewIntr
             </motion.button>
           ))}
         </div>
+        {/* Phones: "🏛️ show in the hall" alone on the first row (full width), then share + download, then report. */}
         <div className="flex flex-wrap justify-center gap-2">
-          <ShareButton label={t('card.share')} getPack={() => heroSharePack(hero)} variant="green" className="text-base" />
-          <DownloadButton label={t('card.downloadPicture')} onDownload={() => downloadHeroImage(hero)} className="text-base" />
-          <Button3D variant="white" onClick={() => setAsk('redraw')} className="text-base">
-            <RefreshCw className="size-6" aria-hidden />
-            {t('card.redraw')}
-            <CreditCost pictures={1} />
-          </Button3D>
-          <Button3D variant="white" onClick={() => setAsk('edit')} className="text-base">
-            <Pencil className="size-6" aria-hidden />
-            {t('card.edit')}
-          </Button3D>
-          <ReportButton getReport={() => ({ what: 'hero', name: hero.name, image: hero.imageUrl })} />
-          {onPreviewIntro && (
-            // Developer tool – never on the published site, so not translated.
-            <Button3D variant="white" onClick={onPreviewIntro} className="border-dashed text-base">
-              🎬 פתיח (בדיקה מקומית)
+          {/* Phones: share + download share one row, half and half (bigger screens: one row of buttons as before). */}
+          <div className="grid w-full grid-cols-2 gap-2 sm:contents">
+            <ShareButton label={t('card.share')} getPack={() => heroSharePack(hero)} variant="green" className="text-base whitespace-nowrap max-sm:w-full max-sm:px-2 max-sm:text-[0.95rem]" />
+            <DownloadButton label={t('card.downloadPicture')} onDownload={() => downloadHeroImage(hero)} className="text-base whitespace-nowrap max-sm:w-full max-sm:px-2 max-sm:text-[0.95rem]" />
+          </div>
+          {onShowInHall && canShowInHall(hero) && (
+            // The hall's look (like its home door): royal red with a gold frame and a crown.
+            <Button3D
+              variant="pink"
+              onClick={onShowInHall}
+              className="border-amber-300! bg-gradient-to-br from-rose-500 via-red-600 to-rose-800 text-base text-amber-50 ring-2 ring-lab-ink [text-shadow:0_2px_0_#1e1b4b] max-sm:order-first max-sm:w-full max-sm:text-lg"
+            >
+              <span aria-hidden>👑</span>
+              {t('card.showInHall')}
+              <span aria-hidden>🏛️</span>
             </Button3D>
           )}
+          <div className="flex justify-center max-sm:basis-full">
+            <ReportButton getReport={() => ({ what: 'hero', name: hero.name, image: hero.imageUrl })} />
+          </div>
         </div>
       </section>
 
@@ -218,44 +213,6 @@ export function HeroCard({ hero, onActivity, onRegenerate, onEdit, onPreviewIntr
           <StarRating emoji="😂" label={t('card.humor')} value={hero.stats.humor} />
         </div>
       </section>
-      <AnimatePresence>
-        {ask === 'redraw' && (
-          <ConfirmDialog
-            emoji="🎨"
-            title={t('card.redrawTitle')}
-            text={t('card.redrawText', { name: hero.name })}
-            onCancel={() => setAsk(null)}
-            options={[
-              { label: t('card.redrawCopy'), variant: 'green', onClick: () => {
-                  setAsk(null);
-                  onRegenerate('copy');
-                } },
-              { label: t('card.redrawReplace'), variant: 'orange', onClick: () => {
-                  setAsk(null);
-                  onRegenerate('replace');
-                } },
-            ]}
-          />
-        )}
-        {ask === 'edit' && (
-          <ConfirmDialog
-            emoji="✏️"
-            title={t('card.editTitle')}
-            text={t('card.editText', { name: hero.name })}
-            onCancel={() => setAsk(null)}
-            options={[
-              { label: t('card.editCopy'), variant: 'green', onClick: () => {
-                  setAsk(null);
-                  onEdit('copy');
-                } },
-              { label: t('card.editReplace'), variant: 'orange', onClick: () => {
-                  setAsk(null);
-                  onEdit('replace');
-                } },
-            ]}
-          />
-        )}
-      </AnimatePresence>
     </article>
   );
 }

@@ -1,6 +1,7 @@
 import { motion, useReducedMotion, type Variants } from 'framer-motion';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useT } from '../hooks/useLang';
+import { hallSnapshot, subscribeHall } from '../services/hall';
 import { playSound } from '../services/sound';
 import { loadStories, subscribeLocalData } from '../services/storage';
 import type { Hero, Story } from '../types/hero';
@@ -11,6 +12,8 @@ interface HomeProps {
   onGallery: () => void;
   /** "📚 my stories" (no door when stories are switched off on the admin page). */
   onStories?: () => void;
+  /** "🏛️ the Hall of Heroes" (no door until the owner opens it – the owner always sees it). */
+  onHall?: () => void;
 }
 
 /** The books whose main hero is still in the gallery. */
@@ -77,13 +80,31 @@ const FAN = [
  * The newest heroes (cards) or books (covers) fanned out, with a count badge – or three mystery cards before the
  * first one. The fan box has a fixed size, so the cards never spill over the door's title.
  */
-function Fan({ pictures, placeholders, count, book = false }: { pictures: { key: string; src?: string }[]; placeholders: string[]; count: number; book?: boolean }) {
+function Fan({
+  pictures,
+  placeholders,
+  count,
+  book = false,
+  compact = false,
+}: {
+  pictures: { key: string; src?: string }[];
+  placeholders: string[];
+  count: number;
+  book?: boolean;
+  /** Phones with four doors: a smaller fan, so every door still fits on one screen. */
+  compact?: boolean;
+}) {
   const reduceMotion = useReducedMotion();
   const shape = `border-[3px] border-lab-ink shadow-[0_3px_0_#1e1b4b] ${book ? 'rounded-e-lg rounded-s-sm border-s-[6px]' : 'rounded-xl'}`;
   // Card size: phones (the door is a short row) → bigger screens. The spread follows the card width.
-  const size = 'h-[4.5rem] w-[3.4rem] sm:h-32 sm:w-24 text-3xl sm:text-5xl';
+  const size = compact
+    ? 'h-[3.4rem] w-[2.6rem] sm:h-28 sm:w-[5.25rem] text-2xl sm:text-4xl'
+    : 'h-[4.5rem] w-[3.4rem] sm:h-32 sm:w-24 text-3xl sm:text-5xl';
   return (
-    <span className="relative flex h-24 w-[7.25rem] shrink-0 items-center justify-center sm:h-40 sm:w-52" aria-hidden>
+    <span
+      className={`relative flex shrink-0 items-center justify-center ${compact ? 'h-[4.25rem] w-[6rem] sm:h-32 sm:w-44' : 'h-24 w-[7.25rem] sm:h-40 sm:w-52'}`}
+      aria-hidden
+    >
       {FAN.map((f, i) => {
         // The newest is the middle card; one alone stands in the middle, two take the sides.
         const slot = pictures.length === 1 ? [-1, 0, -1][i] : pictures.length === 2 ? [0, -1, 1][i] : [1, 0, 2][i];
@@ -177,7 +198,7 @@ function SideDoor({
  * Bigger screens: the lab door on the start side, the two doors stacked beside it.
  * Sits on the dark secret-lab backdrop (App draws it), so its own texts are light.
  */
-export function Home({ heroes, onLab, onGallery, onStories }: HomeProps) {
+export function Home({ heroes, onLab, onGallery, onStories, onHall }: HomeProps) {
   const t = useT();
   const reduceMotion = useReducedMotion();
   // Read from storage on every render (a memory copy – cheap); `version` re-renders when the stored books change.
@@ -192,7 +213,12 @@ export function Home({ heroes, onLab, onGallery, onStories }: HomeProps) {
     duration: 2.6 + ((i * 5) % 4) * 0.5,
     color: ['#22d3ee', '#a3e635', '#f9a8d4', '#facc15'][i % 4],
   }));
-  const three = Boolean(onStories);
+  const hall = useSyncExternalStore(subscribeHall, hallSnapshot);
+  const hallEntries = hall?.entries ?? [];
+  // The doors beside the lab: heroes, + stories, + the hall.
+  const side = 1 + (onStories ? 1 : 0) + (onHall ? 1 : 0);
+  const three = side >= 2;
+  const four = side === 3;
 
   return (
     <section
@@ -221,8 +247,12 @@ export function Home({ heroes, onLab, onGallery, onStories }: HomeProps) {
       </div>
 
       <div
-        className={`grid w-full gap-3 max-sm:min-h-0 max-sm:flex-1 sm:grid-cols-2 sm:gap-7 ${
-          three ? 'max-sm:grid-rows-[1.35fr_1fr_1fr] sm:grid-rows-2' : 'max-sm:grid-rows-[1.35fr_1fr]'
+        className={`grid w-full gap-3 max-sm:min-h-0 max-sm:flex-1 sm:grid-cols-2 ${
+          four
+            ? 'max-sm:grid-rows-[1.15fr_1fr_1fr_1fr] max-sm:gap-2.5 sm:grid-rows-3 sm:gap-5'
+            : three
+              ? 'max-sm:grid-rows-[1.35fr_1fr_1fr] sm:grid-rows-2 sm:gap-7'
+              : 'max-sm:grid-rows-[1.35fr_1fr] sm:gap-7'
         }`}
       >
         {/* 🧪 The lab door: a bubbling, glowing potion – the biggest door. */}
@@ -238,7 +268,7 @@ export function Home({ heroes, onLab, onGallery, onStories }: HomeProps) {
           whileHover="hover"
           whileTap="tap"
           className={`group relative flex min-h-0 flex-col items-center justify-center gap-1 overflow-hidden rounded-[2rem] border-[3px] border-lab-ink bg-gradient-to-br from-lab-purple via-fuchsia-600 to-indigo-700 p-3 text-white shadow-[0_6px_0_var(--color-lab-ink),0_0_36px_rgb(34_211_238_/_0.5)] sm:gap-3 sm:p-6 sm:shadow-[0_8px_0_var(--color-lab-ink),0_0_36px_rgb(34_211_238_/_0.5)] ${
-            three ? 'sm:row-span-2 sm:min-h-[30rem]' : 'sm:min-h-72'
+            four ? 'max-sm:flex-row max-sm:flex-wrap max-sm:gap-x-3 max-sm:py-2 sm:row-span-3 sm:min-h-[36rem]' : three ? 'sm:row-span-2 sm:min-h-[30rem]' : 'sm:min-h-72'
           }`}
         >
           {/* faint neon grid */}
@@ -290,8 +320,11 @@ export function Home({ heroes, onLab, onGallery, onStories }: HomeProps) {
             </motion.span>
           </span>
 
-          <span className="relative whitespace-nowrap font-display text-[2rem] leading-tight font-black [text-shadow:0_3px_0_#1e1b4b] sm:text-[2.6rem] lg:text-5xl">{t('home.lab')}</span>
-          <span className="relative rounded-full bg-black/25 px-4 py-0.5 text-base font-bold text-cyan-100 sm:py-1 sm:text-xl">{t('home.labHint')}</span>
+          {/* Phones with four doors: the potion beside the title, the hint under both (the door is shorter). */}
+          <span className={`relative flex flex-col items-center gap-1 sm:contents ${four ? '' : 'contents'}`}>
+            <span className="relative whitespace-nowrap font-display text-[2rem] leading-tight font-black [text-shadow:0_3px_0_#1e1b4b] sm:text-[2.6rem] lg:text-5xl">{t('home.lab')}</span>
+            <span className="relative rounded-full bg-black/25 px-4 py-0.5 text-base font-bold text-cyan-100 sm:py-1 sm:text-xl">{t('home.labHint')}</span>
+          </span>
         </motion.button>
 
         {/* 🃏 The heroes door: a fan of collectible cards. */}
@@ -302,7 +335,7 @@ export function Home({ heroes, onLab, onGallery, onStories }: HomeProps) {
           }}
           title={t('home.heroes')}
           caption={heroes.length === 0 ? t('home.heroesEmpty') : heroes.length === 1 ? t('home.heroesOne') : t('home.heroesCount', { count: heroes.length })}
-          fan={<Fan pictures={heroes.slice(0, PEEK).map((h) => ({ key: h.id, src: h.imageUrl }))} placeholders={['❓', '🦸', '❓']} count={heroes.length} />}
+          fan={<Fan compact={four} pictures={heroes.slice(0, PEEK).map((h) => ({ key: h.id, src: h.imageUrl }))} placeholders={['❓', '🦸', '❓']} count={heroes.length} />}
           delay={0.08}
           className={`bg-gradient-to-br from-lab-yellow via-amber-400 to-lab-orange text-lab-ink shadow-[0_6px_0_var(--color-lab-ink),0_0_30px_rgb(250_204_21_/_0.45)] sm:shadow-[0_8px_0_var(--color-lab-ink),0_0_36px_rgb(250_204_21_/_0.45)] ${three ? '' : 'sm:min-h-72'}`}
           titleShadow="[text-shadow:0_3px_0_#fff]"
@@ -339,7 +372,7 @@ export function Home({ heroes, onLab, onGallery, onStories }: HomeProps) {
             }}
             title={t('home.stories')}
             caption={stories.length === 0 ? t('home.storiesEmpty') : stories.length === 1 ? t('home.storiesOne') : t('home.storiesCount', { count: stories.length })}
-            fan={<Fan book pictures={stories.slice(0, PEEK).map((s) => ({ key: s.id, src: s.pages[0]?.imageUrl }))} placeholders={['📕', '📖', '📗']} count={stories.length} />}
+            fan={<Fan book compact={four} pictures={stories.slice(0, PEEK).map((s) => ({ key: s.id, src: s.pages[0]?.imageUrl }))} placeholders={['📕', '📖', '📗']} count={stories.length} />}
             delay={0.16}
             className="bg-gradient-to-br from-emerald-400 via-teal-500 to-sky-600 text-white shadow-[0_6px_0_var(--color-lab-ink),0_0_30px_rgb(45_212_191_/_0.45)] sm:shadow-[0_8px_0_var(--color-lab-ink),0_0_36px_rgb(45_212_191_/_0.45)]"
             titleShadow="[text-shadow:0_3px_0_#1e1b4b]"
@@ -358,6 +391,44 @@ export function Home({ heroes, onLab, onGallery, onStories }: HomeProps) {
               ]}
             />
             <Shine delay={0.8} />
+          </SideDoor>
+        )}
+
+        {/* 🏛️ The Hall of Heroes door: royal red with a gold frame, crowns, and this week's heroes in the fan. */}
+        {onHall && (
+          <SideDoor
+            onClick={() => {
+              playSound('fanfare');
+              onHall();
+            }}
+            title={t('home.hall')}
+            caption={hallEntries.length === 0 ? t('home.hallEmpty') : hallEntries.length === 1 ? t('home.hallOne') : t('home.hallCount', { count: hallEntries.length })}
+            fan={
+              <Fan
+                compact={four}
+                pictures={hallEntries.slice(0, PEEK).map((e) => ({ key: e.id, src: e.picture }))}
+                placeholders={['⭐', '👑', '⭐']}
+                count={hallEntries.length}
+              />
+            }
+            delay={0.24}
+            className="border-amber-300! bg-gradient-to-br from-rose-500 via-red-600 to-rose-800 text-amber-50 shadow-[0_6px_0_var(--color-lab-ink),0_0_30px_rgb(251_191_36_/_0.55)] ring-2 ring-lab-ink sm:shadow-[0_8px_0_var(--color-lab-ink),0_0_36px_rgb(251_191_36_/_0.55)]"
+            titleShadow="[text-shadow:0_3px_0_#1e1b4b]"
+            captionClass="bg-black/25 text-amber-100"
+          >
+            {/* faint golden pillars */}
+            <span
+              aria-hidden
+              className="pointer-events-none absolute inset-0 opacity-15"
+              style={{ backgroundImage: 'repeating-linear-gradient(90deg, #fcd34d 0 3px, transparent 3px 34px)' }}
+            />
+            <Sparkles
+              items={[
+                { e: '👑', left: '46%', top: '4%' },
+                { e: '✨', left: '4%', top: '68%' },
+              ]}
+            />
+            <Shine delay={2.4} />
           </SideDoor>
         )}
       </div>

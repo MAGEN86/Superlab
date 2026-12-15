@@ -1,4 +1,4 @@
-import { motion, useMotionTemplate, useMotionValue, useReducedMotion, useSpring, useTransform } from 'framer-motion';
+import { motion, useMotionValue, useReducedMotion, useSpring, useTransform } from 'framer-motion';
 import type { PointerEvent } from 'react';
 import type { Hero } from '../../types/hero';
 import type { MessageKey } from '../../i18n';
@@ -13,8 +13,8 @@ function rarityOf(hero: Hero): { label: MessageKey; emoji: string; cls: string }
 }
 
 /**
- * Collectible holographic card: tilts in 3D toward the pointer / finger with a moving rainbow foil
- * and a glare spot. The Hebrew name is NOT drawn here (it sits above the card, never over the picture).
+ * Collectible card: tilts in 3D toward the pointer. Nothing is drawn over the picture – no rainbow foil / glare
+ * (removed Dec 2026, the owner's decision: it made the hero hard to see). The Hebrew name sits above the card.
  */
 export function HoloCard({ hero }: { hero: Hero }) {
   const t = useT();
@@ -25,12 +25,6 @@ export function HoloCard({ hero }: { hero: Hero }) {
   const sy = useSpring(py, { stiffness: 160, damping: 18 });
   const rotateY = useTransform(sx, [0, 1], [14, -14]);
   const rotateX = useTransform(sy, [0, 1], [-12, 12]);
-  const foilX = useTransform(sx, [0, 1], ['0%', '100%']);
-  const foilY = useTransform(sy, [0, 1], ['0%', '100%']);
-  const glareX = useTransform(sx, [0, 1], ['10%', '90%']);
-  const glareY = useTransform(sy, [0, 1], ['10%', '90%']);
-  const foil = useMotionTemplate`${foilX} ${foilY}`;
-  const glare = useMotionTemplate`radial-gradient(circle at ${glareX} ${glareY}, rgb(255 255 255 / 0.55), transparent 45%)`;
   const rarity = rarityOf(hero);
 
   const onMove = (e: PointerEvent<HTMLDivElement>) => {
@@ -55,19 +49,6 @@ export function HoloCard({ hero }: { hero: Hero }) {
       >
         <div className="relative overflow-hidden rounded-[1.5rem] border-4 border-lab-ink bg-white">
           <img src={hero.imageUrl} alt={t('card.pictureOf', { name: hero.name })} className="aspect-square w-full object-cover" draggable={false} />
-          {/* rainbow foil that slides with the tilt – mouse only: on touch screens the card never tilts, so the
-              still foil + glare only washed the picture out (hidden where there is no hover) */}
-          <motion.div
-            aria-hidden
-            className="pointer-events-none absolute inset-0 opacity-30 mix-blend-color-dodge [@media(hover:none)]:hidden"
-            style={{
-              backgroundImage:
-                'repeating-linear-gradient(115deg, #ff7eb3 0%, #ffd36e 8%, #7cffcb 16%, #74b9ff 24%, #c39bff 32%, #ff7eb3 40%)',
-              backgroundSize: '220% 220%',
-              backgroundPosition: foil,
-            }}
-          />
-          <motion.div aria-hidden className="pointer-events-none absolute inset-0 mix-blend-overlay [@media(hover:none)]:hidden" style={{ backgroundImage: glare }} />
         </div>
         {/* card footer – under the picture, never over it */}
         <div className="mt-2 flex items-center justify-between gap-2 px-1" style={{ transform: 'translateZ(30px)' }}>

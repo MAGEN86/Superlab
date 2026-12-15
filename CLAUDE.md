@@ -177,15 +177,24 @@ src/
                          used superlab-app.com/h · /b · /c: vercel.json still redirects them to `/?src=share-hero / share-book
                          / share-coloring` (captureSource reads them too) – keep that, those links are out in chats.
                          Never the vercel.app address. cleanSource is duplicated in api/lab.ts.
-    heroIntro.ts         🎬 a NEW hero's intro movie (5 s, no words in it, square canvas + synthesized music, obeys `sounds`): plays full
-                         screen right after a hero is made / redrawn (HeroCard/HeroIntro, "דלגו ⏭️" to skip), THEN the card.
-                         Play-only – no save / share / tile (the owner's decision). Skipped with prefers-reduced-motion.
-                         Local dev only: "🎬 פתיח (בדיקה מקומית)" on the card replays it for free (import.meta.env.DEV).
-                         No AI, no credits.
+    (no intro movie)     The new-hero intro movie (heroIntro.ts / HeroCard/HeroIntro) was REMOVED (Dec 2026, the owner's decision):
+                         when a hero is ready the card shows right away. In git history if ever wanted back.
     storyNudge.ts        First-book nudges for new users (never the owner / demo / no credits): ONE-TIME פרופסור ינשופי
                          invite on the hero card (2+ heroes, no book, credits ≥ a 3-page book; settings `storyInviteSeen`,
                          "📖 בואו ננסה סיפור!" / "אולי אחר כך" + a ring on the 📖 tile); creator step 1's first tip warns when
                          one more hero leaves too little for a book; story form starts at 3 pages when 5 can't be paid for
+    hall.ts              🏛️ HALL OF HEROES (Dec 2026, stage 1 of 4): a shared hall – every child may show ONE hero a week (a new one
+                         replaces the old; week = Friday 12:00 Israel time, api/lab.ts hallWeek). Every entry waits for the OWNER's
+                         Telegram ✅ / ❌ (the owner's own: at once); only approved ones are shown, by nickname + lab emoji only (a
+                         nickname is a must). The hall keeps its OWN copy (table `hall_entries`: hero JSON + picture), pictures via
+                         `hall-picture` (public, CDN-cached). 🚩 on a hall hero → the owner gets a "🗑️ take it out" button (then it
+                         can't come back that week); a blocked user leaves the hall. No parent gate (the owner's decision – every
+                         entry is pre-approved, no free text). Door = the 4th home door (royal red + gold), shown when config
+                         `features.hall` is on – the owner always sees it (to try it first). Local dev without accounts = a demo
+                         hall of this device's heroes. components/Hall: HallOfHeroes (the hall + "my hero" + add / change a hero
+                         right inside the hall; also "🏛️ להציג בהיכל" on the hero card → the hall opens with that hero offered), HallHeroPicker, HallHeroView (any hero big, arrows / keys go through the hall).
+                         Next stages (decided): ⚔️ hero duels with battle questions, weekly winner → the OWNER approves before any
+                         credits (+5) and the 👑 crown (on the profile picture for the winning week only), then polish.
     pwa.ts               registerServiceWorker (production build only) → public/sw.js: pages network-first with a Hebrew
                          offline screen, /assets + /icons cache-first, /api and other sites never touched
     share.ts             "📤 שיתוף": hero picture / coloring page / book (ONE file: the same A4 PDF book as the
@@ -206,7 +215,7 @@ src/
                          ConfirmBubble: a small "are you sure?" speech bubble above the tapped buttons (gallery 🗑️ delete,
                          every admin credit change); ConfirmDialog = the full-screen version (redraw / edit)
                          LabLoader (hero wait: spinning animals + 🧪 + messages; `expectedMs` adds a neon tube filling BY TIME –
-                         tubeProgress.ts eases toward 92%, never full before the hero is in; no "ready" text, the intro movie follows;
+                         tubeProgress.ts eases toward 92%, never full before the hero is in; no "ready" text, the card follows;
                          a book passes `steps` = write + every page + voice, each a real share of the tube, BOOK_STEP_MS per step)
     Creator/             Powers, wear and gear: at most 3 each (MultiChipPicker `max`). "Secret lab" look (ui/SecretLab: dark neon backdrop + door sign). 6-step wizard (animals → powers → wear + colors → weapons & gadgets → personality (always
                          shown, own step) → name & style) with "פרופסור ינשופי" tips (ui/LabGuide); AnimalGrid: the two flasks float in a sticky
@@ -216,10 +225,11 @@ src/
                          filled with the flask's "liquid" – 3D shading, rising bubbles, the liquid flows to the other part on ⇄; masks are moved by SVG attributes, never CSS transforms – Chrome won't repaint them). The tray has a FIXED size (fixed slot widths, 2-line names). No "AI decides"
                          button any more (`free` layout is kept for old heroes only).
                          No live preview (emoji sketches looked bad) – keep it that way.
-    HeroCard/            Hero reveal: Hebrew name ABOVE a holographic tilting collectible card (HoloCard: foil, glare – mouse only, hidden on touch screens (hover:none),
+    HeroCard/            Hero reveal: Hebrew name ABOVE a tilting collectible card (HoloCard: NO foil / glare over the picture – the owner's decision, Dec 2026,
                          rarity + stats footer under the picture – never over it), activity tiles
-                         (📖 סיפור / 🖍️ דף צביעה / 🧩 פאזל / 🌀 מבוך) + small download / redraw / edit. Heroes auto-save (no badge).
-                         Redraw / edit always ask first (ui/ConfirmDialog): keep the old hero as a copy, or replace.
+                         (📖 סיפור / 🖍️ דף צביעה / 🧩 פאזל / 🌀 מבוך) + small share / 🏛️ show in the hall (red + gold, like the
+                         hall's door) / download / report. Heroes auto-save (no badge). NO redraw / edit buttons (removed Dec 2026 –
+                         the owner's decision: the card was too busy).
     Activities/          ActivityStudio → ColoringBoard (tap-to-color on screen, print, download) or PuzzleBoard (🧩 the hero
                          picture in 3×3 / 4×4 / 5×5 pieces: tap two to swap or drag; placed pieces lock; grid is dir=ltr) or MazeBoard
                          (🌀 6×6 / 9×9 / 12×12 SVG maze: draw the way with a finger or arrow keys, 💡 hint, print / download)

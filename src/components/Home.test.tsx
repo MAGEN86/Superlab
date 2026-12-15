@@ -29,4 +29,15 @@ describe('home page', () => {
     render(<Home heroes={[hero('a')]} onLab={() => {}} onGallery={() => {}} />);
     expect(screen.getByRole('button', { name: /גיבורי-העל שלי/ })).toHaveTextContent('גיבור אחד מחכה לכם');
   });
+
+  it('🏛️ the Hall of Heroes door shows only when the hall is open, and opens it', () => {
+    const { rerender } = render(<Home heroes={[]} onLab={() => {}} onGallery={() => {}} onStories={() => {}} />);
+    expect(screen.queryByRole('button', { name: /היכל הגיבורים/ })).toBeNull();
+    const onHall = vi.fn();
+    rerender(<Home heroes={[]} onLab={() => {}} onGallery={() => {}} onStories={() => {}} onHall={onHall} />);
+    const door = screen.getByRole('button', { name: /היכל הגיבורים/ });
+    expect(door).toHaveTextContent('גיבורים מכל המעבדות!');
+    fireEvent.click(door);
+    expect(onHall).toHaveBeenCalledOnce();
+  });
 });

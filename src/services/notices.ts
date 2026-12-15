@@ -63,8 +63,11 @@ export function releaseKeptPictures(job: string): void {
 export type ReportReason = 'scary' | 'inappropriate' | 'wrong' | 'other';
 
 export interface ContentReport {
-  what: 'hero' | 'story' | 'coloring';
+  /** hall = a hero in the 🏛️ Hall of Heroes (the server attaches its picture from the hall itself). */
+  what: 'hero' | 'story' | 'coloring' | 'hall';
   name: string;
+  /** The hall entry's id (what = 'hall'). */
+  entry?: string;
   /** The reported picture (only real JPEG/PNG/WebP pictures are attached). */
   image?: string;
   page?: number;
