@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import * as hallService from '../../services/hall';
 import { resetStorageForTests, saveHero } from '../../services/storage';
 import type { Hero } from '../../types/hero';
 import { HallOfHeroes } from './HallOfHeroes';
@@ -23,6 +24,16 @@ describe('🏛️ Hall of Heroes screen (demo hall)', () => {
     resetStorageForTests();
     saveHero(hero('a', 'אריה-צפרדע'));
     saveHero(hero('b', 'צפרדע-על'));
+  });
+
+  it('back on the screen, the hall is loaded again (a hero approved meanwhile shows up)', async () => {
+    const spy = vi.spyOn(hallService, 'loadHall');
+    render(<HallOfHeroes heroes={[]} profile={{}} onEditProfile={() => {}} onCreateHero={() => {}} onBack={() => {}} />);
+    await screen.findByRole('button', { name: 'להגדיל את צפרדע-על' });
+    const before = spy.mock.calls.length;
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(spy.mock.calls.length).toBe(before + 1);
+    spy.mockRestore();
   });
 
   it('without a nickname: asks for one first (opens the profile)', async () => {

@@ -30,6 +30,7 @@ import type { Hero, HeroDraft, Story } from './types/hero';
 import { t as textNow } from './i18n';
 import { loadScreen } from './services/appUpdate';
 import { handleGuardPop, holdScreen } from './services/screenHold';
+import { popLayer, setLayerOpener, type BackLayer } from './services/backLayers';
 import { clearPendingHero, markRunning, markStopped, pendingBook, pendingHero, savePendingHero, takeAutoResume } from './services/pendingWork';
 import { newId } from './services/random';
 import { getHero } from './services/storage';
@@ -88,22 +89,43 @@ export default function App({ account }: AppProps = {}) {
   useEffect(() => {
     viewRef.current = view;
   }, [view]);
-  const backStack = useRef<View[]>([]);
+  // Screens AND inner layers (services/backLayers.ts: the hall's picker, a duel…) share one back stack.
+  const backStack = useRef<({ view: View } | { layer: BackLayer })[]>([]);
+  const lastView = () => {
+    for (let i = backStack.current.length - 1; i >= 0; i--) {
+      const entry = backStack.current[i];
+      if ('view' in entry) return entry.view;
+    }
+    return null;
+  };
   const [previous, setPrevious] = useState<View | null>(null);
   const go = useCallback((next: View) => {
-    backStack.current.push(viewRef.current);
+    backStack.current.push({ view: viewRef.current });
     setPrevious(viewRef.current);
     window.history.pushState({ lab: backStack.current.length }, '');
     setView(next);
   }, []);
   const goBack = useCallback(() => window.history.back(), []);
+  useEffect(
+    () =>
+      setLayerOpener((layer) => {
+        backStack.current.push({ layer });
+        window.history.pushState({ lab: backStack.current.length, layer: true }, '');
+      }),
+    [],
+  );
   useEffect(() => {
     const onPop = () => {
       // A hero / book is being made: "back" stays on the loading screen (services/screenHold.ts).
       if (handleGuardPop()) return;
-      const prev = backStack.current.pop();
-      setPrevious(backStack.current.at(-1) ?? null);
-      if (prev) setView(prev);
+      const top = backStack.current.pop();
+      if (top && 'layer' in top) {
+        // An inner layer: close it, the screen stays. A dead one (its screen is gone) – one more step back.
+        if (popLayer(top.layer) === 'skip') window.history.back();
+        return;
+      }
+      setPrevious(lastView());
+      if (top) setView(top.view);
     };
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);

@@ -224,7 +224,14 @@ src/
                          asks first (ConfirmBubble). Server: admin-hall, admin-hall-picture (any status, owner session → blob URL),
                          admin-hall-entry (✅ ❌ 🗑️ = HALL_DONE), admin-hall-winner. Deleting an account blanks its winner row (hero /
                          nickname / entry) – the row stays so the week is not closed again. Privacy policy (he + en): "#hall" section +
-                         "My profile" item. Next: polish (e.g. the phone back button inside the picker / duel leaves the hall).
+                         "My profile" item.
+                         POLISH: the phone's back button closes the picker / duel / a hero shown big / the champion first, then leaves
+                         the hall (hooks/useBackLayer – see services/backLayers.ts); the hall loads again when the app returns to the
+                         screen (an approved hero shows up).
+    backLayers.ts        The phone's BACK BUTTON inside a screen: App.tsx keeps ONE back stack of screens AND inner layers (a picker,
+                         a duel, a dialog…). hooks/useBackLayer(open, close): while open, "back" calls close and the screen stays;
+                         closed by its own button → its history entry is taken away; the screen left with it open → a "dead" entry
+                         that "back" skips. Use it for any new view that opens over a screen.
     pwa.ts               registerServiceWorker (production build only) → public/sw.js: pages network-first with a Hebrew
                          offline screen, /assets + /icons cache-first, /api and other sites never touched
     share.ts             "📤 שיתוף": hero picture / coloring page / book (ONE file: the same A4 PDF book as the

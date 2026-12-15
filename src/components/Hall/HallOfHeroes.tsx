@@ -1,6 +1,7 @@
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { ArrowRight } from 'lucide-react';
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+import { useBackLayer } from '../../hooks/useBackLayer';
 import { useLang, useT } from '../../hooks/useLang';
 import { animalName } from '../../i18n/options';
 import { hallSnapshot, HallError, hallWeekEnds, loadHall, submitToHall, subscribeHall } from '../../services/hall';
@@ -322,6 +323,23 @@ export function HallOfHeroes({ heroes, profile, onEditProfile, onCreateHero, onB
   useEffect(() => {
     void load();
   }, [load]);
+  // Back on the screen (the phone app returns from the background): the hall again, so "my hero" turns from
+  // "waiting" to "in the hall" without leaving the hall.
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') void load();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }, [load]);
+  // The phone's back button closes what is open inside the hall first (it used to leave the whole hall).
+  useBackLayer(picking, () => setPicking(false));
+  useBackLayer(dueling, () => {
+    setDueling(false);
+    void load(); // "my hero" may have new duels / wins
+  });
+  useBackLayer(open !== null, () => setOpen(null));
+  useBackLayer(championOpen, () => setChampionOpen(false));
   // The picker and the hall each start at the top (the picker opens from the middle of the hall).
   useEffect(() => {
     window.scrollTo({ top: 0 });
