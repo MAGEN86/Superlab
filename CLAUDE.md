@@ -207,8 +207,16 @@ src/
                          wording = a new file, missing → silent). Hebrew is read WITH niqqud (HALL_QUESTION_SPEECH_HE, never shown; a
                          test checks the letters). The tap that opens a duel unlocks the phone's audio (unlockHallVoice). Obeys 🔊.
                          "My hero" shows its duels / wins – no ranking. Free, no AI. Demo hall: pretend duels.
-                         Next stages (decided): weekly winner (win share, a minimum of duels) → the OWNER approves before any
-                         credits (+5) and the 👑 crown (on the profile picture for the winning week only), then polish.
+                         👑 WEEKLY WINNER (stage 3): the week closes Friday 12:00 – Vercel cron (vercel.json `crons`, Friday 10:20 UTC →
+                         `hall-close`; CRON_SECRET when set) and, as a backup, the first `hall` visit after it (closeHallWeek, once a
+                         week: table `hall_winners`, one row a week, insert-if-missing → only one Telegram). pickWinner = the best win
+                         share among heroes with ≥ HALL_WIN_MIN_DUELS (10) duels; tie → more duels → sent first. The owner gets the
+                         picture + "✅ לאשר: +5 וכתר" / "❌ לא השבוע" (`hall-winner`, HMAC-signed, atomic – a second tap does nothing);
+                         nothing is given before ✅. Approved → +HALL_WIN_CREDITS (5) with the gift pop-up, `champion` at the top of the
+                         hall all next week (HallChampionCard: gold podium, crowned picture, win %; "🎉 הגיבור שלכם ניצח!" for the
+                         winner) and `crown` in the config answer → 👑 on the child's ProfileAvatar (header + profile dialog) for that
+                         week only. No hero with enough duels → a short note, no winner. Demo hall: a pretend champion.
+                         Next stage (decided): admin tab for the hall + privacy policy wording, then polish.
     pwa.ts               registerServiceWorker (production build only) → public/sw.js: pages network-first with a Hebrew
                          offline screen, /assets + /icons cache-first, /api and other sites never touched
     share.ts             "📤 שיתוף": hero picture / coloring page / book (ONE file: the same A4 PDF book as the

@@ -1,11 +1,12 @@
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { ArrowRight } from 'lucide-react';
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
-import { useT } from '../../hooks/useLang';
+import { useLang, useT } from '../../hooks/useLang';
+import { animalName } from '../../i18n/options';
 import { hallSnapshot, HallError, hallWeekEnds, loadHall, submitToHall, subscribeHall } from '../../services/hall';
 import { unlockHallVoice } from '../../services/hallVoice';
 import { playSound } from '../../services/sound';
-import type { HallEntry, HallMine } from '../../types/hall';
+import type { HallChampion, HallEntry, HallMine } from '../../types/hall';
 import type { Hero } from '../../types/hero';
 import type { KidProfile } from '../../types/profile';
 import { Button3D } from '../ui/Button3D';
@@ -52,6 +53,80 @@ function HallTile({ entry, onOpen, delay }: { entry: HallEntry; onOpen: () => vo
         </span>
       )}
     </motion.button>
+  );
+}
+
+/** The champion as a hall entry (the big view shows entries). */
+const championEntry = (c: HallChampion): HallEntry => ({ id: `champion-${c.week}`, hero: c.hero, nickname: c.nickname, emoji: c.emoji, picture: c.picture, mine: c.mine });
+
+/**
+ * 👑 Last week's hero of the hall (the owner approved it) – at the top of the hall all this week: a gold podium card
+ * with the crowned picture (a tap shows it big), the name, the animals, the inventor and how often it won.
+ */
+function HallChampionCard({ champion, onOpen }: { champion: HallChampion; onOpen: () => void }) {
+  const t = useT();
+  const lang = useLang();
+  const reduceMotion = useReducedMotion();
+  const { hero } = champion;
+  const share = Math.round((champion.wins / Math.max(1, champion.duels)) * 100);
+  return (
+    <motion.section
+      aria-labelledby="hall-champion"
+      initial={reduceMotion ? { opacity: 0 } : { y: 18, opacity: 0, scale: 0.97 }}
+      animate={{ y: 0, opacity: 1, scale: 1 }}
+      className="relative overflow-hidden rounded-[2rem] border-4 border-amber-300 bg-gradient-to-br from-amber-200 via-yellow-100 to-amber-300 p-3 shadow-[0_6px_0_var(--color-lab-ink),0_0_28px_rgb(251_191_36_/_0.55)] sm:p-5"
+    >
+      {/* slow gold rays behind it all */}
+      {!reduceMotion && (
+        <motion.span
+          aria-hidden
+          className="pointer-events-none absolute top-1/2 left-1/2 aspect-square w-[160%] -translate-x-1/2 -translate-y-1/2 opacity-60"
+          style={{ background: 'repeating-conic-gradient(from 0deg, rgb(255 255 255 / 0.55) 0deg 6deg, transparent 6deg 20deg)' }}
+          animate={{ rotate: 360 }}
+          transition={{ duration: 60, ease: 'linear', repeat: Infinity }}
+        />
+      )}
+      <h2 id="hall-champion" className="relative mb-2 text-center font-display text-xl font-black text-balance text-lab-ink sm:mb-4 sm:text-3xl">
+        👑 {t('hall.championTitle')}
+      </h2>
+      <div className="relative mx-auto grid w-full max-w-2xl grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-center gap-3 sm:gap-6">
+        <button
+          type="button"
+          onClick={onOpen}
+          aria-label={t('hall.openChampion', { name: hero.name })}
+          className="relative mt-4 sm:mt-6"
+        >
+          <img
+            src={champion.picture}
+            alt=""
+            className="aspect-square w-full rounded-2xl border-4 border-amber-400 bg-white object-cover shadow-[0_4px_0_#1e1b4b]"
+          />
+          <motion.span
+            aria-hidden
+            className="absolute -top-6 left-1/2 -translate-x-1/2 text-4xl drop-shadow-[0_3px_0_#1e1b4b] sm:-top-9 sm:text-6xl"
+            animate={reduceMotion ? undefined : { y: [0, -4, 0], rotate: [-6, 6, -6] }}
+            transition={{ duration: 3, repeat: Infinity, ease: 'easeInOut' }}
+          >
+            👑
+          </motion.span>
+        </button>
+        <div className="flex min-w-0 flex-col gap-1 text-start sm:gap-2">
+          <p className="font-display text-2xl leading-tight font-black text-balance break-words sm:text-4xl">{hero.name}</p>
+          <p className="text-sm font-bold text-lab-ink/75 sm:text-lg">
+            {hero.animals[0].emoji} {animalName(hero.animals[0], lang)} ➕ {hero.animals[1].emoji} {animalName(hero.animals[1], lang)}
+          </p>
+          <p className="text-sm font-bold sm:text-lg">{t('hall.by', { who: `${champion.emoji} ${champion.nickname}` })}</p>
+          <p className="w-fit rounded-full border-2 border-lab-ink bg-white px-3 py-0.5 text-sm font-black whitespace-nowrap sm:text-base">
+            {t('hall.championWon', { share })}
+          </p>
+        </div>
+      </div>
+      {champion.mine && (
+        <p role="status" className="relative mt-3 rounded-2xl border-[3px] border-lab-ink bg-white p-2 text-center text-base font-black text-balance sm:mt-4 sm:text-lg">
+          {t('hall.championMine')}
+        </p>
+      )}
+    </motion.section>
   );
 }
 
@@ -225,6 +300,8 @@ export function HallOfHeroes({ heroes, profile, onEditProfile, onCreateHero, onB
   const [sending, setSending] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [open, setOpen] = useState<number | null>(null);
+  /** 👑 last week's hero, big */
+  const [championOpen, setChampionOpen] = useState(false);
   const [needName, setNeedName] = useState(Boolean(initialHero && !profile.name?.trim()));
   const offered = chosen ?? (waiting && profile.name?.trim() ? waiting : null);
 
@@ -332,6 +409,8 @@ export function HallOfHeroes({ heroes, profile, onEditProfile, onCreateHero, onB
 
       <HallGate demo={Boolean(hall?.demo)} />
 
+      {hall?.champion && <HallChampionCard champion={hall.champion} onOpen={() => setChampionOpen(true)} />}
+
       {canDuel && (
         <div className="flex flex-col items-center gap-1 text-center">
           <Button3D
@@ -394,6 +473,11 @@ export function HallOfHeroes({ heroes, profile, onEditProfile, onCreateHero, onB
       {confirm}
       <AnimatePresence>
         {open !== null && entries[open] && <HallHeroView entries={entries} index={open} onIndex={setOpen} onClose={() => setOpen(null)} />}
+      </AnimatePresence>
+      <AnimatePresence>
+        {championOpen && hall?.champion && (
+          <HallHeroView entries={[championEntry(hall.champion)]} index={0} onIndex={() => {}} onClose={() => setChampionOpen(false)} />
+        )}
       </AnimatePresence>
       <AnimatePresence>
         {needName && (

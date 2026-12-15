@@ -81,7 +81,7 @@ describe('⚔️ hall duel (demo hall)', () => {
   it('fewer than two heroes in the hall → no duel button', async () => {
     saveHero(hero('a', 'אריה-צפרדע'));
     open();
-    expect(await screen.findByText('אריה-צפרדע')).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'להגדיל את אריה-צפרדע' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /לדו-קרב/ })).toBeNull();
   });
 });

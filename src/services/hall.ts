@@ -1,5 +1,5 @@
 import type { AppConfig } from '../types/appConfig';
-import type { DuelResult, HallDuel, HallEntry, HallHero, HallMine, HallState, HallStatus } from '../types/hall';
+import type { DuelResult, HallChampion, HallDuel, HallEntry, HallHero, HallMine, HallState, HallStatus } from '../types/hall';
 import { HALL_QUESTIONS } from '../data/hallQuestions';
 import type { Hero } from '../types/hero';
 import type { KidProfile } from '../types/profile';
@@ -93,7 +93,12 @@ function demoHall(): HallState {
     mine = { id: `demo-mine-${hero.id}`, heroId: hero.id, status: 'approved', hero: hallHeroOf(hero), picture: hero.imageUrl };
     entries.unshift({ id: mine.id, hero: mine.hero, nickname: demoMine.nickname, emoji: demoMine.emoji, picture: hero.imageUrl, mine: true });
   }
-  return { week: 'demo', entries, mine, demo: true };
+  // A pretend winner, so the champion's place can be seen locally: the first hero of the hall.
+  const first = entries.find((e) => !e.mine);
+  const champion: HallChampion | null = first
+    ? { week: 'demo', hero: first.hero, nickname: first.nickname, emoji: first.emoji, picture: first.picture, duels: 24, wins: 17, mine: false }
+    : null;
+  return { week: 'demo', entries, mine, demo: true, champion };
 }
 
 /* ---------- server calls ---------- */
@@ -119,7 +124,7 @@ export async function loadHall(maxAgeMs = 0): Promise<HallState> {
   }
   if (!res.ok) throw new HallError('busy');
   const data = (await res.json()) as HallState;
-  setState({ week: data.week, entries: Array.isArray(data.entries) ? data.entries : [], mine: data.mine ?? null });
+  setState({ week: data.week, entries: Array.isArray(data.entries) ? data.entries : [], mine: data.mine ?? null, champion: data.champion ?? null });
   loadedAt = Date.now();
   return state!;
 }

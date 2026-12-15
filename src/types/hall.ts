@@ -58,9 +58,25 @@ export interface DuelResult {
   share: number | null;
 }
 
+/** 👑 Last week's hero of the hall (the owner approved it): shown at the top of the hall all this week. */
+export interface HallChampion {
+  /** The week it won (the date of the Friday that week started). */
+  week: string;
+  hero: HallHero;
+  nickname: string;
+  emoji: string;
+  picture: string;
+  duels: number;
+  wins: number;
+  /** The signed-in child's own hero won. */
+  mine: boolean;
+}
+
 export interface HallState {
   /** The week's key: the date of the Friday (12:00 Israel time) it started. */
   week: string;
+  /** Last week's winner (null = none / not approved). */
+  champion?: HallChampion | null;
   entries: HallEntry[];
   mine: HallMine | null;
   /** Local development without accounts: a pretend hall made of this device's heroes. */

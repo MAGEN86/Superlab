@@ -7,6 +7,7 @@
   "functions": {
     "api/lab.ts": { "maxDuration": 60 }
   },
+  "crons": [{ "path": "/api/lab?action=hall-close", "schedule": "20 10 * * 5" }],
   "redirects": [
     { "source": "/h", "destination": "/?src=share-hero", "permanent": false },
     { "source": "/b", "destination": "/?src=share-book", "permanent": false },

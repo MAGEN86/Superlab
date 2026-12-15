@@ -6,6 +6,7 @@ import { playSound } from '../../services/sound';
 import type { KidProfile, ProfileAge, ProfileGender } from '../../types/profile';
 import { Button3D } from './Button3D';
 import { DIALOG_ATTR, toBody } from './dialogLayer';
+import { wearsCrown } from '../../services/appConfig';
 import { ProfileAvatar } from './ProfileAvatar';
 
 interface ProfileDialogProps {
@@ -73,7 +74,7 @@ export function ProfileDialog({ profile, photoUrl, onSave, onClose }: ProfileDia
         className="card-comic flex max-h-full w-full max-w-lg flex-col gap-5 overflow-y-auto p-4 sm:p-6"
       >
         <div className="flex items-center gap-3">
-          <ProfileAvatar profile={preview} photoUrl={photoUrl} className="size-16 border-[3px] border-lab-ink bg-lab-purple/80" emojiClass="text-4xl" />
+          <ProfileAvatar profile={preview} photoUrl={photoUrl} className="size-16 border-[3px] border-lab-ink bg-lab-purple/80" emojiClass="text-4xl" crown={wearsCrown()} crownClass="text-3xl" />
           <div className="min-w-0">
             <h2 id="profile-title" className="font-display text-2xl font-black sm:text-3xl">
               {t('profile.title')}

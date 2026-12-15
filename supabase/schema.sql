@@ -612,3 +612,26 @@ create table if not exists public.hall_voices (
 alter table public.hall_voices enable row level security;
 revoke all on public.hall_voices from anon, authenticated;
 grant all on public.hall_voices to service_role;
+
+-- ---------------------------------------------------------------------------------------------------------------
+-- 👑 The hall's weekly winner (stage 3): one row a week, made when the week closes (Friday 12:00 Israel time) –
+-- 'pending' until the owner's Telegram ✅ (+5 credits, the crown, top of the hall the next week) or ❌ ('skipped');
+-- 'none' = no hero had enough duels. A copy of the hero's card (the entry may be removed later). Server only.
+create table if not exists public.hall_winners (
+  week date primary key,
+  entry_id uuid references public.hall_entries (id) on delete set null,
+  user_id uuid references auth.users (id) on delete set null,
+  hero jsonb,
+  nickname text,
+  emoji text,
+  submitted_at timestamptz,
+  duels int not null default 0,
+  wins int not null default 0,
+  status text not null check (status in ('pending', 'approved', 'skipped', 'none')),
+  created_at timestamptz not null default now(),
+  decided_at timestamptz
+);
+create index if not exists hall_winners_user on public.hall_winners (user_id);
+alter table public.hall_winners enable row level security;
+revoke all on public.hall_winners from anon, authenticated;
+grant all on public.hall_winners to service_role;

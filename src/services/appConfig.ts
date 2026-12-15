@@ -92,8 +92,9 @@ export async function loadAppConfig(): Promise<void> {
   try {
     const res = await fetch(`${LAB_API}?action=config`, { headers: authHeaders() });
     if (!res.ok) return;
-    const data = (await res.json()) as { config?: unknown; admin?: boolean; credits?: number | null; gift?: unknown; billing?: unknown };
+    const data = (await res.json()) as { config?: unknown; admin?: boolean; credits?: number | null; gift?: unknown; billing?: unknown; crown?: unknown };
     admin = Boolean(data.admin);
+    crown = data.crown === true;
     billing = data.billing === true;
     credits = typeof data.credits === 'number' ? data.credits : null;
     setConfig(normalizeConfig(data.config));
@@ -105,6 +106,15 @@ export async function loadAppConfig(): Promise<void> {
 }
 
 export const appConfig = (): AppConfig => config;
+
+/** 👑 This child's hero was last week's hero of the hall (the owner approved it): a crown on their picture this week. */
+let crown = false;
+export const wearsCrown = (): boolean => crown;
+/** Tests / local preview only. */
+export function setCrownForTests(on: boolean): void {
+  crown = on;
+  setConfig(config);
+}
 
 /* ---------- credits (charged by the server: every AI picture costs config.credits.perImage) ---------- */
 

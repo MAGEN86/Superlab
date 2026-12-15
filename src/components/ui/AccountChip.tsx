@@ -1,6 +1,7 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { LogOut, ShieldCheck, Volume2, VolumeX } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { subscribeConfig, wearsCrown } from '../../services/appConfig';
 import type { LabUser } from '../../services/auth';
 import type { KidProfile } from '../../types/profile';
 import { ProfileAvatar } from './ProfileAvatar';
@@ -55,7 +56,9 @@ export function AccountChip({ user, onSignOut, profile = {}, onProfile, onCertif
     };
   }, [menu]);
 
-  const picture = <ProfileAvatar profile={profile} photoUrl={user.avatarUrl} />;
+  // 👑 the crown when this child's hero was last week's hero of the hall
+  const crowned = useSyncExternalStore(subscribeConfig, wearsCrown);
+  const picture = <ProfileAvatar profile={profile} photoUrl={user.avatarUrl} crown={crowned} />;
   /** The child's nickname when they chose one, else the account's name. */
   const shownName = profile.name ?? user.name;
 

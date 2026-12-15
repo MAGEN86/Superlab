@@ -589,6 +589,7 @@ export function resetLabState(): void {
   creationNotices.story.clear();
   reportHits.clear();
   hallSends.clear();
+  closedWeeks.clear();
   errorHits.clear();
   purchaseHits.clear();
   playToken = null;
@@ -981,17 +982,18 @@ async function getConfig(request: Request, env: LabEnv, deps: LabDeps): Promise<
   // Two independent lines at once (every database step is a round trip, and the lab waits for this answer):
   // config → welcome gift → balance (the gift first, so a new user's first balance already has it), and the visit log
   // + Telegram notice beside it.
-  const [{ config, state }] = await Promise.all([
+  const [{ config, state }, crown] = await Promise.all([
     (async () => {
       const config = await loadConfig(env, deps);
       if (user) await giveWelcomeCredits(user, config, env, deps);
       const state = user ? await creditState(user, env, deps) : { credits: null, gift: 0 };
       return { config, state };
     })(),
+    user ? wearsCrown(user.id, env, deps) : false,
     user ? noteVisit(user, env, deps).catch(() => undefined) : undefined,
   ]);
   // billing: the server can verify Google Play purchases – only then does the Play app show "🛒 buy credits".
-  return json(200, { config, admin: isAdminUser(user, env), credits: state.credits, gift: state.gift, billing: Boolean(user && playServiceAccount(env)) });
+  return json(200, { config, admin: isAdminUser(user, env), credits: state.credits, gift: state.gift, billing: Boolean(user && playServiceAccount(env)), crown });
 }
 
 const VISIT_EVERY_MS = 30 * 60_000;
@@ -1232,6 +1234,8 @@ async function hall(request: Request, env: LabEnv, deps: LabDeps): Promise<Respo
   if (!user) return json(401, { error: 'sign in first' });
   if (!(await isApproved(user, env, deps))) return json(403, { error: 'waiting for approval' });
   const week = hallWeek(deps.now());
+  // The first visit after Friday 12:00 closes last week (a backup for the cron); never in the way of the hall.
+  await closeHallWeek(new URL(request.url).origin, env, deps).catch(() => undefined);
   const fields = 'id,user_id,hero_id,status,hero,nickname,emoji,submitted_at,duels,wins';
   const [listRes, mineRes] = await Promise.all([
     rest(env, deps, `hall_entries?week=eq.${week}&status=eq.approved&select=${fields}&order=submitted_at.desc&limit=300`),
@@ -1240,10 +1244,12 @@ async function hall(request: Request, env: LabEnv, deps: LabDeps): Promise<Respo
   if (!listRes.ok || !mineRes.ok) return json(503, { error: 'the hall is not ready' });
   const rows = (await listRes.json()) as HallRow[];
   const mine = ((await mineRes.json()) as HallRow[])[0];
+  const champion = await hallChampion(user.id, env, deps).catch(() => null);
   // A fresh random order every visit: no hero is always first.
   const order = rows.map((row) => ({ row, key: Math.random() })).sort((a, b) => a.key - b.key);
   return json(200, {
     week,
+    champion,
     entries: order.map(({ row }) => hallEntryView(row, user.id)),
     mine: mine
       ? {
@@ -1585,6 +1591,189 @@ async function hallVote(request: Request, env: LabEnv, deps: LabDeps): Promise<R
   const stats = statsRes.ok ? ((await statsRes.json()) as { duels: number; wins: number }[])[0] : undefined;
   const share = stats && stats.duels >= HALL_SHARE_FROM ? Math.round((stats.wins / stats.duels) * 100) : null;
   return json(200, { counted, left: countedLeft(today) - (counted ? 1 : 0), share });
+}
+
+/* ---------- 👑 the week's winner (stage 3) ---------- */
+
+/** A hero needs this many duels in the week to win (one lucky duel is not a win). */
+export const HALL_WIN_MIN_DUELS = 10;
+/** The winner's prize – given only after the owner's ✅ (the owner's decision). */
+export const HALL_WIN_CREDITS = 5;
+export const HALL_WIN_DECISIONS = ['approve', 'skip'] as const;
+type HallWinDecision = (typeof HALL_WIN_DECISIONS)[number];
+
+/** The week before the current one (its key: that Friday's date). */
+export function previousHallWeek(now: number): string {
+  const d = new Date(`${hallWeek(now)}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - 7);
+  return d.toISOString().slice(0, 10);
+}
+
+/**
+ * The week's winner: the best share of duels won, among heroes with at least HALL_WIN_MIN_DUELS duels; a tie → more
+ * duels, then the one sent first. null = no hero had enough duels.
+ */
+export function pickWinner<T extends Pick<HallRow, 'duels' | 'wins' | 'submitted_at'>>(rows: readonly T[]): T | null {
+  const share = (r: T) => Number(r.wins ?? 0) / Number(r.duels ?? 1);
+  const ranked = rows
+    .filter((r) => Number(r.duels ?? 0) >= HALL_WIN_MIN_DUELS)
+    .sort((a, b) => share(b) - share(a) || Number(b.duels) - Number(a.duels) || Date.parse(a.submitted_at) - Date.parse(b.submitted_at));
+  return ranked[0] ?? null;
+}
+
+interface WinnerRow {
+  week: string;
+  entry_id: string | null;
+  user_id: string | null;
+  hero: HallHero | null;
+  nickname: string | null;
+  emoji: string | null;
+  submitted_at: string | null;
+  duels: number;
+  wins: number;
+  status: 'pending' | 'approved' | 'skipped' | 'none';
+}
+
+/** Signature of a winner button: the week + the decision. */
+export function hallWinSignature(week: string, decision: string, secret: string): string {
+  return createHmac('sha256', secret).update(`hall-win:${week}:${decision}`).digest('hex');
+}
+const hallWinLink = (origin: string, week: string, decision: HallWinDecision, secret: string) =>
+  `${origin}/api/lab?action=hall-winner&week=${week}&d=${decision}&sig=${hallWinSignature(week, decision, secret)}`;
+
+/** Weeks already closed (memory of one server instance – saves the lookup on every hall visit). */
+const closedWeeks = new Set<string>();
+
+/**
+ * Closes the last week once (after Friday 12:00): picks the winner, keeps it in `hall_winners` (one row a week – the
+ * first server to insert it sends the Telegram; others change nothing) and asks the owner: ✅ +5 credits and the crown,
+ * or ❌ not this week. Called by the weekly cron (`hall-close`) and, as a backup, by the first hall visit after it.
+ */
+async function closeHallWeek(origin: string, env: LabEnv, deps: LabDeps): Promise<void> {
+  if (!authReady(env)) return;
+  const week = previousHallWeek(deps.now());
+  if (closedWeeks.has(week)) return;
+  const known = await rest(env, deps, `hall_winners?week=eq.${week}&select=week`);
+  if (!known.ok) return; // no table yet
+  if (((await known.json()) as unknown[]).length) {
+    closedWeeks.add(week);
+    return;
+  }
+  const listRes = await rest(env, deps, `hall_entries?week=eq.${week}&status=eq.approved&select=id,user_id,hero,nickname,emoji,submitted_at,duels,wins&limit=1000`);
+  if (!listRes.ok) return;
+  const rows = (await listRes.json()) as HallRow[];
+  const winner = pickWinner(rows);
+  const row: WinnerRow = {
+    week,
+    entry_id: winner?.id ?? null,
+    user_id: winner?.user_id ?? null,
+    hero: winner?.hero ?? null,
+    nickname: winner?.nickname ?? null,
+    emoji: winner?.emoji ?? null,
+    submitted_at: winner?.submitted_at ?? null,
+    duels: Number(winner?.duels ?? 0),
+    wins: Number(winner?.wins ?? 0),
+    status: winner ? 'pending' : 'none',
+  };
+  const ins = await rest(env, deps, 'hall_winners', {
+    method: 'POST',
+    headers: { Prefer: 'resolution=ignore-duplicates,return=representation' },
+    body: JSON.stringify(row),
+  });
+  if (!ins.ok) return;
+  closedWeeks.add(week);
+  if (!((await ins.json()) as unknown[]).length) return; // another server closed it first
+  if (!winner) {
+    if (rows.length) await sendTelegram(env, deps, `🏛️ שבוע ההיכל נסגר – אף גיבור לא הגיע ל-${HALL_WIN_MIN_DUELS} קרבות, אז אין גיבור שבוע הפעם.`);
+    return;
+  }
+  if (!env.APPROVE_SECRET) return;
+  const pct = Math.round((row.wins / Math.max(1, row.duels)) * 100);
+  const caption = [
+    `👑 גיבור השבוע בהיכל: ${winner.hero.name}`,
+    hallAnimals(winner.hero),
+    `${winner.emoji} ${winner.nickname}`,
+    `🏆 ניצח ב-${row.wins} מתוך ${row.duels} קרבות (${pct}%) · ${rows.length} גיבורים בהיכל`,
+    `לאשר? הילד/ה יקבלו ${HALL_WIN_CREDITS} קרדיטים, כתר 👑 לשבוע, והגיבור יוצג בראש ההיכל.`,
+  ].join('\n');
+  const buttons = [
+    { text: `✅ לאשר: +${HALL_WIN_CREDITS} וכתר`, url: hallWinLink(origin, week, 'approve', env.APPROVE_SECRET) },
+    { text: '❌ לא השבוע', url: hallWinLink(origin, week, 'skip', env.APPROVE_SECRET) },
+  ];
+  const pic = await rest(env, deps, `hall_entries?id=eq.${winner.id}&select=picture`);
+  const photo = pic.ok ? decodeHeroPicture(((await pic.json()) as { picture: string }[])[0]?.picture) : null;
+  if (photo) await sendTelegramPhoto(env, deps, photo, caption, buttons);
+  else await sendTelegram(env, deps, caption, buttons[0].text, buttons[0].url, buttons.slice(1));
+}
+
+/** The owner's ✅ / ❌ on the week's winner (signed; one atomic step – a second tap changes nothing). */
+async function hallWinner(request: Request, env: LabEnv, deps: LabDeps): Promise<Response> {
+  const url = new URL(request.url);
+  const week = url.searchParams.get('week') ?? '';
+  const decision = url.searchParams.get('d') as HallWinDecision;
+  const sig = url.searchParams.get('sig') ?? '';
+  const valid =
+    /^\d{4}-\d{2}-\d{2}$/.test(week) &&
+    env.APPROVE_SECRET &&
+    authReady(env) &&
+    HALL_WIN_DECISIONS.includes(decision) &&
+    safeEqual(sig, hallWinSignature(week, decision, env.APPROVE_SECRET));
+  if (!valid) return html(403, '⛔ קישור לא תקין', 'אפשר לאשר את גיבור השבוע רק מהכפתור בהודעת הטלגרם.');
+  const res = await rest(env, deps, `hall_winners?week=eq.${week}&status=eq.pending&select=user_id,hero`, {
+    method: 'PATCH',
+    headers: { Prefer: 'return=representation' },
+    body: JSON.stringify({ status: decision === 'approve' ? 'approved' : 'skipped', decided_at: new Date(deps.now()).toISOString() }),
+  });
+  if (!res.ok) return html(500, '😕 משהו השתבש', 'נסו ללחוץ שוב בעוד רגע.');
+  const row = ((await res.json()) as Pick<WinnerRow, 'user_id' | 'hero'>[])[0];
+  if (!row) {
+    const now = await rest(env, deps, `hall_winners?week=eq.${week}&select=status`);
+    const status = now.ok ? ((await now.json()) as Pick<WinnerRow, 'status'>[])[0]?.status : undefined;
+    return html(200, '✔️ כבר טופל', status === 'approved' ? 'גיבור השבוע כבר אושר.' : status === 'skipped' ? 'כבר בחרת "לא השבוע".' : 'לא נמצא גיבור לשבוע הזה.');
+  }
+  const name = row.hero?.name ?? 'הגיבור';
+  if (decision === 'skip' || !row.user_id) {
+    if (row.user_id) await logActivity(env, deps, row.user_id, 'hall', `👑 לא נבחר לגיבור השבוע · ${name}`);
+    return html(200, '👌 לא השבוע', `${name} לא יוצג כגיבור השבוע, ולא נוספו קרדיטים.`);
+  }
+  const balance = await rpcNumber(env, deps, 'add_credits', { uid: row.user_id, amount: HALL_WIN_CREDITS });
+  if (balance !== null && balance >= 0) await noteCreditGift(row.user_id, HALL_WIN_CREDITS, env, deps);
+  await logActivity(env, deps, row.user_id, 'hall', `👑 גיבור השבוע · ${name} · +${HALL_WIN_CREDITS}`);
+  return html(200, '👑 אושר!', `${name} הוא גיבור ההיכל של השבוע: ${HALL_WIN_CREDITS} קרדיטים נוספו, הכתר והגיבור בראש ההיכל – עד יום שישי הבא.`);
+}
+
+/** The last week's approved winner (shown at the top of the hall all this week), or null. */
+async function hallChampion(userId: string, env: LabEnv, deps: LabDeps) {
+  const res = await rest(env, deps, `hall_winners?week=eq.${previousHallWeek(deps.now())}&status=eq.approved&select=*`);
+  const row = res.ok ? ((await res.json()) as WinnerRow[])[0] : undefined;
+  if (!row?.entry_id || !row.hero || !row.submitted_at) return null;
+  return {
+    week: row.week,
+    hero: row.hero,
+    nickname: row.nickname ?? '',
+    emoji: row.emoji ?? '',
+    picture: hallPictureUrl({ id: row.entry_id, submitted_at: row.submitted_at }),
+    duels: row.duels,
+    wins: row.wins,
+    mine: row.user_id === userId,
+  };
+}
+
+/** 👑 Is this user last week's approved winner? (the crown on their profile picture this week) */
+async function wearsCrown(userId: string, env: LabEnv, deps: LabDeps): Promise<boolean> {
+  try {
+    const res = await rest(env, deps, `hall_winners?week=eq.${previousHallWeek(deps.now())}&status=eq.approved&user_id=eq.${encodeURIComponent(userId)}&select=week`);
+    return res.ok && ((await res.json()) as unknown[]).length > 0;
+  } catch {
+    return false;
+  }
+}
+
+/** The weekly cron (vercel.json, Friday after 12:00 Israel time). With CRON_SECRET set, only Vercel's call counts. */
+async function hallClose(request: Request, env: LabEnv, deps: LabDeps): Promise<Response> {
+  if (env.CRON_SECRET && request.headers.get('authorization') !== `Bearer ${env.CRON_SECRET}`) return json(401, { error: 'cron only' });
+  await closeHallWeek(new URL(request.url).origin, env, deps);
+  return json(200, { ok: true });
 }
 
 /* ---------- 🛒 credit purchases (Google Play Billing) ---------- */
@@ -2158,6 +2347,8 @@ export async function handleLab(request: Request, env: LabEnv, deps: LabDeps = {
     if (request.method === 'POST' && action === 'hall-duel') return await hallDuel(request, env, deps);
     if (request.method === 'POST' && action === 'hall-vote') return await hallVote(request, env, deps);
     if (request.method === 'GET' && action === 'hall-voice') return await hallVoice(request, env, deps);
+    if (request.method === 'GET' && action === 'hall-winner') return await hallWinner(request, env, deps);
+    if (request.method === 'GET' && action === 'hall-close') return await hallClose(request, env, deps);
     if (action.startsWith('admin-')) return await adminAction(action, request, env, deps);
     return json(404, { error: 'unknown action' });
   } catch {

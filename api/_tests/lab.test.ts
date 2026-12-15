@@ -4,7 +4,7 @@ import { CREDIT_PACKS as APP_PACKS } from '../../src/data/creditPacks.ts';
 import { HALL_QUESTIONS as APP_QUESTIONS } from '../../src/data/hallQuestions.ts';
 import { DEFAULT_VOICES as APP_DEFAULT_VOICES, TTS_VOICES as APP_VOICES } from '../../src/data/ttsVoices.ts';
 import { COLORING_PAGE_ANCHOR } from '../../src/data/coloringAnchor.ts';
-import { allowedModels, approveSignature, DEFAULT_VOICES, TTS_VOICES, cleanHallHero, cleanSource, HALL_QUESTIONS, hallSignature, hallWeek, israelDay, pickDuel, COLORING_ANCHOR, CREDIT_PACKS, creditSignature, escapeHtml, funnelCounts, handleLab, isImageRequest, paidLine, playServiceAccount, isGoogleAccountProblem, resetLabState, sanitizeConfig, sourceCounts, type LabDeps, type LabEnv } from '../lab.ts';
+import { allowedModels, approveSignature, DEFAULT_VOICES, TTS_VOICES, HALL_WIN_CREDITS, HALL_WIN_MIN_DUELS, pickWinner, previousHallWeek, cleanHallHero, cleanSource, HALL_QUESTIONS, hallSignature, hallWeek, israelDay, pickDuel, COLORING_ANCHOR, CREDIT_PACKS, creditSignature, escapeHtml, funnelCounts, handleLab, isImageRequest, paidLine, playServiceAccount, isGoogleAccountProblem, resetLabState, sanitizeConfig, sourceCounts, type LabDeps, type LabEnv } from '../lab.ts';
 
 const ENV: LabEnv = {
   GEMINI_API_KEY: 'gemini-secret',
@@ -48,6 +48,8 @@ interface FakeDb {
   /** ⚔️ hall_duels rows. */
   duels?: Record<string, unknown>[];
   voices?: { lang: string; question: string; version: string; audio: string }[];
+  /** 👑 hall_winners rows; undefined = the table is not there yet (404). */
+  winners?: Record<string, unknown>[];
 }
 
 /** PostgREST-like filters of a URL (col=eq.x / col=in.(a,b)) applied to a row. */
@@ -270,6 +272,21 @@ function fakeServices(db: FakeDb) {
             e.wins = Number(e.wins ?? 0) + (e.id === d.pick ? 1 : 0);
           }
       return new Response(null, { status: 204 });
+    }
+    if (url.startsWith('https://db.test/rest/v1/hall_winners')) {
+      if (!db.winners) return new Response('{"message":"relation does not exist"}', { status: 404 });
+      if (init?.method === 'POST') {
+        const row = JSON.parse(init.body as string) as Record<string, unknown>;
+        if (db.winners.some((w) => w.week === row.week)) return Response.json([], { status: 201 }); // ignore-duplicates
+        db.winners.push(row);
+        return Response.json([row], { status: 201 });
+      }
+      const rows = db.winners.filter((r) => matchesFilters(url, r));
+      if (init?.method === 'PATCH') {
+        rows.forEach((r) => Object.assign(r, JSON.parse(init.body as string)));
+        return Response.json(rows);
+      }
+      return Response.json(rows);
     }
     if (url.startsWith('https://db.test/rest/v1/hall_entries')) {
       expect(headers.apikey).toBe('service-secret');
@@ -1521,6 +1538,123 @@ describe('🏛️ Hall of Heroes', () => {
       db.hall![0].wins = 4;
       const mine = (await ((await hallOf('kid-token')).json() as Promise<Json>)).mine;
       expect(mine).toMatchObject({ duels: 7, wins: 4 });
+    });
+  });
+
+  describe('👑 the week\'s winner', () => {
+    const lastWeek = () => previousHallWeek(deps.now());
+    const entry = (n: number, user: string, duels: number, wins: number, minutes = 60) => ({
+      id: `f000000${n}-0000-4000-8000-000000000000`,
+      week: lastWeek(),
+      user_id: user,
+      hero_id: `hero-${n}`,
+      status: 'approved',
+      hero: { ...hero, name: `גיבור ${n}` },
+      nickname: `כינוי ${n}`,
+      emoji: '🦁',
+      picture: JPEG,
+      submitted_at: new Date(deps.now() - minutes * 60_000).toISOString(),
+      duels,
+      wins,
+    });
+    const close = () => handleLab(req('/api/lab?action=hall-close'), ENV, deps);
+
+    beforeEach(() => {
+      db.winners = [];
+    });
+
+    it('previousHallWeek = the Friday a week before the current week', () => {
+      const now = Date.parse('2026-12-18T10:30:00Z'); // Friday 12:30 → this week 2026-12-18
+      expect(previousHallWeek(now)).toBe('2026-12-11');
+      expect(previousHallWeek(Date.parse('2026-12-18T09:30:00Z'))).toBe('2026-12-04');
+    });
+
+    it('pickWinner: the best win share among heroes with enough duels; a tie → more duels, then the earlier one', () => {
+      const at = (m: number) => new Date(Date.UTC(2026, 11, 1, 0, m)).toISOString();
+      expect(pickWinner([{ duels: HALL_WIN_MIN_DUELS - 1, wins: 9, submitted_at: at(0) }])).toBeNull();
+      const lucky = { duels: 3, wins: 3, submitted_at: at(0) };
+      const good = { duels: 20, wins: 15, submitted_at: at(1) };
+      const fine = { duels: 40, wins: 28, submitted_at: at(2) };
+      expect(pickWinner([lucky, fine, good])).toBe(good); // 75% beats 70%; the 3-duel 100% does not count
+      const same = { duels: 40, wins: 30, submitted_at: at(3) };
+      expect(pickWinner([good, same])).toBe(same); // 75% each → more duels
+      const twin = { duels: 20, wins: 15, submitted_at: at(0) };
+      expect(pickWinner([good, twin])).toBe(twin); // all equal → sent first
+    });
+
+    it('closing: the winner goes to the owner with ✅ / ❌ – once; nothing is given before the ✅', async () => {
+      db.hall!.push(entry(1, 'kid-1', 20, 15), entry(2, 'kid-2', 20, 8), entry(3, 'owner-1', 2, 2));
+      const start = db.profiles['kid-1'].credits;
+      expect((await close()).status).toBe(200);
+      expect(db.winners).toEqual([expect.objectContaining({ week: lastWeek(), user_id: 'kid-1', status: 'pending', duels: 20, wins: 15 })]);
+      expect(db.photos).toHaveLength(1);
+      expect(db.photos[0].caption).toContain('גיבור 1');
+      expect(db.photos[0].caption).toContain('75%');
+      expect(db.photos[0].buttons!.map((b) => b.text)).toEqual([`✅ לאשר: +${HALL_WIN_CREDITS} וכתר`, '❌ לא השבוע']);
+      expect(db.profiles['kid-1'].credits).toBe(start);
+      // the first hall visit and the cron again: no second message
+      resetLabState();
+      await hallOf('kid2-token');
+      await close();
+      expect(db.photos).toHaveLength(1);
+      expect(db.winners).toHaveLength(1);
+    });
+
+    it('✅ adds the credits once (with the gift pop-up), the crown and the hero at the top of the hall; ❌ gives nothing', async () => {
+      db.hall!.push(entry(1, 'kid-1', 20, 15));
+      const start = Number(db.profiles['kid-1'].credits);
+      await close();
+      const [ok, no] = db.photos[0].buttons!.map((b) => b.url);
+      const forged = ok.replace(/sig=[0-9a-f]+/, 'sig=' + '0'.repeat(64));
+      expect((await tap(forged)).status).toBe(403);
+      expect((await tap(ok)).status).toBe(200);
+      expect(db.profiles['kid-1'].credits).toBe(start + HALL_WIN_CREDITS);
+      expect(db.profiles['kid-1'].credit_gift).toBe(HALL_WIN_CREDITS);
+      await tap(ok);
+      await tap(no); // too late – already approved
+      expect(db.profiles['kid-1'].credits).toBe(start + HALL_WIN_CREDITS);
+      expect(db.winners![0].status).toBe('approved');
+
+      const mine = (await (await hallOf('kid-token')).json()) as Json;
+      expect(mine.champion).toMatchObject({ hero: { name: 'גיבור 1' }, nickname: 'כינוי 1', duels: 20, wins: 15, mine: true });
+      expect(mine.champion.picture).toContain('action=hall-picture');
+      expect(((await (await hallOf('kid2-token')).json()) as Json).champion.mine).toBe(false);
+      const cfg = (token: string) => handleLab(req('/api/lab?action=config', { token }), ENV, deps).then((r) => r.json() as Promise<Json>);
+      expect((await cfg('kid-token')).crown).toBe(true);
+      expect((await cfg('kid2-token')).crown).toBe(false);
+    });
+
+    it('❌ not this week: no credits, no crown, no champion', async () => {
+      db.hall!.push(entry(1, 'kid-1', 20, 15));
+      const start = db.profiles['kid-1'].credits;
+      await close();
+      await tap(db.photos[0].buttons![1].url);
+      expect(db.winners![0].status).toBe('skipped');
+      expect(db.profiles['kid-1'].credits).toBe(start);
+      expect(((await (await hallOf('kid-token')).json()) as Json).champion).toBeNull();
+    });
+
+    it('no hero with enough duels → a short note to the owner, no winner; an empty hall → silence', async () => {
+      db.hall!.push(entry(1, 'kid-1', HALL_WIN_MIN_DUELS - 1, 9));
+      await close();
+      expect(db.winners![0]).toMatchObject({ status: 'none', user_id: null });
+      expect(db.telegram.at(-1)!.text).toContain('אין גיבור שבוע');
+      db.winners = [];
+      db.hall = [];
+      const before = db.telegram.length;
+      resetLabState();
+      await close();
+      expect(db.telegram.length).toBe(before);
+    });
+
+    it('the cron needs Vercel\'s secret when one is set; no winners table → nothing breaks', async () => {
+      const withSecret = { ...ENV, CRON_SECRET: 'cron-1' };
+      expect((await handleLab(req('/api/lab?action=hall-close'), withSecret, deps)).status).toBe(401);
+      const ok = new Request('https://lab.test/api/lab?action=hall-close', { headers: { authorization: 'Bearer cron-1' } });
+      expect((await handleLab(ok, withSecret, deps)).status).toBe(200);
+      db.winners = undefined;
+      expect((await close()).status).toBe(200);
+      expect((await hallOf('kid-token')).status).toBe(200);
     });
   });
 });
