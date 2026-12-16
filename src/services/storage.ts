@@ -41,6 +41,8 @@ export interface AppSettings {
   lang?: Lang;
   /** פרופסור ינשופי's "try a story" invite on the hero card was shown (once ever – services/storyNudge.ts). */
   storyInviteSeen?: boolean;
+  /** פרופסור ינשופי's "the flask leads home" tip was closed (once ever – ui/HomeHint). */
+  homeHintSeen?: boolean;
   /** 📣 The `?src=` of the first link that brought this device (services/source.ts) – sent with the sign-up. */
   source?: string;
   /** The owner's settings + content as the server last sent them (services/appConfig.ts) – the lab opens with them at once. */

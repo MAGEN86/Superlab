@@ -467,3 +467,7 @@ Tests live next to the code they test as `*.test.ts(x)`.
   Creator is a step-by-step wizard (one question per screen, big "הבא" / "הקודם"), no live preview.
   Keep screens uncluttered: free-text / optional fields hide behind a "➕ משהו אחר" / "(לא חובה)" button.
 - Icon-only buttons need `aria-label` in Hebrew. Decorative icons get `aria-hidden`.
+- NAVIGATION (the owner's decision, Dec 2026): the header's 🧪 flask = the main page; the first time a child leaves it,
+  פרופסור ינשופי's one-time bubble under it says so (ui/HomeHint, settings `homeHintSeen` – closed by a tap or by using the
+  flask). Tried and refused: a back arrow in the header (the credits live there), a 🏠 badge on the flask, a back / home row
+  at the top of every screen. Screens keep their own back buttons; the hall has none at the top.

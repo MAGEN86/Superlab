@@ -28,7 +28,7 @@ describe('🏛️ Hall of Heroes screen (demo hall)', () => {
 
   it('back on the screen, the hall is loaded again (a hero approved meanwhile shows up)', async () => {
     const spy = vi.spyOn(hallService, 'loadHall');
-    render(<HallOfHeroes heroes={[]} profile={{}} onEditProfile={() => {}} onCreateHero={() => {}} onBack={() => {}} />);
+    render(<HallOfHeroes heroes={[]} profile={{}} onEditProfile={() => {}} onCreateHero={() => {}} />);
     await screen.findByRole('button', { name: 'להגדיל את צפרדע-על' });
     const before = spy.mock.calls.length;
     document.dispatchEvent(new Event('visibilitychange'));
@@ -38,7 +38,7 @@ describe('🏛️ Hall of Heroes screen (demo hall)', () => {
 
   it('without a nickname: asks for one first (opens the profile)', async () => {
     const onEditProfile = vi.fn();
-    render(<HallOfHeroes heroes={[hero('a', 'אריה-צפרדע')]} profile={{}} onEditProfile={onEditProfile} onCreateHero={() => {}} onBack={() => {}} />);
+    render(<HallOfHeroes heroes={[hero('a', 'אריה-צפרדע')]} profile={{}} onEditProfile={onEditProfile} onCreateHero={() => {}} />);
     fireEvent.click(await screen.findByRole('button', { name: /להציג גיבור שלי/ }));
     const dialog = screen.getByRole('alertdialog');
     fireEvent.click(within(dialog).getByRole('button', { name: /לבחור כינוי/ }));
@@ -47,7 +47,7 @@ describe('🏛️ Hall of Heroes screen (demo hall)', () => {
 
   it('shows a hero of mine from inside the hall, then any hero opens big with arrows', async () => {
     const heroes = [hero('a', 'אריה-צפרדע'), hero('b', 'צפרדע-על')];
-    render(<HallOfHeroes heroes={heroes} profile={{ name: 'ד״ר נמר', emoji: '🐯' }} onEditProfile={() => {}} onCreateHero={() => {}} onBack={() => {}} />);
+    render(<HallOfHeroes heroes={heroes} profile={{ name: 'ד״ר נמר', emoji: '🐯' }} onEditProfile={() => {}} onCreateHero={() => {}} />);
     fireEvent.click(await screen.findByRole('button', { name: /להציג גיבור שלי/ }));
     fireEvent.click(screen.getByRole('button', { name: 'להציג את אריה-צפרדע בהיכל' }));
     fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: /כן, להציג/ }));
@@ -66,7 +66,7 @@ describe('🏛️ Hall of Heroes screen (demo hall)', () => {
 
   it('from a hero’s card: that hero is offered at once; without a nickname – after the nickname is picked', async () => {
     const card = hero('b', 'צפרדע-על');
-    const props = { heroes: [card], onEditProfile: () => {}, onCreateHero: () => {}, onBack: () => {}, initialHero: card };
+    const props = { heroes: [card], onEditProfile: () => {}, onCreateHero: () => {}, initialHero: card };
     const { rerender } = render(<HallOfHeroes {...props} profile={{}} />);
     expect(screen.getByRole('alertdialog')).toHaveTextContent('צריך קודם כינוי');
     fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: /לבחור כינוי/ }));

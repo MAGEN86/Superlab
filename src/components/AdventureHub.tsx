@@ -1,6 +1,7 @@
 import { motion } from 'framer-motion';
 import { ArrowRight, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { useBackLayer } from '../hooks/useBackLayer';
 import { FEATURES } from '../config/features';
 import { downloadStoryPdf } from '../services/download';
 import { deleteStory, loadHeroes, loadStories, subscribeLocalData } from '../services/storage';
@@ -34,6 +35,12 @@ export function AdventureHub({ hero, onBack, onOpenHero, initialStory, direct = 
     initialStory ? { name: 'story', story: initialStory } : direct || stories.length === 0 || pendingBook()?.heroId === hero.id ? { name: 'story' } : { name: 'menu' },
   );
   const [confirmId, setConfirmId] = useState<string | null>(null);
+  /** A book / the new-story form opened from this menu: the phone's "back" returns to the menu. */
+  const [fromMenu, setFromMenu] = useState(false);
+  const openMode = (next: Mode) => {
+    setFromMenu(true);
+    setMode(next);
+  };
   const refresh = () => setStories(loadStories(hero.id));
   // Books from the cloud copy (it arrives a moment after the lab opens) join the shelf.
   useEffect(() => subscribeLocalData(() => setStories(loadStories(hero.id))), [hero.id]);
@@ -43,6 +50,11 @@ export function AdventureHub({ hero, onBack, onOpenHero, initialStory, direct = 
     if (direct || initialStory || list.length === 0) onBack();
     else setMode({ name: 'menu' });
   };
+
+  useBackLayer(fromMenu && mode.name !== 'menu', () => {
+    setStories(loadStories(hero.id));
+    setMode({ name: 'menu' });
+  });
 
   /** A shared book on the friend's shelf still belongs to its own hero (the main hero of the book). */
   const ownerOf = (story: Story): Hero => (story.heroId === hero.id ? hero : (loadHeroes().find((h) => h.id === story.heroId) ?? hero));
@@ -73,7 +85,7 @@ export function AdventureHub({ hero, onBack, onOpenHero, initialStory, direct = 
       <div className={`grid gap-4 ${FEATURES.video ? 'sm:grid-cols-2' : ''}`}>
         <motion.button
           type="button"
-          onClick={() => setMode({ name: 'story' })}
+          onClick={() => openMode({ name: 'story' })}
           whileHover={{ scale: 1.02 }}
           whileTap={{ scale: 0.96 }}
           transition={{ type: 'spring', stiffness: 300, damping: 20 }}
@@ -87,7 +99,7 @@ export function AdventureHub({ hero, onBack, onOpenHero, initialStory, direct = 
         {FEATURES.video && (
           <motion.button
             type="button"
-            onClick={() => setMode({ name: 'video' })}
+            onClick={() => openMode({ name: 'video' })}
             whileTap={{ scale: 0.96 }}
             className="flex min-h-[80px] items-center justify-center gap-3 rounded-3xl border-[3px] border-lab-ink bg-lab-pink p-3 text-white shadow-pop sm:min-h-[110px] sm:gap-4 sm:p-5"
           >
@@ -105,7 +117,7 @@ export function AdventureHub({ hero, onBack, onOpenHero, initialStory, direct = 
             <li key={s.id} className="card-comic flex flex-col gap-3 p-3">
               <button
                 type="button"
-                onClick={() => setMode({ name: 'story', story: s })}
+                onClick={() => openMode({ name: 'story', story: s })}
                 className="group flex flex-col gap-2 text-start"
                 aria-label={t('hub.openBook', { title: s.title })}
               >
@@ -117,7 +129,7 @@ export function AdventureHub({ hero, onBack, onOpenHero, initialStory, direct = 
                 <span className="text-sm text-lab-ink/60">{t('hub.pages', { count: s.pages.length })}</span>
               </button>
               <div className="flex gap-2">
-                <Button3D variant="yellow" onClick={() => setMode({ name: 'story', story: s })} className="flex-1">
+                <Button3D variant="yellow" onClick={() => openMode({ name: 'story', story: s })} className="flex-1">
                   {t('hub.read')}
                 </Button3D>
                 <DownloadButton label={t('hub.downloadPdf')} compact onDownload={() => downloadStoryPdf(s, ownerOf(s), friendOf(s))} />

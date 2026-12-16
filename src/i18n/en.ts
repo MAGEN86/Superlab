@@ -291,6 +291,8 @@ export const en: Record<MessageKey, string> = {
   'delete.failedText': 'Something went wrong. You can try again in a moment.',
   'delete.retry': '🔁 Try again',
   'guide.name': 'Professor Hoot',
+  'hint.home': 'Tap the flask 🧪 at the top to go back to the main page!',
+  'hint.ok': '👍 Got it',
   'guide.moreTip': 'Professor Hoot – another tip',
   'lab.secret': 'The Secret Lab',
   'lab.youngOnly': 'Young scientists only',

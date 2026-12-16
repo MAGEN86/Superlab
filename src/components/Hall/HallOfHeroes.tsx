@@ -1,5 +1,4 @@
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { ArrowRight } from 'lucide-react';
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { useBackLayer } from '../../hooks/useBackLayer';
 import { useLang, useT } from '../../hooks/useLang';
@@ -23,7 +22,6 @@ interface HallOfHeroesProps {
   /** Opens "🧑‍🔬 my profile" (a nickname is needed before a hero can be shown). */
   onEditProfile: () => void;
   onCreateHero: () => void;
-  onBack: () => void;
   /** Came from a hero's card ("🏛️ show in the hall"): that hero is offered right away (after a nickname, if needed). */
   initialHero?: Hero;
 }
@@ -282,7 +280,7 @@ function HallGate({ demo }: { demo: boolean }) {
  * their own hero's state, can show / change their hero right here (a picker of their gallery), and can tap any
  * hero to see it big (with arrows to go through the hall).
  */
-export function HallOfHeroes({ heroes, profile, onEditProfile, onCreateHero, onBack, initialHero }: HallOfHeroesProps) {
+export function HallOfHeroes({ heroes, profile, onEditProfile, onCreateHero, initialHero }: HallOfHeroesProps) {
   const t = useT();
   const reduceMotion = useReducedMotion();
   const hall = useSyncExternalStore(subscribeHall, hallSnapshot);
@@ -415,11 +413,6 @@ export function HallOfHeroes({ heroes, profile, onEditProfile, onCreateHero, onB
 
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-5">
-      <Button3D variant="white" onClick={onBack} className="self-start">
-        <ArrowRight className="size-6 ltr:-scale-x-100" aria-hidden />
-        {t('hall.back')}
-      </Button3D>
-
       <HallGate demo={Boolean(hall?.demo)} />
 
       {hall?.champion && <HallChampionCard champion={hall.champion} onOpen={() => setChampionOpen(true)} />}

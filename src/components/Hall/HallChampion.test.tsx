@@ -27,7 +27,7 @@ describe('👑 hall champion + crown', () => {
 
   it("last week's hero sits at the top of the hall with its win share", async () => {
     saveHero(hero('a', 'אריה-צפרדע'));
-    render(<HallOfHeroes heroes={[]} profile={{ name: 'ד״ר נמר' }} onEditProfile={() => {}} onCreateHero={() => {}} onBack={() => {}} />);
+    render(<HallOfHeroes heroes={[]} profile={{ name: 'ד״ר נמר' }} onEditProfile={() => {}} onCreateHero={() => {}} />);
     const card = await screen.findByRole('region', { name: /גיבור ההיכל של השבוע/ });
     expect(card).toHaveTextContent('אריה-צפרדע');
     expect(card).toHaveTextContent('71% ניצחונות'); // the demo champion: 17 of 24

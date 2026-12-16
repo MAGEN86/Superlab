@@ -20,7 +20,7 @@ const hero = (id: string, name: string): Hero =>
     isMock: false,
   }) as Hero;
 
-const open = () => render(<HallOfHeroes heroes={[]} profile={{ name: 'ד״ר נמר' }} onEditProfile={() => {}} onCreateHero={() => {}} onBack={() => {}} />);
+const open = () => render(<HallOfHeroes heroes={[]} profile={{ name: 'ד״ר נמר' }} onEditProfile={() => {}} onCreateHero={() => {}} />);
 
 describe('⚔️ hall duel (demo hall)', () => {
   beforeEach(() => {

@@ -11,6 +11,7 @@ import { Button3D } from './components/ui/Button3D';
 import { CreditBalance, NoCreditsNotice } from './components/ui/CreditCost';
 import { CreditGiftNotice } from './components/ui/CreditGift';
 import { LabLoader } from './components/ui/LabLoader';
+import { HomeHint } from './components/ui/HomeHint';
 import { ProfileDialog } from './components/ui/ProfileDialog';
 import { CertificateDialog } from './components/ui/CertificateDialog';
 import { SecretLabBackdrop } from './components/ui/SecretLab';
@@ -91,17 +92,16 @@ export default function App({ account }: AppProps = {}) {
   }, [view]);
   // Screens AND inner layers (services/backLayers.ts: the hall's picker, a duel…) share one back stack.
   const backStack = useRef<({ view: View } | { layer: BackLayer })[]>([]);
-  const lastView = () => {
+  /** The screen "back" returns to (inner layers skipped). */
+  const viewBefore = (): View | null => {
     for (let i = backStack.current.length - 1; i >= 0; i--) {
       const entry = backStack.current[i];
       if ('view' in entry) return entry.view;
     }
     return null;
   };
-  const [previous, setPrevious] = useState<View | null>(null);
   const go = useCallback((next: View) => {
     backStack.current.push({ view: viewRef.current });
-    setPrevious(viewRef.current);
     window.history.pushState({ lab: backStack.current.length }, '');
     setView(next);
   }, []);
@@ -124,7 +124,6 @@ export default function App({ account }: AppProps = {}) {
         if (popLayer(top.layer) === 'skip') window.history.back();
         return;
       }
-      setPrevious(lastView());
       if (top) setView(top.view);
     };
     window.addEventListener('popstate', onPop);
@@ -174,7 +173,9 @@ export default function App({ account }: AppProps = {}) {
   };
 
   const showCard = (hero: Hero) => {
-    if (viewRef.current.name === 'card') setView({ name: 'card', hero });
+    // A new hero's card takes the creator's place: "back" from it goes where the creator was opened from
+    // (not to an empty creator).
+    if (viewRef.current.name === 'card' || viewRef.current.name === 'create') setView({ name: 'card', hero });
     else go({ name: 'card', hero });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -280,7 +281,16 @@ export default function App({ account }: AppProps = {}) {
             )}
           </div>
 
-          <button type="button" onClick={() => view.name !== 'home' && go({ name: 'home' })} className="flex min-h-11 min-w-11 items-center justify-center gap-2" aria-label={t('app.homeLabel')}>
+          <button
+            type="button"
+            onClick={() => {
+              if (view.name === 'home') return;
+              if (!settings.homeHintSeen) updateSettings({ homeHintSeen: true });
+              go({ name: 'home' });
+            }}
+            className="flex min-h-11 min-w-11 items-center justify-center gap-2"
+            aria-label={t('app.homeLabel')}
+          >
             <motion.span
               aria-hidden
               animate={{ rotate: [0, -12, 12, -6, 0] }}
@@ -312,6 +322,8 @@ export default function App({ account }: AppProps = {}) {
             }
           </div>
         </div>
+        {/* פרופסור ינשופי's one-time tip: the flask leads home (first time away from home). */}
+        {view.name !== 'home' && !settings.homeHintSeen && !loadingEmojis && <HomeHint onClose={() => updateSettings({ homeHintSeen: true })} />}
       </header>
 
       {announcement && (
@@ -360,9 +372,9 @@ export default function App({ account }: AppProps = {}) {
           />
         )}
 
-        {/* The card's back button always leads to the gallery (a real "back" when we came from there). */}
+        {/* The card's back button leads to the gallery (a real "back" when we came from there). */}
         {view.name === 'card' && (
-          <Button3D variant="white" onClick={() => (previous?.name === 'gallery' ? goBack() : go({ name: 'gallery' }))} className="mb-3">
+          <Button3D variant="white" onClick={() => (viewBefore()?.name === 'gallery' ? goBack() : go({ name: 'gallery' }))} className="mb-3">
             <ArrowRight className="size-6 ltr:-scale-x-100" aria-hidden />
             {t('nav.backToGallery')}
           </Button3D>
@@ -402,7 +414,6 @@ export default function App({ account }: AppProps = {}) {
               profile={profile}
               onEditProfile={() => setProfileOpen(true)}
               onCreateHero={() => go({ name: 'create' })}
-              onBack={goBack}
             />
           )}
 
