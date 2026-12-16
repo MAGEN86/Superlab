@@ -229,8 +229,9 @@ src/
                          "My profile" item.
                          🧪 LAB HEROES (the owner's decision – a live hall from day one): on the admin tab the owner puts up to 4 of
                          their OWN heroes in the hall (`admin-hall-lab` / `-remove`): hall_entries rows with week = 'lab' (HALL_LAB)
-                         and NO user_id – in every week's hall (after the children's) and in duels, shown "by 🦉 פרופסור ינשופי"
-                         (`house`, services/hall inventorOf), but they NEVER win (the week's winner comes from that week's children's
+                         and NO user_id – in every week's hall (after the children's) and in duels, shown by the OWNER's own nickname +
+                         emoji from "🧑‍🔬 הפרופיל שלי" (copied when added, refreshed whenever the admin hall tab opens – the owner's
+                         decision, Dec 2026; no nickname yet → "by 🦉 פרופסור ינשופי"; `house`, services/hall inventorOf), but they NEVER win (the week's winner comes from that week's children's
                          rows only); their duels / wins start again when a week closes.
                          👑 WINNER BY HAND (mostly for the launch – to show what a winner looks like): "👑 להציג כמנצח" on any hall /
                          lab hero → `admin-hall-champion` writes last week's hall_winners row (approved, `manual`, prize 0 – no

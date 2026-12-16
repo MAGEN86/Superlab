@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { Hero } from '../types/hero';
-import { canShowInHall, hallAvailable, hallHeroOf, HallError, hallSnapshot, loadHall, submitToHall } from './hall';
+import { canShowInHall, hallAvailable, hallHeroOf, HallError, hallSnapshot, inventorOf, loadHall, submitToHall } from './hall';
 import { resetStorageForTests, saveHero } from './storage';
 import { DEFAULT_APP_CONFIG } from '../types/appConfig';
 
@@ -69,5 +69,14 @@ describe('⏰ hallWeekEnds', () => {
     expect(new Date(hallWeekEnds(Date.parse('2026-12-18T09:59:00Z'))).toISOString()).toBe('2026-12-18T10:00:00.000Z');
     expect(new Date(hallWeekEnds(Date.parse('2026-12-18T10:00:00Z'))).toISOString()).toBe('2026-12-25T10:00:00.000Z');
     expect(new Date(hallWeekEnds(Date.parse('2026-07-01T12:00:00Z'))).toISOString()).toBe('2026-07-03T09:00:00.000Z');
+  });
+});
+
+describe('🧑‍🔬 inventorOf', () => {
+  const t = () => '🦉 פרופסור ינשופי';
+  it("a child's hero and a lab hero with the owner's nickname show the nickname; a lab hero without one – the professor", () => {
+    expect(inventorOf({ emoji: '🐯', nickname: 'ברק' }, t)).toBe('🐯 ברק');
+    expect(inventorOf({ emoji: '🦁', nickname: 'ד״ר מגן', house: true }, t)).toBe('🦁 ד״ר מגן');
+    expect(inventorOf({ emoji: '🦉', nickname: '', house: true }, t)).toBe('🦉 פרופסור ינשופי');
   });
 });

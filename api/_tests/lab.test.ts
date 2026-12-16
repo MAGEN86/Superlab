@@ -50,6 +50,8 @@ interface FakeDb {
   voices?: { lang: string; question: string; version: string; audio: string }[];
   /** 👑 hall_winners rows; undefined = the table is not there yet (404). */
   winners?: Record<string, unknown>[];
+  /** 🧑‍🔬 lab_profiles data by user id. */
+  labProfiles?: Record<string, Record<string, unknown>>;
 }
 
 /** PostgREST-like filters of a URL (col=eq.x / col=in.(a,b)) applied to a row. */
@@ -313,6 +315,11 @@ function fakeServices(db: FakeDb) {
         return headers.Prefer?.includes('return=representation') ? Response.json(rows) : new Response(null, { status: 204 });
       }
       return Response.json(rows);
+    }
+    if (url.startsWith('https://db.test/rest/v1/lab_profiles')) {
+      const uid = decodeURIComponent(/user_id=eq\.([^&]+)/.exec(url)?.[1] ?? '');
+      const data = db.labProfiles?.[uid];
+      return Response.json(data ? [{ data }] : []);
     }
     throw new Error(`unexpected fetch ${url}`);
   });
@@ -1781,6 +1788,19 @@ describe('🏛️ Hall of Heroes', () => {
       expect(data.entries).toHaveLength(0); // the children's list stays apart
       await admin('admin-hall-lab-remove', { entry: labs[0].id });
       expect(db.hall!.filter((r) => r.week === HALL_LAB)).toHaveLength(3);
+    });
+
+    it('🧪 lab heroes carry the owner\'s own nickname + emoji, refreshed when the admin hall tab opens', async () => {
+      db.labProfiles = { 'owner-1': { name: 'ד״ר מגן', emoji: '🦁' } };
+      await addLab(1);
+      expect(db.hall!.find((r) => r.week === HALL_LAB)).toMatchObject({ nickname: 'ד״ר מגן', emoji: '🦁' });
+      const shown = (await (await hallOf('kid2-token')).json()) as Json;
+      expect(shown.entries[0]).toMatchObject({ nickname: 'ד״ר מגן', emoji: '🦁', house: true });
+      // a new nickname: the admin hall tab puts it on every lab hero
+      db.labProfiles['owner-1'] = { name: 'מגן', emoji: '🐯' };
+      const data = (await (await admin('admin-hall')).json()) as Json;
+      expect(data.lab[0]).toMatchObject({ nickname: 'מגן', emoji: '🐯' });
+      expect(db.hall!.find((r) => r.week === HALL_LAB)).toMatchObject({ nickname: 'מגן', emoji: '🐯' });
     });
 
     it('🧪 lab heroes are in every week\'s hall and duels (by the professor), but never win; their numbers start again', async () => {

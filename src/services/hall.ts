@@ -37,9 +37,9 @@ const RASTER = /^data:image\/(jpeg|png|webp);base64,/;
 /** The server takes pictures up to ~2 MB of base64 – bigger ones are shrunk first. */
 const MAX_PICTURE = 1_900_000;
 
-/** Who made a hall hero, as shown: the child's emoji + nickname, or פרופסור ינשופי for a 🧪 lab hero. */
+/** Who made a hall hero, as shown: the emoji + nickname (a 🧪 lab hero: the owner's), or פרופסור ינשופי for a lab hero with none. */
 export const inventorOf = (e: { emoji: string; nickname: string; house?: boolean }, t: (key: 'hall.labWho') => string): string =>
-  e.house ? t('hall.labWho') : `${e.emoji} ${e.nickname}`;
+  e.house && !e.nickname ? t('hall.labWho') : `${e.emoji} ${e.nickname}`;
 
 /** The hero's picture as the server takes it (shrunk first when too big). */
 export async function hallImage(hero: Hero): Promise<string> {

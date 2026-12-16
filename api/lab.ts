@@ -1207,9 +1207,23 @@ interface HallRow {
  * 🧪 LAB HEROES: up to HALL_LAB_MAX heroes the owner adds on the admin page so the hall is alive from day one (few
  * children yet). Kept in hall_entries with week = HALL_LAB and no user: shown every week and drawn into duels like any
  * hero, but they can NEVER win (closeHallWeek looks at this week's children's heroes only); their duels / wins start
- * again when a week closes. Shown "by פרופסור ינשופי" (`house`).
+ * again when a week closes. Shown by the OWNER's own nickname + emoji (their "🧑‍🔬 my profile" – copied onto the rows
+ * when one is added and refreshed whenever the admin hall tab opens; the owner's decision, Dec 2026); a lab hero with
+ * no nickname yet is shown "by פרופסור ינשופי" (`house`).
  */
 export const HALL_LAB = 'lab';
+
+/** The owner's nickname + emoji for their lab heroes ('' / 🦉 = none yet → the app shows פרופסור ינשופי). */
+async function ownerHallName(ownerId: string, env: LabEnv, deps: LabDeps): Promise<{ nickname: string; emoji: string }> {
+  try {
+    const res = await rest(env, deps, `lab_profiles?user_id=eq.${encodeURIComponent(ownerId)}&select=data`);
+    const data = res.ok ? asObject(((await res.json()) as { data?: unknown }[])[0]?.data) : {};
+    const nickname = cleanText(data.name, 16);
+    return nickname ? { nickname, emoji: cleanText(data.emoji, 16) || '🧑‍🔬' } : { nickname: '', emoji: '🦉' };
+  } catch {
+    return { nickname: '', emoji: '🦉' };
+  }
+}
 export const HALL_LAB_MAX = 4;
 /** This week's heroes + the lab heroes (a PostgREST filter). */
 const hallWeekFilter = (week: string) => `week=in.(${week},${HALL_LAB})`;
@@ -2310,9 +2324,21 @@ async function adminAction(action: string, request: Request, env: LabEnv, deps: 
     const week = hallWeek(deps.now());
     const [entries, lab, winners] = await Promise.all([
       rest(env, deps, `hall_entries?week=eq.${week}&select=id,user_id,status,hero,nickname,emoji,submitted_at,duels,wins&order=submitted_at.desc&limit=1000`),
-      rest(env, deps, `hall_entries?week=eq.${HALL_LAB}&select=id,hero_id,status,hero,submitted_at,duels,wins&order=submitted_at.asc&limit=20`),
+      rest(env, deps, `hall_entries?week=eq.${HALL_LAB}&select=id,hero_id,status,hero,nickname,emoji,submitted_at,duels,wins&order=submitted_at.asc&limit=20`),
       rest(env, deps, 'hall_winners?select=week,entry_id,user_id,hero,nickname,emoji,duels,wins,status,prize,manual,decided_at&order=week.desc&limit=20'),
     ]);
+    // The lab heroes carry the owner's CURRENT nickname (it may have changed since they were added) – and so does a
+    // lab hero shown as this week's champion.
+    const labRows = (lab.ok ? await lab.json() : []) as { nickname?: string; emoji?: string }[];
+    const name = await ownerHallName(admin.id, env, deps);
+    if (labRows.some((r) => r.nickname !== name.nickname || r.emoji !== name.emoji)) {
+      const patch = { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify(name) };
+      await Promise.all([
+        rest(env, deps, `hall_entries?week=eq.${HALL_LAB}`, patch),
+        rest(env, deps, `hall_winners?week=eq.${previousHallWeek(deps.now())}&user_id=is.null&entry_id=not.is.null`, patch),
+      ]);
+      labRows.forEach((r) => Object.assign(r, name));
+    }
     return json(200, {
       week,
       minDuels: HALL_WIN_MIN_DUELS,
@@ -2320,7 +2346,7 @@ async function adminAction(action: string, request: Request, env: LabEnv, deps: 
       championWeek: previousHallWeek(deps.now()),
       credits: HALL_WIN_CREDITS,
       entries: entries.ok ? await entries.json() : [],
-      lab: lab.ok ? await lab.json() : [],
+      lab: labRows,
       labMax: HALL_LAB_MAX,
       winners: winners.ok ? await winners.json() : [],
       ready: entries.ok,
@@ -2352,6 +2378,7 @@ async function adminAction(action: string, request: Request, env: LabEnv, deps: 
     const have = (await now.json()) as { hero_id: string }[];
     if (have.some((r) => r.hero_id === heroId)) return json(409, { error: 'already' });
     if (have.length >= HALL_LAB_MAX) return json(409, { error: 'full' });
+    const name = await ownerHallName(admin.id, env, deps);
     const res = await rest(env, deps, 'hall_entries', {
       method: 'POST',
       headers: { Prefer: 'return=minimal' },
@@ -2362,8 +2389,7 @@ async function adminAction(action: string, request: Request, env: LabEnv, deps: 
         status: 'approved',
         hero,
         picture: body.image,
-        nickname: '',
-        emoji: '🦉',
+        ...name,
         submitted_at: new Date(deps.now()).toISOString(),
       }),
     });
