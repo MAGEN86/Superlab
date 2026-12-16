@@ -2,7 +2,6 @@ import { AnimatePresence } from 'framer-motion';
 import { Flag } from 'lucide-react';
 import { useState } from 'react';
 import { reportContent, type ContentReport, type ReportReason } from '../../services/notices';
-import { Button3D } from './Button3D';
 import { ConfirmDialog } from './ConfirmDialog';
 import { useT } from '../../hooks/useLang';
 
@@ -28,10 +27,17 @@ export function ReportButton({ getReport, className = '' }: ReportButtonProps) {
 
   return (
     <span className="flex flex-col items-center gap-1">
-      <Button3D variant="white" onClick={() => setOpen(true)} disabled={state === 'busy' || state === 'sent'} className={`text-base ${className}`}>
-        <Flag className="size-5" aria-hidden />
+      {/* Small and quiet (the owner's decision): there for whoever needs it, never pulling the eye from the hero.
+          The tap area stays ~44px tall. */}
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        disabled={state === 'busy' || state === 'sent'}
+        className={`inline-flex min-h-11 items-center justify-center gap-1 rounded-full px-3 text-sm font-semibold text-lab-ink/45 transition-colors hover:bg-lab-ink/5 hover:text-lab-ink/70 focus-visible:outline-2 focus-visible:outline-lab-purple disabled:hover:bg-transparent ${className}`}
+      >
+        <Flag className="size-3.5" aria-hidden />
         {state === 'busy' ? t('common.sending') : state === 'sent' ? t('report.sent') : t('report.button')}
-      </Button3D>
+      </button>
       {state === 'sent' && <span className="text-xs font-bold text-lab-ink/60">{t('report.thanks')}</span>}
       {state === 'failed' && (
         <span role="alert" className="text-xs font-bold text-red-700">

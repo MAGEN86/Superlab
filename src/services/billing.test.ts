@@ -4,7 +4,7 @@ let billingOn = true;
 const setBalance = vi.fn();
 vi.mock('./auth', () => ({ accountsEnabled: () => true, currentAccessToken: () => 'token', LAB_API: '/api/lab' }));
 vi.mock('./appConfig', () => ({ serverBilling: () => billingOn, setBalance: (n: number) => setBalance(n) }));
-const { buyPack, canBuyCredits, formatPrice, inPlayApp, loadOffers, resetBilling, restorePurchases } = await import('./billing');
+const { buyPack, cachedOffers, canBuyCredits, formatPrice, inPlayApp, loadOffers, OFFERS_TIMEOUT_MS, resetBilling, restorePurchases } = await import('./billing');
 
 const consume = vi.fn(() => Promise.resolve());
 const dgs = {
@@ -54,6 +54,24 @@ describe('billing (Google Play)', () => {
     const offers = await loadOffers();
     expect(offers.map((o) => o.id)).toEqual(['credits_5', 'credits_12', 'credits_25']); // credits_50 not in Play yet
     expect(offers[1].price).toBe(formatPrice({ currency: 'ILS', value: '9.90' }));
+  });
+
+  it('Google does not answer the prices → asked again after a time limit (no endless empty tiles)', async () => {
+    vi.useFakeTimers();
+    try {
+      dgs.getDetails.mockImplementationOnce(() => new Promise(() => {})); // never answers
+      const offers = loadOffers();
+      await vi.advanceTimersByTimeAsync(OFFERS_TIMEOUT_MS + 10);
+      expect((await offers).map((o) => o.id)).toEqual(['credits_5', 'credits_12', 'credits_25']);
+      expect(cachedOffers()).toHaveLength(3); // shown at once next time
+
+      dgs.getDetails.mockImplementationOnce(() => new Promise(() => {})).mockImplementationOnce(() => new Promise(() => {}));
+      const never = loadOffers().catch((e: Error) => e.message);
+      await vi.advanceTimersByTimeAsync(2 * OFFERS_TIMEOUT_MS + 20);
+      expect(await never).toBe('timeout'); // twice no answer → the window says so (with "try again")
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('a purchase goes to our server, the balance updates, the purchase is consumed', async () => {

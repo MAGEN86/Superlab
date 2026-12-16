@@ -146,7 +146,7 @@ export function CreditBalance() {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -8, scale: 0.95 }}
             transition={{ duration: 0.15 }}
-            className="absolute top-full end-0 z-50 mt-2 flex w-64 flex-col items-center gap-2 rounded-3xl border-[3px] border-lab-ink bg-white p-4 text-center text-lab-ink shadow-soft"
+            className="absolute top-full start-0 z-50 mt-2 flex w-64 flex-col items-center gap-2 rounded-3xl border-[3px] border-lab-ink bg-white p-4 text-center text-lab-ink shadow-soft"
           >
             <p className="font-display text-2xl font-black">{t('credits.balance', { credits })}</p>
             <p className="text-sm text-lab-ink/70">{t('credits.prices')}</p>

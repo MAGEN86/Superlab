@@ -18,7 +18,7 @@ const hero = (id: string, name: string): Hero => ({
 });
 
 const renderGallery = (onDelete = vi.fn()) => {
-  render(<Gallery heroes={[hero('a', 'קיקי'), hero('b', 'בומבה')]} onOpen={() => {}} onAdventure={() => {}} onDelete={onDelete} onCreate={() => {}} />);
+  render(<Gallery heroes={[hero('a', 'קיקי'), hero('b', 'בומבה')]} onOpen={() => {}} onDelete={onDelete} onCreate={() => {}} />);
   return onDelete;
 };
 

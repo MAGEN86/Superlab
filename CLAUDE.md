@@ -241,6 +241,9 @@ src/
                          a duel, a dialog…). hooks/useBackLayer(open, close): while open, "back" calls close and the screen stays;
                          closed by its own button → its history entry is taken away; the screen left with it open → a "dead" entry
                          that "back" skips. Use it for any new view that opens over a screen.
+    repaint.ts           🩹 Play app only (inPlayApp): some phones left a pale band – the ghost of the volume panel after ring → vibrate
+                         – over the full-screen (sticky immersive) app. watchScreenRepaint (main.tsx) redraws the whole screen (an
+                         invisible full-screen layer for two frames) on resize / focus / back on the screen and every 4 s.
     pwa.ts               registerServiceWorker (production build only) → public/sw.js: pages network-first with a Hebrew
                          offline screen, /assets + /icons cache-first, /api and other sites never touched
     share.ts             "📤 שיתוף": hero picture / coloring page / book (ONE file: the same A4 PDF book as the

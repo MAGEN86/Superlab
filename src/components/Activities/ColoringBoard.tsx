@@ -176,7 +176,7 @@ export function ColoringBoard({ hero }: { hero: Hero }) {
           </Button3D>
           <DownloadButton label={t('coloring.download')} disabled={!ready} onDownload={() => downloadImage(colored(), t('coloring.myDrawing', { name: hero.name }))} />
           <ShareButton label={t('coloring.share')} getPack={() => coloringSharePack(hero)} className="w-full" />
-          <ReportButton getReport={() => ({ what: 'coloring', name: hero.name, image: sheet?.url })} className="w-full" />
+          <ReportButton getReport={() => ({ what: 'coloring', name: hero.name, image: sheet?.url })} />
         </div>
       </div>
 

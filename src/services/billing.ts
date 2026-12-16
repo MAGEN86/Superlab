@@ -40,11 +40,29 @@ function digitalGoods(): Promise<DigitalGoodsService | null> {
     try {
       return await w.getDigitalGoodsService(PLAY_BILLING);
     } catch {
+      service = null; // a failed connection is tried again next time, not kept
       return null;
     }
   })();
   return service;
 }
+
+/** How long Google may take to tell the prices before we ask again (it sometimes never answers – the window stayed on
+ *  its empty loading tiles, Dec 2026). */
+export const OFFERS_TIMEOUT_MS = 8000;
+
+const timeout = <T>(promise: Promise<T>, ms: number): Promise<T> =>
+  new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('timeout')), ms);
+    promise.then(
+      (v) => (clearTimeout(timer), resolve(v)),
+      (e: unknown) => (clearTimeout(timer), reject(e instanceof Error ? e : new Error(String(e)))),
+    );
+  });
+
+/** The last packs Google told us (memory) – the buy window shows them at once next time. */
+let lastOffers: PackOffer[] = [];
+export const cachedOffers = (): PackOffer[] => lastOffers;
 
 const PLAY_APP_REFERRER = 'android-app://com.magen86.superlab';
 const PLAY_APP_KEY = 'superlab-play-app';
@@ -85,14 +103,25 @@ export function formatPrice(price: { currency: string; value: string }, lang = g
 
 /** The packs Google knows about, with their prices (a pack missing in Play Console is left out). */
 export async function loadOffers(): Promise<PackOffer[]> {
-  const dgs = await digitalGoods();
-  if (!dgs) return [];
-  const details = await dgs.getDetails(CREDIT_PACKS.map((p) => p.id));
-  return CREDIT_PACKS.flatMap((pack) => {
-    const item = details.find((d) => d.itemId === pack.id);
-    if (item) knownPrices.set(pack.id, item.price);
-    return item ? [{ ...pack, price: formatPrice(item.price) }] : [];
-  });
+  // Two tries, each with a time limit; a late / broken Play connection is dropped so the second try opens a new one.
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const dgs = await timeout(digitalGoods(), OFFERS_TIMEOUT_MS);
+      if (!dgs) return [];
+      const details = await timeout(dgs.getDetails(CREDIT_PACKS.map((p) => p.id)), OFFERS_TIMEOUT_MS);
+      const offers = CREDIT_PACKS.flatMap((pack) => {
+        const item = details.find((d) => d.itemId === pack.id);
+        if (item) knownPrices.set(pack.id, item.price);
+        return item ? [{ ...pack, price: formatPrice(item.price) }] : [];
+      });
+      if (offers.length) lastOffers = offers;
+      return offers;
+    } catch (e) {
+      service = null;
+      if (attempt === 1) throw e;
+    }
+  }
+  return [];
 }
 
 export type BuyResult = { ok: true; added: number; credits: number } | { ok: false; reason: 'cancelled' | 'pending' | 'failed' };
@@ -173,5 +202,6 @@ export async function restorePurchases(): Promise<void> {
 /** Tests only. */
 export function resetBilling(): void {
   service = null;
+  lastOffers = [];
   knownPrices.clear();
 }

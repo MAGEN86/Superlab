@@ -5,7 +5,7 @@ import { useCredits } from '../../hooks/useAppConfig';
 import { useCanBuy } from '../../hooks/useCanBuy';
 import { useT } from '../../hooks/useLang';
 import { useParentGate } from '../../hooks/useParentGate';
-import { buyPack, loadOffers, type PackOffer } from '../../services/billing';
+import { buyPack, cachedOffers, loadOffers, type PackOffer } from '../../services/billing';
 import { playSound } from '../../services/sound';
 import { Button3D } from './Button3D';
 import { DIALOG_ATTR, toBody } from './dialogLayer';
@@ -20,21 +20,35 @@ export function BuyCreditsButton({ className = '', onBought }: { className?: str
   const available = useCanBuy();
   const [open, setOpen] = useState(false);
   const { ask, gate } = useParentGate();
+  const still = useReducedMotion();
 
   if (!available) return null;
   return (
     <>
-      {/* The main way to get credits: a big shiny green "store" button – a coin + the words. */}
+      {/* The main way to get credits: a gold "treasure" button – a coin in a round badge, a shine that sweeps across
+          now and then, a small "+" badge (the owner asked for a nicer one, Dec 2026). */}
       <button
         type="button"
         onClick={() => ask(() => setOpen(true))}
-        className={`btn-3d relative w-full overflow-hidden bg-gradient-to-b from-emerald-300 via-lab-green to-emerald-600 py-2 text-white ${className}`}
+        className={`btn-3d relative w-full overflow-hidden bg-gradient-to-b from-amber-200 via-amber-300 to-amber-500 py-1.5 ps-2 pe-4 text-lab-ink ${className}`}
       >
-        <span aria-hidden className="pointer-events-none absolute inset-x-2 top-1 h-1/3 rounded-full bg-white/30 blur-[2px]" />
-        <span aria-hidden className="relative text-3xl drop-shadow-[0_2px_0_rgb(30_27_75/0.5)]">
-          🪙
+        <span aria-hidden className="pointer-events-none absolute inset-x-3 top-1 h-1/3 rounded-full bg-white/45 blur-[2px]" />
+        {!still && (
+          <motion.span
+            aria-hidden
+            className="pointer-events-none absolute inset-y-0 w-10 -skew-x-12 bg-gradient-to-r from-transparent via-white/70 to-transparent"
+            initial={{ left: '-25%' }}
+            animate={{ left: ['-25%', '125%'] }}
+            transition={{ duration: 1.1, repeat: Infinity, repeatDelay: 3.2, ease: 'easeInOut' }}
+          />
+        )}
+        <span aria-hidden className="relative flex size-10 shrink-0 items-center justify-center rounded-full border-2 border-lab-ink/80 bg-white/70 shadow-[inset_0_-3px_0_rgb(180_83_9/0.25)]">
+          <span className="text-2xl leading-none drop-shadow-[0_2px_1px_rgb(120_53_15/0.45)]">🪙</span>
+          <span className="absolute -end-1 -top-1 flex size-5 items-center justify-center rounded-full border-2 border-white bg-lab-green text-xs leading-none font-black text-white">
+            +
+          </span>
         </span>
-        <span className="relative font-display text-xl font-black [text-shadow:0_2px_0_rgb(6_78_59/0.55)]">{t('buy.button')}</span>
+        <span className="relative font-display text-xl font-black [text-shadow:0_1px_0_rgb(255_255_255/0.6)]">{t('buy.button')}</span>
       </button>
       {gate}
       <AnimatePresence>{open && (
@@ -55,7 +69,8 @@ type Step =
   | { name: 'buying'; offers: PackOffer[]; id: string }
   | { name: 'done'; added: number; id: string }
   | { name: 'pending' }
-  | { name: 'failed' };
+  | { name: 'failed' }
+  | { name: 'noOffers' };
 
 /** The pack's coin picture (public/credits: one coin for 5 … four coins for 50). */
 const packPicture = (id: string) => `/credits/${id}.png`;
@@ -75,20 +90,24 @@ const PACK_LOOKS: Record<string, { tile: string; number: string }> = {
 function BuyCreditsDialog({ onClose }: { onClose: (bought: boolean) => void }) {
   const t = useT();
   const credits = useCredits();
-  const [step, setStep] = useState<Step>({ name: 'loading' });
+  // the last prices Google told us show at once (no empty tiles); fresh ones replace them
+  const [step, setStep] = useState<Step>(() => (cachedOffers().length ? { name: 'pick', offers: cachedOffers() } : { name: 'loading' }));
+  const [tries, setTries] = useState(0);
   const busy = step.name === 'buying';
   const still = useReducedMotion();
   const close = () => onClose(step.name === 'done');
 
   useEffect(() => {
     let live = true;
+    const keepShown = (s: Step) => s.name === 'pick' || s.name === 'buying' || s.name === 'done' || s.name === 'pending';
     loadOffers()
-      .then((offers) => live && setStep(offers.length ? { name: 'pick', offers } : { name: 'failed' }))
-      .catch(() => live && setStep({ name: 'failed' }));
+      .then((offers) => live && setStep((s) => (s.name === 'buying' || s.name === 'done' || s.name === 'pending' ? s : offers.length ? { name: 'pick', offers } : { name: 'noOffers' })))
+      // Google did not answer (even after a second try): the prices already shown stay; else "couldn't load" + try again
+      .catch(() => live && setStep((s) => (keepShown(s) ? s : { name: 'noOffers' })));
     return () => {
       live = false;
     };
-  }, []);
+  }, [tries]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && !busy && close();
@@ -237,6 +256,23 @@ function BuyCreditsDialog({ onClose }: { onClose: (bought: boolean) => void }) {
             <p role="alert" className="py-4 font-bold text-red-700">
               {t('buy.failed')}
             </p>
+          )}
+          {step.name === 'noOffers' && (
+            <>
+              <p role="alert" className="pt-2 font-bold text-red-700">
+                {t('buy.noOffers')}
+              </p>
+              <Button3D
+                variant="green"
+                onClick={() => {
+                  setStep({ name: 'loading' });
+                  setTries((n) => n + 1);
+                }}
+                className="w-full"
+              >
+                {t('buy.tryAgain')}
+              </Button3D>
+            </>
           )}
 
           {step.name !== 'pick' && step.name !== 'buying' && step.name !== 'loading' && (

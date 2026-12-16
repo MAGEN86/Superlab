@@ -382,7 +382,6 @@ export default function App({ account }: AppProps = {}) {
           <Gallery
             heroes={heroes}
             onOpen={(hero) => go({ name: 'card', hero })}
-            onAdventure={(hero) => go({ name: 'adventure', hero })}
             onDelete={(hero) => remove(hero.id)}
             onCreate={() => go({ name: 'create' })}
           />

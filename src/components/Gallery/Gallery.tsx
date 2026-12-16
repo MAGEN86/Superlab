@@ -1,7 +1,6 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { Trash2 } from 'lucide-react';
 import { useCallback, useState } from 'react';
-import { useAppConfig } from '../../hooks/useAppConfig';
 import { downloadHeroImage } from '../../services/download';
 import type { Hero } from '../../types/hero';
 import { DownloadButton } from '../ui/DownloadButton';
@@ -13,16 +12,14 @@ import { animalName } from '../../i18n/options';
 interface GalleryProps {
   heroes: Hero[];
   onOpen: (hero: Hero) => void;
-  onAdventure: (hero: Hero) => void;
   onDelete: (hero: Hero) => void;
   onCreate: () => void;
 }
 
-/** Grid of saved heroes with open / adventure / delete (a speech bubble asks "are you sure?" first). */
-export function Gallery({ heroes, onOpen, onAdventure, onDelete, onCreate }: GalleryProps) {
+/** Grid of saved heroes with open (→ the hero's page: story, coloring…) / download / delete (a speech bubble asks "are you sure?" first). */
+export function Gallery({ heroes, onOpen, onDelete, onCreate }: GalleryProps) {
   const t = useT();
   const lang = useLang();
-  const { features } = useAppConfig();
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const closeConfirm = useCallback(() => setConfirmId(null), []);
 
@@ -87,12 +84,8 @@ export function Gallery({ heroes, onOpen, onAdventure, onDelete, onCreate }: Gal
                 tail="end"
                 className="mt-auto flex flex-wrap gap-2 sm:flex-nowrap"
               >
-                {features.story && (
-                  <Button3D variant="pink" onClick={() => onAdventure(hero)} className="basis-full px-2 sm:flex-1 sm:basis-auto">
-                    {t('gallery.story')}
-                  </Button3D>
-                )}
-                <DownloadButton label={t('common.download')} compact className="flex-1 px-2 sm:flex-none sm:px-5" onDownload={() => downloadHeroImage(hero)} />
+                {/* no story button here (the owner's decision): a story starts from the hero's own page – tap the hero */}
+                <DownloadButton label={t('common.download')} compact className="flex-1 px-2" onDownload={() => downloadHeroImage(hero)} />
                 <Button3D
                   variant="white"
                   onClick={() => setConfirmId(confirmId === hero.id ? null : hero.id)}
