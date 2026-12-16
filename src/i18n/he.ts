@@ -85,7 +85,7 @@ export const he = {
   'hall.duelHint': 'שני גיבורים, שאלת קרב אחת',
   'hall.openChampion': 'להגדיל את גיבור השבוע {name}',
   'hall.labWho': '🦉 פרופסור ינשופי',
-  'hall.championTitle': 'גיבור ההיכל של השבוע שעבר',
+  'hall.championTitle': 'גיבור ההיכל של השבוע',
   'hall.championWon': '🏆 {share}% ניצחונות',
   'hall.championMine': '🎉 הגיבור שלכם ניצח! קיבלתם כתר 👑 עד יום שישי',
   'hall.championMineCredits': '🎉 הגיבור שלכם ניצח! קיבלתם {credits} קרדיטים וכתר 👑 עד יום שישי',

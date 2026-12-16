@@ -84,7 +84,7 @@ export const en: Record<MessageKey, string> = {
   'hall.duelHint': 'Two heroes, one battle question',
   'hall.openChampion': "Show last week's hero {name} big",
   'hall.labWho': '🦉 Professor Hoot',
-  'hall.championTitle': "Last week's Hero of the Hall",
+  'hall.championTitle': "This week's Hall Hero",
   'hall.championWon': '🏆 {share}% wins',
   'hall.championMine': '🎉 Your hero won! You got a crown 👑 until Friday',
   'hall.championMineCredits': '🎉 Your hero won! You got {credits} credits and a crown 👑 until Friday',

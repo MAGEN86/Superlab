@@ -95,21 +95,13 @@ function HallChampionCard({ champion, onOpen }: { champion: HallChampion; onOpen
           type="button"
           onClick={onOpen}
           aria-label={t('hall.openChampion', { name: hero.name })}
-          className="relative mt-4 sm:mt-6"
+          className="relative"
         >
           <img
             src={champion.picture}
             alt=""
             className="aspect-square w-full rounded-2xl border-4 border-amber-400 bg-white object-cover shadow-[0_4px_0_#1e1b4b]"
           />
-          <motion.span
-            aria-hidden
-            className="absolute -top-6 left-1/2 -translate-x-1/2 text-4xl drop-shadow-[0_3px_0_#1e1b4b] sm:-top-9 sm:text-6xl"
-            animate={reduceMotion ? undefined : { y: [0, -4, 0], rotate: [-6, 6, -6] }}
-            transition={{ duration: 3, repeat: Infinity, ease: 'easeInOut' }}
-          >
-            👑
-          </motion.span>
         </button>
         <div className="flex min-w-0 flex-col gap-1 text-start sm:gap-2">
           <p className="font-display text-2xl leading-tight font-black text-balance break-words sm:text-4xl">{hero.name}</p>

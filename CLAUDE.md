@@ -217,7 +217,7 @@ src/
                          `hall_winners.prize`: null = not decided, 0 = none) – only "gift" adds HALL_WIN_CREDITS (5) with the gift pop-up.
                          Approved → `champion` at the top of the hall all next week (HallChampionCard: gold podium, crowned picture, win %;
                          "🎉 הגיבור שלכם ניצח!" for the winner, with the credits only when given) and `crown` in the config answer → 👑
-                         on the child's ProfileAvatar (header + profile dialog) for that week only. No hero with enough duels → a short note, no winner. Demo hall: a pretend champion.
+                         right NEXT TO the child's ProfileAvatar (header + profile dialog) for that week only (no floating crown on the champion card; its title: "גיבור ההיכל של השבוע"). No hero with enough duels → a short note, no winner. Demo hall: a pretend champion.
                          🛠️ ADMIN TAB "🏛️ היכל" (stage 4, Admin/HallPanel): this week's numbers, the winner waiting for ✅ / ❌ (same
                          step as Telegram – decideHallWinner), entries waiting for approval, "the race" (hallRanking = pickWinner's
                          order; the OWNER only – kids never see a ranking), rejected / removed, and the winners so far. Every button

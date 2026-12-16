@@ -24,11 +24,11 @@ export function ProfileAvatar({ profile, photoUrl, className = 'size-9 border-2 
       </span>
     );
   if (!crown) return picture;
-  // 👑 last week's hero of the hall: a tilted gold crown on the picture (this week only)
+  // 👑 the child's hero is the hall's hero this week: a gold crown right next to the picture (this week only)
   return (
-    <span className="relative inline-flex shrink-0">
+    <span className="inline-flex shrink-0 items-center gap-1">
       {picture}
-      <span aria-hidden className={`pointer-events-none absolute -top-[42%] -start-[20%] -rotate-[20deg] leading-none drop-shadow-[0_1px_2px_rgb(0_0_0_/_0.6)] ${crownClass}`}>
+      <span aria-hidden className={`leading-none drop-shadow-[0_1px_2px_rgb(0_0_0_/_0.6)] ${crownClass}`}>
         👑
       </span>
     </span>

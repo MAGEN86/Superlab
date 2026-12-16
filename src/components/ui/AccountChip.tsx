@@ -58,7 +58,7 @@ export function AccountChip({ user, onSignOut, profile = {}, onProfile, onCertif
 
   // 👑 the crown when this child's hero was last week's hero of the hall
   const crowned = useSyncExternalStore(subscribeConfig, wearsCrown);
-  const picture = <ProfileAvatar profile={profile} photoUrl={user.avatarUrl} crown={crowned} />;
+  const picture = <ProfileAvatar profile={profile} photoUrl={user.avatarUrl} crown={crowned} crownClass="text-2xl" />;
   /** The child's nickname when they chose one, else the account's name. */
   const shownName = profile.name ?? user.name;
 

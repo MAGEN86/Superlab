@@ -127,7 +127,7 @@ function EntryCard({ entry, place, minDuels, user, onOpenUser, ...askProps }: { 
         )}
         <HallThumb id={entry.id} />
         <div className="flex min-w-0 flex-col gap-0.5">
-          <span className="font-display text-xl leading-tight font-black break-words">{entry.hero.name}</span>
+          <span className="font-display text-xl leading-tight font-black text-balance">{entry.hero.name}</span>
           <span className="text-sm">{animalsLine(entry.hero)}</span>
           <span className="text-sm font-bold">
             {entry.emoji} {entry.nickname}
@@ -398,14 +398,19 @@ export function HallPanel({ users, onOpenUser }: { users: AdminUser[]; onOpenUse
           <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             {hall.lab.map((l: AdminLabHero) => (
               <li key={l.id} className="flex flex-col gap-3 rounded-2xl border-2 border-lab-ink/15 bg-white p-3">
+                {/* the picture + the name get the whole row (on a phone the numbers squeezed the name to a letter a line) */}
                 <div className="flex items-center gap-3">
                   <HallThumb id={l.id} />
-                  <div className="flex min-w-0 flex-1 flex-col">
-                    <span className="font-display text-xl leading-tight font-black break-words">{l.hero.name}</span>
+                  <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                    <span className="font-display text-xl leading-tight font-black text-balance">{l.hero.name}</span>
                     <span className="text-sm">{animalsLine(l.hero)}</span>
                   </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
                   <Stat value={l.duels} label="קרבות" />
+                  <Stat value={l.wins} label="ניצחונות" />
                   <Stat value={l.duels ? `${winShare(l)}%` : '—'} label="אחוז" />
+                  <span className="text-xs font-bold text-lab-ink/60">מתאפס בכל שבוע · לא מתמודד</span>
                 </div>
                 <Actions id={l.id} name={l.hero.name} decisions={['champion', 'labRemove']} {...askProps} />
               </li>
