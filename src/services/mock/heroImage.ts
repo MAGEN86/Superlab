@@ -57,6 +57,13 @@ function background(style: ArtStyle, rng: Rng, accent: string): string {
       .join('');
     return `<rect width="${SIZE}" height="${SIZE}" fill="#fffbeb"/>${blobs}`;
   }
+  if (style === 'plush') {
+    const stitches = Array.from({ length: 9 }, (_, i) => `<line x1="${20 + i * 56}" y1="${SIZE - 52}" x2="${44 + i * 56}" y2="${SIZE - 52}" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity="0.8"/>`).join('');
+    return `<rect width="${SIZE}" height="${SIZE}" fill="#fce7f3"/>
+      <circle cx="90" cy="100" r="40" fill="#fde68a" opacity="0.8"/>
+      <path d="M0 410 Q128 380 256 405 T512 395 V512 H0Z" fill="#a7f3d0"/>${stitches}
+      <ellipse cx="256" cy="470" rx="160" ry="24" fill="#1e1b4b" opacity="0.12"/>`;
+  }
   if (style === 'clay') {
     return `<rect width="${SIZE}" height="${SIZE}" fill="#fed7aa"/>
       <path d="M0 400 Q128 360 256 390 T512 380 V512 H0Z" fill="#86efac"/>

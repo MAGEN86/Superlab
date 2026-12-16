@@ -38,6 +38,14 @@ describe('body plan follows the body animal', () => {
     expect(summary('lion', 'crab')).toContain('six little scuttling legs of a crab');
   });
 
+  it('says how many arms and legs (a drawn hero must not lose one)', () => {
+    expect(summary('eagle', 'lion')).toContain('Limb count: exactly two arms, exactly four legs (two front legs and two back legs) and two wings – all clearly visible, none missing.');
+    expect(summary('lion', 'horse')).toContain('Limb count: exactly two arms, exactly four legs (two front legs and two back legs) – all clearly visible');
+    expect(summary('lion', 'kangaroo')).toContain('Limb count: exactly two arms, exactly two legs – all clearly visible');
+    expect(summary('lion', 'crab')).toContain('exactly two arms and six crab legs');
+    expect(summary('lion', 'shark')).toContain('Limb count: exactly two arms – all clearly visible');
+  });
+
   it('a winged body animal keeps its wings on a centaur (dragon)', () => {
     expect(summary('lion', 'dragon')).toContain('big wings of the dragon on its back');
   });

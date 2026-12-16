@@ -84,24 +84,27 @@ export function bodyPlanSentence(headAnimal: AnimalChoice, head: string, bodyAni
   const headWings = WINGED_IDS.has(headAnimal.id);
   const bodyWings = WINGED_IDS.has(bodyAnimal.id);
   const end = `The ${head} face is friendly and expressive, and the creature keeps exactly the same body plan in every scene.`;
+  // Image models drop a limb now and then (one arm, three legs – Dec 2026): say the count out loud.
+  const count = (limbs: string, wings: boolean) =>
+    ` Limb count: exactly two arms${limbs}${wings ? ' and two wings' : ''} – all clearly visible, none missing.`;
   switch (bodyKindOf(bodyAnimal)) {
     case 'legs4': {
       const wings = headWings ? ', big colorful wings' : '';
       const backWings = bodyWings && !headWings ? `, with the big wings of the ${body} on its back` : '';
-      return `A heroic cartoon hybrid with the head, arms${wings} and upper torso of a ${head}, joined centaur-style onto the athletic four-legged lower body of a ${body}${backWings}. ${end}`;
+      return `A heroic hybrid with the head, arms${wings} and upper torso of a ${head}, joined centaur-style onto the athletic four-legged lower body of a ${body}${backWings}.${count(', exactly four legs (two front legs and two back legs)', headWings || bodyWings)} ${end}`;
     }
     case 'crab':
-      return `A heroic cartoon hybrid with the head, arms and upper torso of a ${head}, joined centaur-style onto the round shell and six little scuttling legs of a ${body}. ${end}`;
+      return `A heroic hybrid with the head, arms and upper torso of a ${head}, joined centaur-style onto the round shell and six little scuttling legs of a ${body}.${count(' and six crab legs', false)} ${end}`;
     case 'tail':
-      return `A heroic cartoon hybrid like a merperson: the head, arms${headWings ? ', big colorful wings' : ''} and upper torso of a ${head}, flowing into the long sleek tail and fins of a ${body} instead of legs, so it swims through water and floats through the air. ${end}`;
+      return `A heroic hybrid like a merperson: the head, arms${headWings ? ', big colorful wings' : ''} and upper torso of a ${head}, flowing into the long sleek tail and fins of a ${body} instead of legs, so it swims through water and floats through the air.${count('', headWings)} ${end}`;
     case 'tentacles':
-      return `A heroic cartoon hybrid with the head, arms${headWings ? ', big colorful wings' : ''} and upper torso of a ${head}, standing on the wiggly tentacles of a ${body} instead of legs. ${end}`;
+      return `A heroic hybrid with the head, arms${headWings ? ', big colorful wings' : ''} and upper torso of a ${head}, standing on the wiggly tentacles of a ${body} instead of legs.${count('', headWings)} ${end}`;
     case 'shell':
-      return `A heroic cartoon hybrid with the head, arms${headWings ? ', big colorful wings' : ''} and upper torso of a ${head}, rising out of the soft body and big spiral shell of a ${body}, gliding along instead of walking. ${end}`;
+      return `A heroic hybrid with the head, arms${headWings ? ', big colorful wings' : ''} and upper torso of a ${head}, rising out of the soft body and big spiral shell of a ${body}, gliding along instead of walking.${count('', headWings)} ${end}`;
     case 'legs2': {
       const wings = headWings || bodyWings ? `, with big colorful ${bodyWings ? `${body} ` : ''}wings on the back` : '';
       const traits = UPRIGHT_BODY_TRAITS[bodyAnimal.id] ?? `the body, legs, feet and markings of a ${body}`;
-      return `A heroic cartoon hybrid that stands upright on two legs like a superhero, clearly half ${head} and half ${body}: the head, face and arms of a ${head}, and below the shoulders ${traits}${wings}. ${end}`;
+      return `A heroic hybrid that stands upright on two legs like a superhero, clearly half ${head} and half ${body}: the head, face and arms of a ${head}, and below the shoulders ${traits}${wings}.${count(', exactly two legs', headWings || bodyWings)} ${end}`;
     }
   }
 }

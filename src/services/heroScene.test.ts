@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { kikiDraft } from '../test/fixtures';
 import type { HeroDraft } from '../types/hero';
 import { pickHeroScene } from './heroScene';
-import { buildCharacterBible, buildHeroImagePrompt } from './promptBuilder';
+import { buildCharacterBible, buildHeroImagePrompt, styleLead } from './promptBuilder';
 
 const animal = (id: string, nameHe: string, emoji = '🐾') => ({ id, nameHe, emoji });
 const draft = (over: Partial<HeroDraft>): HeroDraft => ({ ...kikiDraft(), ...over });
@@ -44,7 +44,7 @@ describe('hero picture variety (pose / camera / setting)', () => {
     const prompt = buildHeroImagePrompt(bible, scene);
     expect(prompt).toContain(bible.visualSummary);
     expect(prompt).toContain(bible.artStyle);
-    expect(prompt.startsWith(`An action moment, not a standing pose: the hero is ${scene.pose}, ${scene.expression}.`)).toBe(true);
+    expect(prompt.startsWith(`${styleLead(bible)}An action moment, not a standing pose: the hero is ${scene.pose}, ${scene.expression}.`)).toBe(true);
     expect(prompt).toContain(`Setting: ${scene.setting}`);
     expect(prompt).toContain(scene.framing);
     expect(prompt).not.toContain('centered, facing the viewer');

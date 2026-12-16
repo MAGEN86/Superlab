@@ -94,7 +94,9 @@ src/
     bodyPlan.ts          Body plan by the BODY animal (ANIMAL_BODY, a test checks every built-in animal): four legs → centaur,
                          stands up (bear, monkey, kangaroo, birds, insects; unknown animals too) → upright hero on two legs,
                          shark / dolphin / whale / seal → merperson tail, octopus / squid / jellyfish → tentacles, snail → shell,
-                         crab → crab legs. New owner-added animals: add them here
+                         crab → crab legs. Every plan ends with "Limb count: exactly two arms, …" (four / two / six legs, two
+                         wings – Dec 2026: heroes sometimes came out with one arm or three legs; NEGATIVE_PROMPT also says
+                         missing limbs). New owner-added animals: add them here
     heroEnhancer.ts      Live "Prompt Enhancer": one text call → translations + Hebrew bio + stats (validated)
     storyService.ts      Illustrated story: text plan + per-page SQUARE scenes (fill a book page; hero image as reference)
                          The book's words are written by the STRONGER text model (`quality: 'best'` → VITE_GEMINI_TEXT_FALLBACK_MODEL first,
@@ -351,7 +353,16 @@ Tests live next to the code they test as `*.test.ts(x)`.
 - Style anchors never dictate a pose ("natural expressive body language"; epic = "movie still", not "poster") – the pose
   comes from heroScene. Only the locked pixar sentence keeps "heroic dynamic pose".
 - Every image/video prompt ends with the hero's style anchor (`STYLE_ANCHORS` in `promptBuilder.ts`): `epic` (the creator's default – first tile), `comic`,
-  `pixar` (the exact sentence from the ai-character-consistency skill), `anime`, `watercolor`, `clay`, `pixel` or `crayon`. Tests lock the pixar sentence.
+  `pixar` (the exact sentence from the ai-character-consistency skill), `anime`, `plush`, `clay`, `pixel` or `crayon` (+ the retired
+  `watercolor`). Tests lock the pixar sentence. STYLES REWRITE (Dec 16 2026, the owner's decision – the eight looks blurred together):
+  each anchor names its medium, line, color, light, texture and what it is NOT; the shared words (STYLE_COMMON) are written once;
+  and every picture prompt OPENS with a short `STYLE_LEADS` sentence + "Art style: <the anchor>." (styleLead – found by the stored
+  anchor, so a hero made before the rewrite gets no lead and keeps its old anchor: its new books look like its picture). A side-by-side
+  test (hero-tests/styles-2026-12-16) showed a lead alone was too weak; the hero description no longer says "cartoon" (bodyPlan
+  "A heroic hybrid…", "glowing magic effects") – that word pulled every style to the same painted look. Epic has no fixed time of day
+  (heroScene picks it). Pixar still comes out 2D-painted on nano-banana-3 (the model's limit; its sentence stays locked).
+  `watercolor` was replaced by 🧸 `plush` (בובת פרווה – few kids picked it): `retired` in ART_STYLES (name kept for old heroes),
+  the creator shows PICKER_STYLES. Pixar's tile emoji is 🎬 now (🧸 = plush).
 - Exception: coloring-page prompts (`buildColoringPrompt`) end with `COLORING_PAGE_ANCHOR` (black & white
   line art) instead of the color style anchor.
 - Empty hero name → plain `defaultHeroName` ("תוכי-צבי"), never a blended made-up word. "הצע לי שם" uses whole animal names.
@@ -427,10 +438,10 @@ Tests live next to the code they test as `*.test.ts(x)`.
   samples), an animal that stands up → upright hero, sea animals → tail / tentacles. The chosen layout is written explicitly into the
   CharacterBible `visualSummary` so the body plan never drifts between scenes/videos.
 - **Art style = the child's choice** (`artStyle` on the hero), default **epic** ("גיבור על", the first tile – the owner's decision, Dec 2026; it was comic before):
-  - `comic` – bold-outline colorful comic/cartoon, saturated rainbow colors, neon city glow, sparks (like "KIKI").
+  - `comic` – classic 2D comic book: thick black ink, flat colors, halftone dots, a wordless starburst (like "KIKI").
   - `pixar` – the skill's fixed 3D Pixar anchor sentence.
   - `epic` – cinematic semi-realistic hero art, but kept bright & friendly (never dark/grim).
-  - `anime`, `watercolor` (picture-book), `clay` (claymation), `pixel` (retro 16-bit game), `crayon` (kid drawing) –
+  - `anime`, `plush` (soft stuffed fabric toy – gear is plush too), `clay` (claymation), `pixel` (retro 16-bit game), `crayon` (kid drawing) –
     extra kid-friendly styles. Every style in `ART_STYLES` must have an anchor in `STYLE_ANCHORS` (a test enforces it).
   The chosen style's anchor is appended to every image/video prompt (this is the skill's "explicit override").
 - **Safety level = light action**: glowing swords/clubs/gear, magic fire-and-water, cartoon sparks and

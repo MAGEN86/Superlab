@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ART_STYLES } from '../data/options';
+import { ART_STYLES, PICKER_STYLES } from '../data/options';
 import { kikiDraft } from '../test/fixtures';
 import { renderHeroSvg } from './mock/heroImage';
 import {
@@ -11,6 +11,8 @@ import {
   FALLBACK_POWER,
   PIXAR_STYLE_ANCHOR,
   STYLE_ANCHORS,
+  STYLE_LEADS,
+  styleLead,
 } from './promptBuilder';
 import { containsHebrew } from './safety';
 
@@ -79,6 +81,31 @@ describe('buildCharacterBible (Hebrew input → English bible)', () => {
     expect(ART_STYLES.map((s) => s.id).sort()).toEqual(Object.keys(STYLE_ANCHORS).sort());
   });
 
+  it('keeps every picker style apart: a lead sentence, its own anchor, no pose', () => {
+    expect(PICKER_STYLES.map((s) => s.id)).not.toContain('watercolor');
+    expect(PICKER_STYLES.map((s) => s.id)).toContain('plush');
+    expect(PICKER_STYLES[0].id).toBe('epic');
+    const anchors = PICKER_STYLES.map((s) => STYLE_ANCHORS[s.id]);
+    expect(new Set(anchors).size).toBe(anchors.length);
+    for (const s of PICKER_STYLES) {
+      expect(STYLE_LEADS[s.id]).toMatch(/^[A-Z].*\.$/);
+      expect(containsHebrew(STYLE_LEADS[s.id])).toBe(false);
+      if (s.id !== 'pixar') expect(STYLE_ANCHORS[s.id]).not.toMatch(/pose/);
+    }
+    expect(STYLE_ANCHORS.epic).not.toMatch(/golden-hour|sunset/); // the time of day comes from heroScene
+  });
+
+  it('opens a new hero\'s prompts with its style lead; an older hero\'s prompts stay as before', () => {
+    const bible = buildCharacterBible(kikiDraft({ artStyle: 'plush' }));
+    expect(styleLead(bible)).toBe(`${STYLE_LEADS.plush} Art style: ${STYLE_ANCHORS.plush}. `);
+    expect(buildHeroImagePrompt(bible).startsWith(STYLE_LEADS.plush)).toBe(true);
+    expect(buildScenePrompt(bible, { action: 'flying', setting: 'a park' }).startsWith(STYLE_LEADS.plush)).toBe(true);
+    const old = { ...bible, artStyle: 'cinematic semi-realistic superhero movie still, bright warm golden-hour lighting' };
+    expect(styleLead(old)).toBe('');
+    expect(styleLead({ artStyle: STYLE_ANCHORS.watercolor })).toBe('');
+    expect(buildScenePrompt(old, { action: 'flying', setting: 'a park' }).startsWith(old.visualSummary)).toBe(true);
+  });
+
   it('renders a valid mock image for every style', () => {
     for (const s of ART_STYLES) {
       const svg = renderHeroSvg({ emojis: ['🦁', '🦅'], fusionLayout: 'top-bottom', artStyle: s.id, colors: ['#f00'], initial: 'K', extras: [], seed: 7 });
@@ -110,7 +137,7 @@ describe('prompts reuse the bible verbatim (consistency)', () => {
 
   it('scene prompt adds only the new scene', () => {
     const prompt = buildScenePrompt(bible, scene);
-    expect(prompt.startsWith(`${bible.visualSummary} ${bible.costumeAndGear}`)).toBe(true);
+    expect(prompt.startsWith(`${styleLead(bible)}${bible.visualSummary} ${bible.costumeAndGear}`)).toBe(true);
     expect(prompt).toContain('flying over the rooftops in a colorful futuristic city at sunset, joyful mood');
     expect(prompt).toContain(bible.artStyle);
   });

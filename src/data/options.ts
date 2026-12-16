@@ -162,17 +162,24 @@ export const COLORS: readonly ColorOption[] = [
 
 export const MAX_COLORS = 3;
 
-/** The creator's style tiles, in order – the first one (גיבור על) is also the new hero's default style. */
-export const ART_STYLES: readonly { id: ArtStyle; labelHe: string; emoji: string; hintHe: string }[] = [
+/**
+ * Every art style, in tile order – the first one (גיבור על) is also the new hero's default style. A `retired` style
+ * (צבעי מים, replaced by בובת פרווה – Dec 2026) is kept for old heroes' names but left out of the picker (PICKER_STYLES).
+ */
+export const ART_STYLES: readonly { id: ArtStyle; labelHe: string; emoji: string; hintHe: string; retired?: boolean }[] = [
   { id: 'epic', labelHe: 'גיבור על', emoji: '⚡', hintHe: 'כמו בסרט גיבורים' },
   { id: 'comic', labelHe: 'קומיקס', emoji: '🎨', hintHe: 'צבעוני ומצויר' },
-  { id: 'pixar', labelHe: 'סרט מצויר', emoji: '🧸', hintHe: 'תלת-ממד רך וחמוד' },
+  { id: 'pixar', labelHe: 'סרט מצויר', emoji: '🎬', hintHe: 'תלת-ממד כמו בסרט' },
   { id: 'anime', labelHe: 'יפני', emoji: '🌸', hintHe: 'עיניים גדולות ונוצצות' },
-  { id: 'watercolor', labelHe: 'צבעי מים', emoji: '🖌️', hintHe: 'כמו בספר ילדים' },
-  { id: 'clay', labelHe: 'פלסטלינה', emoji: '🧱', hintHe: 'עגול ורך' },
+  { id: 'plush', labelHe: 'בובת פרווה', emoji: '🧸', hintHe: 'רכה ונעימה לחיבוק' },
+  { id: 'clay', labelHe: 'פלסטלינה', emoji: '🧱', hintHe: 'מפוסל מפלסטלינה' },
   { id: 'pixel', labelHe: 'משחק מחשב', emoji: '👾', hintHe: 'פיקסלים ישנים' },
   { id: 'crayon', labelHe: 'צבעי עפרון', emoji: '🖍️', hintHe: 'כאילו ציירתי בעצמי' },
+  { id: 'watercolor', labelHe: 'צבעי מים', emoji: '🖌️', hintHe: 'כמו בספר ילדים', retired: true },
 ];
+
+/** The creator's style tiles (every style that is not retired). */
+export const PICKER_STYLES = ART_STYLES.filter((s) => !s.retired);
 
 export const FUSION_LAYOUTS: readonly { id: FusionLayout; emoji: string }[] = [
   { id: 'top-bottom', emoji: '⬆️' },

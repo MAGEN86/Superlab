@@ -18,7 +18,7 @@ export interface AnimalChoice {
 }
 
 /** Image art style – chosen by the child; a new hero starts as "epic" (גיבור על – the first tile, ART_STYLES[0]). */
-export type ArtStyle = 'comic' | 'pixar' | 'epic' | 'anime' | 'watercolor' | 'clay' | 'pixel' | 'crayon';
+export type ArtStyle = 'comic' | 'pixar' | 'epic' | 'anime' | 'watercolor' | 'plush' | 'clay' | 'pixel' | 'crayon';
 
 /**
  * How the two animals are fused.

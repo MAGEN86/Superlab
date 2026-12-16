@@ -15,25 +15,57 @@ import { COLORING_PAGE_ANCHOR } from '../data/coloringAnchor';
 export const PIXAR_STYLE_ANCHOR =
   '3D Pixar-style animated movie character, vibrant saturated colors, expressive friendly face, heroic dynamic pose, soft studio lighting, kid-friendly, high detail, clean uncluttered composition';
 
+/** Shared by every style except the locked pixar sentence: kid-safe, friendly, and never a fixed pose (heroScene decides it). */
+const STYLE_COMMON = 'expressive friendly face, natural expressive body language, kid-friendly, clean uncluttered composition';
+
+/**
+ * Each style says its MEDIUM, line, color, light and texture, and what it is NOT – so the eight looks stay apart
+ * (Dec 2026 rewrite). A hero keeps the anchor it was made with (bible.artStyle is stored), so old heroes' books
+ * keep their old look. `watercolor` is retired from the picker (replaced by `plush`); its anchor stays for old heroes.
+ */
 export const STYLE_ANCHORS: Record<ArtStyle, string> = {
-  comic:
-    'bold-outline colorful comic book cartoon illustration, vibrant saturated rainbow colors, glowing sparkles and light effects, expressive friendly face, natural expressive body language, kid-friendly, high detail, clean uncluttered composition',
+  epic: `cinematic semi-realistic superhero movie still, lifelike textures (woven fabric, polished metal, real fur, feathers and scales), believable proportions, cinematic lighting with a soft glowing rim light, gentle depth of field, rich bright hopeful colors, never dark or grim, not a cartoon and not a 3D toy look, high detail, ${STYLE_COMMON}`,
+  comic: `classic 2D comic book illustration, thick black ink outlines, flat bold colors with hard-edged cel shadows, halftone dot shading, dynamic action lines and a wordless starburst shape behind the hero, printed comic page look, not 3D, no soft gradients, ${STYLE_COMMON}`,
   pixar: PIXAR_STYLE_ANCHOR,
-  epic: 'cinematic semi-realistic superhero movie still, bright warm golden-hour lighting, vibrant colors, expressive friendly face, natural expressive body language, kid-friendly, high detail, clean uncluttered composition',
-  anime:
-    'bright Japanese anime cartoon style, clean cel shading, big sparkling expressive eyes, vibrant pastel and saturated colors, dynamic speed lines, natural expressive body language, kid-friendly, high detail, clean uncluttered composition',
+  anime: `Japanese anime TV-series style, 2D cel animation, clean thin line art, two-tone cel shading with crisp shadow edges, large shiny expressive anime eyes, bright pastel and saturated colors, soft painted anime background, speed lines, not 3D, not a western cartoon, ${STYLE_COMMON}`,
+  plush: `soft plush toy character made of fuzzy felt and fleece, visible stitched seams and embroidered details, shiny button eyes, stuffed puffy rounded shapes, all the gear is soft plush too, the scene built like a cozy handmade diorama of fabric, felt and yarn, warm soft lighting, gentle bright colors, not plastic, not clay, ${STYLE_COMMON}`,
+  clay: `stop-motion claymation, the hero, props and background all sculpted from colorful modeling clay, visible fingerprint marks and tool dents, chunky rounded shapes, slightly glossy clay surface, miniature handmade set, warm studio lighting with soft shadows, not smooth CGI, not fabric, ${STYLE_COMMON}`,
+  pixel: `retro 16-bit pixel art video game scene, crisp square pixels with no anti-aliasing, limited bright palette, flat pixel shading, simple tiled pixel-art game background, no smooth gradients, no realistic detail, ${STYLE_COMMON}`,
+  crayon: `a child's crayon and colored-pencil drawing on white paper, as if drawn by a happy seven-year-old, wobbly uneven outlines, waxy crayon strokes with visible paper texture, coloring that goes a little outside the lines, simple childlike shapes, white paper showing between strokes, flat with no shading, not polished, ${STYLE_COMMON}`,
   watercolor:
     "soft watercolor children's picture-book illustration, gentle hand-painted textures, warm cheerful pastel colors, expressive friendly face, natural expressive body language, kid-friendly, clean uncluttered composition",
-  clay:
-    'cute claymation stop-motion character made of colorful modeling clay, soft rounded shapes, visible fingerprint texture, warm studio lighting, expressive friendly face, natural expressive body language, kid-friendly, high detail, clean uncluttered composition',
-  pixel:
-    'colorful retro 16-bit pixel art video game character, crisp pixels, bright saturated palette, simple pixel background, natural expressive body language, kid-friendly, clean uncluttered composition',
-  crayon:
-    "cheerful child's crayon and colored-pencil drawing on white paper, playful wobbly lines, bright waxy colors, expressive friendly face, natural expressive body language, kid-friendly, clean uncluttered composition",
 };
 
+/**
+ * A short medium sentence that OPENS every picture prompt of a hero made with the current anchors (models weigh the
+ * start of a prompt most; the full anchor still closes it). An older hero (its stored anchor is not one of these)
+ * gets no lead – its prompts stay exactly as before.
+ */
+export const STYLE_LEADS: Record<ArtStyle, string> = {
+  epic: 'A cinematic semi-realistic superhero movie still.',
+  comic: 'A 2D comic book illustration with thick black ink outlines.',
+  pixar: 'A 3D computer-animated movie frame (a glossy CGI render, like a Pixar film) – the hero and the background are 3D.',
+  anime: 'A 2D Japanese anime TV screenshot with flat cel-shaded colors and crisp line art – the background too.',
+  plush: 'A handmade plush toy scene: the hero is a soft stuffed toy.',
+  clay: 'A photo of a stop-motion claymation set – the hero and the whole background are sculpted from modeling clay.',
+  pixel: 'Chunky low-resolution 16-bit pixel art with big visible square pixels – the background too, with no text and no game interface.',
+  crayon: "A child's crayon drawing on white paper.",
+  watercolor: '',
+};
+
+/**
+ * What opens the prompt (with a trailing space): the lead sentence AND the full style ("Art style: …") – a test in
+ * Dec 2026 showed a lead alone at the start was too weak against the long hero description (pixar / anime / clay /
+ * pixel all came out the same painted picture). The anchor still closes the prompt too. '' for an older hero.
+ */
+export function styleLead(bible: Pick<CharacterBible, 'artStyle'>): string {
+  const id = (Object.keys(STYLE_ANCHORS) as ArtStyle[]).find((k) => STYLE_ANCHORS[k] === bible.artStyle);
+  const lead = id ? STYLE_LEADS[id] : '';
+  return lead ? `${lead} Art style: ${bible.artStyle}. ` : '';
+}
+
 export const NEGATIVE_PROMPT =
-  'blood, gore, injury, scary, horror, creepy, dark gloomy mood, burning ruins, destroyed city, realistic weapons violence, death, text, letters, watermark, extra limbs, deformed anatomy';
+  'blood, gore, injury, scary, horror, creepy, dark gloomy mood, burning ruins, destroyed city, realistic weapons violence, death, text, letters, watermark, extra limbs, missing limbs, missing arm, missing leg, three legs, fused limbs, deformed anatomy';
 
 export const FALLBACK_ANIMAL = 'magical fantasy creature';
 export const FALLBACK_POWER = 'a secret sparkly super-power';
@@ -118,7 +150,7 @@ export function buildVisualSummary(draft: HeroDraft, t: HeroTranslations = {}): 
   const second = animalEn(draft.animals[1], t.animalsEn?.[1]);
 
   if (draft.fusionLayout === 'free') {
-    return `A heroic cartoon hybrid creature that playfully blends a ${first} and a ${second} into one body, mixing the most recognizable features of both animals. It keeps exactly the same body plan, proportions and face in every scene.`;
+    return `A heroic hybrid creature that playfully blends a ${first} and a ${second} into one body, mixing the most recognizable features of both animals. It keeps exactly the same body plan, proportions and face in every scene.`;
   }
   // The body animal decides the body plan (four legs → centaur, stands up → upright hero, sea → tail / tentacles…).
   const [headIdx, bodyIdx] = draft.fusionLayout === 'bottom-top' ? [1, 0] : [0, 1];
@@ -134,7 +166,7 @@ export function buildCostumeAndGear(draft: HeroDraft, t: HeroTranslations = {}):
     `in a ${joinList(colorNamesEn(draft.colors))} color scheme`,
     'with a small round golden star emblem on the chest',
   ];
-  const powerText = powers.length ? ` Shows off ${joinList(powers)} with glowing cartoon magic effects.` : '';
+  const powerText = powers.length ? ` Shows off ${joinList(powers)} with glowing magic effects.` : '';
   return `${parts.join(', ')}.${powerText}`;
 }
 
@@ -158,14 +190,14 @@ export function buildCharacterBible(draft: HeroDraft, t: HeroTranslations = {}):
 export function buildHeroImagePrompt(bible: CharacterBible, scene?: HeroScene): string {
   if (!scene) {
     return sanitizePrompt(
-      `${bible.visualSummary} ${bible.costumeAndGear} Personality: ${bible.personality}. Full body hero portrait, centered, facing the viewer. ${bible.artStyle}.`,
+      `${styleLead(bible)}${bible.visualSummary} ${bible.costumeAndGear} Personality: ${bible.personality}. Full body hero portrait, centered, facing the viewer. ${bible.artStyle}.`,
     );
   }
   // The moment comes FIRST (models weigh the start of a prompt most) – otherwise every hero stands the same way.
   const light = scene.light ? `, ${scene.light}` : '';
   const extra = scene.extra ? ` In the picture: ${scene.extra}.` : '';
   return sanitizePrompt(
-    `An action moment, not a standing pose: the hero is ${scene.pose}, ${scene.expression}. ${bible.visualSummary} ${bible.costumeAndGear} Personality: ${bible.personality}. Camera: ${scene.camera}, ${scene.framing}. Setting: ${scene.setting}${light}.${extra} The whole character is visible inside the frame. ${bible.artStyle}.`,
+    `${styleLead(bible)}An action moment, not a standing pose: the hero is ${scene.pose}, ${scene.expression}. ${bible.visualSummary} ${bible.costumeAndGear} Personality: ${bible.personality}. Camera: ${scene.camera}, ${scene.framing}. Setting: ${scene.setting}${light}.${extra} The whole character is visible inside the frame. ${bible.artStyle}.`,
   );
 }
 
@@ -195,7 +227,7 @@ export interface SceneSpec {
 export function buildScenePrompt(bible: CharacterBible, scene: SceneSpec): string {
   const mood = scene.mood ? `, ${scene.mood} mood` : '';
   return sanitizePrompt(
-    `${bible.visualSummary} ${bible.costumeAndGear} Scene: the hero is ${scene.action} in ${scene.setting}${mood}. Same character design as the reference image. ${bible.artStyle}.`,
+    `${styleLead(bible)}${bible.visualSummary} ${bible.costumeAndGear} Scene: the hero is ${scene.action} in ${scene.setting}${mood}. Same character design as the reference image. ${bible.artStyle}.`,
   );
 }
 
@@ -206,7 +238,7 @@ export function buildScenePrompt(bible: CharacterBible, scene: SceneSpec): strin
 export function buildDuoScenePrompt(bible: CharacterBible, friend: CharacterBible, scene: SceneSpec): string {
   const mood = scene.mood ? `, ${scene.mood} mood` : '';
   return sanitizePrompt(
-    `Two different superhero characters together in one picture, both fully visible and clearly separate. Hero 1: ${bible.visualSummary} ${bible.costumeAndGear} Hero 2: ${friend.visualSummary} ${friend.costumeAndGear} Scene: the two heroes are best friends, ${scene.action} side by side in ${scene.setting}${mood}. Hero 1 looks exactly like the first reference image and Hero 2 exactly like the second one. ${bible.artStyle}.`,
+    `${styleLead(bible)}Two different superhero characters together in one picture, both fully visible and clearly separate. Hero 1: ${bible.visualSummary} ${bible.costumeAndGear} Hero 2: ${friend.visualSummary} ${friend.costumeAndGear} Scene: the two heroes are best friends, ${scene.action} side by side in ${scene.setting}${mood}. Hero 1 looks exactly like the first reference image and Hero 2 exactly like the second one. ${bible.artStyle}.`,
   );
 }
 

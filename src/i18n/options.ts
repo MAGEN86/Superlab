@@ -80,11 +80,12 @@ const OUTFIT_EN: Record<string, string> = {
 
 const STYLE_EN: Record<ArtStyle, { label: string; hint: string }> = {
   comic: { label: 'Comic', hint: 'Colorful cartoon' },
-  pixar: { label: '3D cartoon', hint: 'Soft and cute' },
+  pixar: { label: '3D cartoon', hint: 'Like an animated movie' },
   epic: { label: 'Superhero', hint: 'Like a hero movie' },
   anime: { label: 'Anime', hint: 'Big sparkly eyes' },
   watercolor: { label: 'Watercolor', hint: 'Like a picture book' },
-  clay: { label: 'Clay', hint: 'Round and soft' },
+  plush: { label: 'Plush', hint: 'Soft and huggable' },
+  clay: { label: 'Clay', hint: 'Shaped from clay' },
   pixel: { label: 'Video game', hint: 'Old-school pixels' },
   crayon: { label: 'Crayons', hint: 'Like I drew it' },
 };

@@ -12,7 +12,7 @@ description: Engineer prompts, build structured Character Bibles, enforce kid-sa
 
 ## 2. Character Bible Schema
 Every generated hero must store a reusable `characterBible` containing:
-* `visualSummary`: 2–3 concise English sentences describing the exact animal fusion anatomy (e.g., "A heroic cartoon hybrid with the feathered head and wings of a green parrot and the athletic body of a golden deer").
+* `visualSummary`: 2–3 concise English sentences describing the exact animal fusion anatomy (e.g., "A heroic hybrid with the feathered head and wings of a green parrot and the athletic body of a golden deer").
 * `costumeAndGear`: Exact outfit, colors, emblem, and accessories (e.g., "wearing glowing red pilot goggles, a blue cape with a lightning bolt emblem, and holding a swirling fire-and-water sword").
 * `artStyle`: Fixed style anchor to prevent drift across scenes.
 
