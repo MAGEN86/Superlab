@@ -23,7 +23,8 @@ test('create a hero in demo mode and find it in the gallery', async ({ page }) =
   await createHero(page);
   const name = (await page.getByRole('heading', { level: 2 }).first().textContent())?.trim() ?? '';
   expect(name.length).toBeGreaterThan(1);
-  await page.getByRole('button', { name: /גלריה/ }).first().click();
+  await page.getByRole('button', { name: /לעמוד הבית/ }).click();
+  await page.getByRole('button', { name: /גיבורי-העל שלי/ }).first().click();
   await expect(page.getByText(name).first()).toBeVisible();
 });
 

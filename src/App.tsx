@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from 'framer-motion';
-import { ArrowRight, FlaskConical, Images, Megaphone, ShieldCheck, Volume2, VolumeX } from 'lucide-react';
-import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { ArrowRight, FlaskConical, Megaphone } from 'lucide-react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { Creator } from './components/Creator/Creator';
 import { Gallery } from './components/Gallery/Gallery';
 import { HeroCard } from './components/HeroCard/HeroCard';
@@ -245,30 +245,6 @@ export default function App({ account }: AppProps = {}) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the lab opens
   }, []);
 
-  /** `short` = what phones show next to the icon ('' = icon only); the full label is the accessible name. */
-  const navButton = (target: 'create' | 'gallery', label: string, icon: ReactNode, short = '') => {
-    const active = view.name === target;
-    return (
-      <button
-        type="button"
-        onClick={() => {
-          setError(null);
-          setMissingCredits(null);
-          go(target === 'create' ? { name: 'create' } : { name: 'gallery' });
-        }}
-        aria-current={active ? 'page' : undefined}
-        aria-label={label}
-        className={`flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-2xl border-[3px] border-lab-ink px-2 text-base font-bold shadow-pop-sm transition-transform active:translate-y-0.5 sm:min-h-[52px] sm:min-w-[52px] sm:px-4 sm:text-lg ${
-          active ? 'bg-lab-yellow text-lab-ink' : 'bg-white text-lab-ink'
-        }`}
-      >
-        {icon}
-        <span className="hidden lg:inline">{label}</span>
-        {short && <span className="lg:hidden">{short}</span>}
-      </button>
-    );
-  };
-
   return (
     <div className="relative isolate min-h-screen pb-12">
       <FloatingDecor />
@@ -291,12 +267,18 @@ export default function App({ account }: AppProps = {}) {
       </AnimatePresence>
       {(view.name === 'create' || view.name === 'home') && <SecretLabBackdrop />}
       <header ref={headerRef} className="sticky top-0 z-40 border-b-[3px] pt-[env(safe-area-inset-top)] border-lab-neon/60 bg-lab-night/95 text-white shadow-[0_4px_24px_rgb(34_211_238_/_0.25)] backdrop-blur">
-        {/* One row: navigation on the start side, the lab's name in the middle, the user's things on the end side. */}
+        {/* One row: the credits on the start side, the lab's name in the middle, the menu on the end side (the owner's decision:
+            no lab / gallery buttons – the home doors lead there). */}
         <div className="mx-auto grid max-w-7xl grid-cols-[1fr_auto_1fr] items-center gap-1 px-2 py-2 sm:gap-3 sm:px-4">
-          <nav className="flex items-center gap-1 justify-self-start sm:gap-2" aria-label={t('nav.main')}>
-            {navButton('create', t('nav.lab'), <span aria-hidden>🧪</span>)}
-            {navButton('gallery', t('nav.gallery', { count: heroes.length }), <Images className="size-5" aria-hidden />, String(heroes.length))}
-          </nav>
+          {/* the start side (right in Hebrew): the credits */}
+          <div className="flex items-center gap-1 justify-self-start sm:gap-2">
+            <CreditBalance />
+            {mock && (
+              <span className="hidden rounded-full bg-lab-orange/25 px-3 py-1 text-sm font-bold text-orange-200 xl:inline" title={t('header.demoModeHint')}>
+                {t('header.demoMode')}
+              </span>
+            )}
+          </div>
 
           <button type="button" onClick={() => view.name !== 'home' && go({ name: 'home' })} className="flex min-h-11 min-w-11 items-center justify-center gap-2" aria-label={t('app.homeLabel')}>
             <motion.span
@@ -312,38 +294,8 @@ export default function App({ account }: AppProps = {}) {
             </span>
           </button>
 
-          <div className="flex items-center gap-1 justify-self-end sm:gap-2">
-            {mock && (
-              <span className="hidden rounded-full bg-lab-orange/25 px-3 py-1 text-sm font-bold text-orange-200 xl:inline" title={t('header.demoModeHint')}>
-                {t('header.demoMode')}
-              </span>
-            )}
-            <CreditBalance />
-            <button
-              type="button"
-              onClick={() => updateSettings({ sounds: !settings.sounds })}
-              aria-pressed={settings.sounds}
-              aria-label={settings.sounds ? t('sound.mute') : t('sound.unmute')}
-              title={settings.sounds ? t('sound.mute') : t('sound.unmute')}
-              // Phones: sound lives in the header menu (keeps the header one row on narrow phones).
-              className={`hidden size-11 sm:flex items-center justify-center rounded-2xl border-[3px] border-lab-neon/50 bg-white/10 text-white hover:bg-white/20 sm:size-[52px]`}
-            >
-              {settings.sounds ? <Volume2 className="size-6" aria-hidden /> : <VolumeX className="size-6 text-white/60" aria-hidden />}
-            </button>
-            {showAdmin && (
-              <button
-                type="button"
-                onClick={() => go({ name: 'admin' })}
-                aria-current={view.name === 'admin' ? 'page' : undefined}
-                aria-label={t('nav.admin')}
-                title={t('nav.admin')}
-                className={`hidden size-11 items-center justify-center rounded-2xl border-[3px] sm:flex sm:size-[52px] ${
-                  view.name === 'admin' ? 'border-lab-ink bg-lab-yellow text-lab-ink' : 'border-lab-neon/50 bg-white/10 text-white hover:bg-white/20'
-                }`}
-              >
-                <ShieldCheck className="size-6" aria-hidden />
-              </button>
-            )}
+          {/* the end side (left in Hebrew): the menu – sound, admin, profile… all live in it */}
+          <div className="flex items-center justify-self-end">
             {/* The header menu – also without accounts (local / open mode: a guest, no sign-out / deletion). */}
             {
               <AccountChip

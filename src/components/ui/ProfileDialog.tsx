@@ -44,14 +44,14 @@ export function ProfileDialog({ profile, photoUrl, onSave, onClose }: ProfileDia
   };
 
   const pick = (selected: boolean) =>
-    `flex min-h-12 items-center justify-center gap-2 rounded-2xl border-[3px] px-3 text-base font-bold transition-colors sm:text-lg ${
+    `flex min-h-12 items-center justify-center gap-1.5 rounded-2xl border-[3px] px-2 text-base leading-tight font-bold sm:gap-2 sm:px-3 transition-colors sm:text-lg ${
       selected ? 'border-lab-ink bg-lab-purple text-white shadow-pop-sm' : 'tile-soft border-lab-purple/25 text-lab-ink'
     }`;
   const ring = (selected: boolean) =>
     `relative flex size-14 items-center justify-center overflow-hidden rounded-full border-[3px] text-3xl transition-transform sm:size-16 ${
-      selected ? 'scale-110 border-lab-purple ring-4 ring-lab-yellow' : 'border-lab-ink/15 bg-lab-mist hover:scale-105'
+      selected ? 'scale-110 border-lab-purple ring-[3px] ring-lab-yellow sm:ring-4' : 'border-lab-ink/15 bg-lab-mist hover:scale-105'
     }`;
-  const heading = 'font-display text-lg font-black sm:text-xl';
+  const heading = 'font-display text-base font-black sm:text-xl';
   const preview: KidProfile = picked ? { emoji: picked } : {};
 
   return toBody(
@@ -71,12 +71,12 @@ export function ProfileDialog({ profile, photoUrl, onSave, onClose }: ProfileDia
         animate={{ scale: 1, y: 0 }}
         transition={{ type: 'spring', stiffness: 320, damping: 24 }}
         onClick={(e) => e.stopPropagation()}
-        className="card-comic flex max-h-full w-full max-w-lg flex-col gap-5 overflow-y-auto p-4 sm:p-6"
+        className="card-comic flex max-h-full w-full max-w-lg flex-col gap-3 overflow-y-auto p-4 sm:gap-5 sm:p-6"
       >
         <div className="flex items-center gap-3">
-          <ProfileAvatar profile={preview} photoUrl={photoUrl} className="size-16 border-[3px] border-lab-ink bg-lab-purple/80" emojiClass="text-4xl" crown={wearsCrown()} crownClass="text-3xl" />
+          <ProfileAvatar profile={preview} photoUrl={photoUrl} className="size-12 border-[3px] sm:size-16 border-lab-ink bg-lab-purple/80" emojiClass="text-3xl sm:text-4xl" crown={wearsCrown()} crownClass="text-2xl sm:text-3xl" />
           <div className="min-w-0">
-            <h2 id="profile-title" className="font-display text-2xl font-black sm:text-3xl">
+            <h2 id="profile-title" className="font-display text-xl font-black sm:text-3xl">
               {t('profile.title')}
             </h2>
             <p className="truncate text-base font-bold text-lab-purple">{cleaned || t('profile.noName')}</p>
@@ -84,7 +84,7 @@ export function ProfileDialog({ profile, photoUrl, onSave, onClose }: ProfileDia
         </div>
 
         {/* 🏷️ nickname */}
-        <section className="flex flex-col gap-2">
+        <section className="flex flex-col gap-1.5 sm:gap-2">
           <label htmlFor="profile-name" className={heading}>
             🏷️ {t('profile.nameLabel')}
           </label>
@@ -113,19 +113,19 @@ export function ProfileDialog({ profile, photoUrl, onSave, onClose }: ProfileDia
               🎲
             </Button3D>
           </div>
-          <p id="profile-name-hint" className={`text-sm font-semibold ${nameRefused ? 'text-lab-pink' : 'text-lab-ink/60'}`}>
+          <p id="profile-name-hint" className={`text-sm font-semibold ${nameRefused ? 'text-lab-pink' : 'text-lab-ink/60 max-sm:sr-only'}`}>
             {nameRefused ? t('profile.nameRefused') : t('profile.nameHint')}
           </p>
         </section>
 
         {/* 🖼️ picture */}
-        <section className="flex flex-col gap-2">
+        <section className="flex flex-col gap-1.5 sm:gap-2">
           <h3 className={heading}>🖼️ {t('profile.pictureLabel')}</h3>
-          <div className="grid grid-cols-8 gap-1.5 p-1 max-sm:grid-cols-6" role="group" aria-label={t('profile.emojiPictures')}>
+          <div className="grid grid-cols-8 gap-1 p-1 sm:gap-1.5" role="group" aria-label={t('profile.emojiPictures')}>
             {PROFILE_EMOJIS.map((emoji) => {
               const on = picked === emoji;
               return (
-                <button key={emoji} type="button" aria-pressed={on} aria-label={emoji} onClick={() => setPicked(emoji)} className={`${ring(on)} !size-auto aspect-square !text-2xl sm:!text-3xl`}>
+                <button key={emoji} type="button" aria-pressed={on} aria-label={emoji} onClick={() => setPicked(emoji)} className={`${ring(on)} !size-auto aspect-square !border-2 !text-xl sm:!border-[3px] sm:!text-3xl`}>
                   {emoji}
                 </button>
               );
@@ -134,7 +134,7 @@ export function ProfileDialog({ profile, photoUrl, onSave, onClose }: ProfileDia
         </section>
 
         {/* 👋 how to speak to the child */}
-        <section className="flex flex-col gap-2">
+        <section className="flex flex-col gap-1.5 sm:gap-2">
           <h3 className={heading}>👋 {t('profile.genderLabel')}</h3>
           <div className="grid grid-cols-3 gap-2" role="group" aria-label={t('profile.genderLabel')}>
             {(
@@ -145,7 +145,7 @@ export function ProfileDialog({ profile, photoUrl, onSave, onClose }: ProfileDia
               ] as const
             ).map(([value, emoji, label]) => (
               <button key={label} type="button" aria-pressed={gender === value} onClick={() => setGender(value)} className={pick(gender === value)}>
-                <span aria-hidden className="text-2xl">
+                <span aria-hidden className="text-xl sm:text-2xl">
                   {emoji}
                 </span>
                 {label}
@@ -155,7 +155,7 @@ export function ProfileDialog({ profile, photoUrl, onSave, onClose }: ProfileDia
         </section>
 
         {/* 🎂 age → reading level of new books */}
-        <section className="flex flex-col gap-2">
+        <section className="flex flex-col gap-1.5 sm:gap-2">
           <h3 className={heading}>🎂 {t('profile.ageLabel')}</h3>
           <div className="grid grid-cols-3 gap-2" role="group" aria-label={t('profile.ageLabel')}>
             {PROFILE_AGES.map((value) => (
@@ -164,14 +164,14 @@ export function ProfileDialog({ profile, photoUrl, onSave, onClose }: ProfileDia
               </button>
             ))}
           </div>
-          <p className="text-sm font-semibold text-lab-ink/60">{t('profile.ageHint')}</p>
+          <p className="text-xs font-semibold text-lab-ink/60 sm:text-sm">{t('profile.ageHint')}</p>
         </section>
 
-        <div className="flex flex-col gap-2 sm:flex-row">
-          <Button3D variant="green" size="lg" onClick={save} disabled={nameRefused} className="w-full sm:flex-1">
+        <div className="flex gap-2">
+          <Button3D variant="green" size="lg" onClick={save} disabled={nameRefused} className="flex-1 max-sm:!min-h-12 max-sm:!text-lg">
             {t('profile.save')}
           </Button3D>
-          <Button3D variant="white" onClick={onClose} className="w-full sm:w-auto">
+          <Button3D variant="white" onClick={onClose} className="shrink-0">
             {t('common.cancel')}
           </Button3D>
         </div>
