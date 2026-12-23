@@ -2,8 +2,12 @@ import type { Hero, Story } from '../types/hero';
 import { currentAccessToken, LAB_API, signOut, supabase } from './auth';
 import {
   clearProfile,
+  clearUnsynced,
+  coloringOf,
+  confirmSynced,
   endCloudPull,
   flushStorage,
+  getHero,
   hasLocalData,
   hydrateStorage,
   loadAllColoring,
@@ -11,6 +15,7 @@ import {
   loadHeroes,
   loadProfile,
   loadStories,
+  loadUnsynced,
   receiveCloudProfile,
   replaceLocalData,
   saveCloudMarks,
@@ -23,39 +28,120 @@ import {
 
 /**
  * Cloud copy of each user's heroes, books and coloring pages (Supabase tables, see supabase/schema.sql).
- * On sign-in the cloud data replaces the local copy; afterwards every local change is pushed in the
- * background. Row Level Security makes sure a user only ever touches their own rows (and only once approved).
+ * On sign-in the cloud data replaces the local copy – except changes the cloud has not confirmed yet, which are kept and
+ * sent again (`sendUnsynced`); afterwards every local change is pushed in the background. Row Level Security makes sure a user only ever touches their own rows (and only once approved).
  */
 
 const warn = (what: string) => (result: { error: unknown }) => {
   if (result.error) console.warn(`cloud: ${what} failed`, result.error);
 };
 
-/** Pushes local changes to the cloud (fire-and-forget; the local copy keeps working offline). */
+/* ---------- Sending changes up ---------- */
+
+/** After a failed upload: tried again after this long, then twice as long each time, up to RETRY_MAX_MS. */
+export const RETRY_FIRST_MS = 30_000;
+const RETRY_MAX_MS = 10 * 60_000;
+let retryDelay = RETRY_FIRST_MS;
+let retryTimer: ReturnType<typeof setTimeout> | null = null;
+/** Changes on their way right now ("<key>@<token>") – never sent twice at once. */
+const sending = new Set<string>();
+
+function stopRetry(): void {
+  if (retryTimer !== null) clearTimeout(retryTimer);
+  retryTimer = null;
+}
+
+function retryLater(userId: string): void {
+  if (retryTimer !== null) return;
+  retryTimer = setTimeout(() => {
+    retryTimer = null;
+    void sendUnsynced(userId);
+  }, retryDelay);
+  retryDelay = Math.min(retryDelay * 2, RETRY_MAX_MS);
+}
+
+type Write = PromiseLike<{ error: unknown }>;
+
+/**
+ * Sends one noted change (storage.ts `unsynced`). Only when the cloud took it is it crossed off; otherwise it stays
+ * noted on this device – the item is kept when the cloud copy arrives – and is sent again later. Never throws.
+ */
+async function send(key: string, what: string, writes: () => Write[]): Promise<void> {
+  const userId = storageScope();
+  const change = loadUnsynced()[key];
+  if (!change) return;
+  const id = `${key}@${change.token}`;
+  if (sending.has(id)) return;
+  sending.add(id);
+  let error: unknown;
+  try {
+    error = (await Promise.all(writes())).find((r) => r.error)?.error ?? null;
+  } catch (e) {
+    error = e ?? new Error('failed');
+  } finally {
+    sending.delete(id);
+  }
+  if (storageScope() !== userId) return; // signed out meanwhile – it stays noted for this user's next visit
+  if (error) {
+    console.warn(`cloud: ${what} failed`, error);
+    retryLater(userId);
+    return;
+  }
+  confirmSynced(key, change.token);
+  retryDelay = RETRY_FIRST_MS;
+}
+
+/** Sends again everything the cloud has not confirmed, one at a time (a book is a few MB), oldest first. */
+export async function sendUnsynced(userId: string): Promise<void> {
+  const sb = supabase();
+  if (!sb) return;
+  for (const [key, { op, token }] of Object.entries(loadUnsynced())) {
+    if (storageScope() !== userId) return;
+    if (loadUnsynced()[key]?.token !== token) continue; // changed or sent meanwhile
+    const id = key.slice(2);
+    if (key.startsWith('h:')) {
+      const hero = getHero(id);
+      if (op === 'delete') await sendHeroDeleted(sb, id);
+      else if (hero) await sendHero(sb, hero);
+      else confirmSynced(key, token);
+    } else if (key.startsWith('s:')) {
+      const story = loadStories().find((s) => s.id === id);
+      if (op === 'delete') await sendStoryDeleted(sb, id);
+      else if (story) await sendStory(sb, story);
+      else confirmSynced(key, token);
+    } else {
+      const page = coloringOf(id);
+      if (page) await sendColoring(sb, id, page.variant, page.url);
+      else confirmSynced(key, token);
+    }
+  }
+}
+
+const now = () => new Date().toISOString();
+const sendHero = (sb: Supabase, hero: Hero) =>
+  send(`h:${hero.id}`, 'save hero', () => [sb.from('heroes').upsert({ id: hero.id, data: hero, updated_at: now() })]);
+const sendHeroDeleted = (sb: Supabase, id: string) =>
+  send(`h:${id}`, 'delete hero', () => [
+    sb.from('heroes').delete().eq('id', id),
+    sb.from('stories').delete().eq('hero_id', id),
+    sb.from('coloring_pages').delete().eq('hero_id', id),
+  ]);
+const sendStory = (sb: Supabase, story: Story) =>
+  send(`s:${story.id}`, 'save story', () => [sb.from('stories').upsert({ id: story.id, hero_id: story.heroId, data: story, updated_at: now() })]);
+const sendStoryDeleted = (sb: Supabase, id: string) => send(`s:${id}`, 'delete story', () => [sb.from('stories').delete().eq('id', id)]);
+const sendColoring = (sb: Supabase, heroId: string, variant: number, url: string) =>
+  send(`c:${heroId}`, 'save coloring', () => [sb.from('coloring_pages').upsert({ hero_id: heroId, variant, url, updated_at: now() })]);
+
+/** Pushes local changes to the cloud in the background; what fails is sent again later (see `send`). */
 export function cloudSyncHandler(): SyncHandler {
   const sb = supabase();
   if (!sb) throw new Error('accounts are not configured');
-  const now = () => new Date().toISOString();
   return {
-    heroSaved: (hero) => void sb.from('heroes').upsert({ id: hero.id, data: hero, updated_at: now() }).then(warn('save hero')),
-    heroDeleted: (id) => {
-      void sb.from('heroes').delete().eq('id', id).then(warn('delete hero'));
-      void sb.from('stories').delete().eq('hero_id', id).then(warn('delete hero stories'));
-      void sb.from('coloring_pages').delete().eq('hero_id', id).then(warn('delete coloring'));
-    },
-    storySaved: (story) =>
-      void sb
-        .from('stories')
-        .upsert({
-          id: story.id,
-          hero_id: story.heroId,
-          data: story,
-          updated_at: now(),
-        })
-        .then(warn('save story')),
-    storyDeleted: (id) => void sb.from('stories').delete().eq('id', id).then(warn('delete story')),
-    coloringSaved: (heroId, variant, url) =>
-      void sb.from('coloring_pages').upsert({ hero_id: heroId, variant, url, updated_at: now() }).then(warn('save coloring')),
+    heroSaved: (hero) => void sendHero(sb, hero),
+    heroDeleted: (id) => void sendHeroDeleted(sb, id),
+    storySaved: (story) => void sendStory(sb, story),
+    storyDeleted: (id) => void sendStoryDeleted(sb, id),
+    coloringSaved: (heroId, variant, url) => void sendColoring(sb, heroId, variant, url),
     // (no table yet on an older database → only a console warning; the device copy keeps working)
     profileSaved: (profile) => void sb.from('lab_profiles').upsert({ user_id: storageScope(), data: profile, updated_at: profile.updatedAt ?? now() }).then(warn('save profile')),
   };
@@ -275,7 +361,9 @@ export async function openUserData(userId: string): Promise<OpenedUserData> {
   if (!sb) return { local, cloud: Promise.resolve(false) };
   setSyncHandler(cloudSyncHandler());
   void pullProfile(userId);
-  return { local, cloud: pullCloud(sb, userId) };
+  const cloud = pullCloud(sb, userId);
+  void cloud.then(() => sendUnsynced(userId)); // what did not reach the cloud last time
+  return { local, cloud };
 }
 
 /**
@@ -310,11 +398,14 @@ export function watchCloud(userId: string): () => void {
   const check = () => {
     if (document.visibilityState !== 'visible' || Date.now() - lastCheck < CLOUD_CHECK_GAP_MS) return;
     lastCheck = Date.now();
-    void refreshFromCloud(userId);
+    void refreshFromCloud(userId).then(() => sendUnsynced(userId));
   };
+  const online = () => void sendUnsynced(userId); // the internet is back
+  window.addEventListener('online', online);
   document.addEventListener('visibilitychange', check);
   window.addEventListener('focus', check);
   return () => {
+    window.removeEventListener('online', online);
     document.removeEventListener('visibilitychange', check);
     window.removeEventListener('focus', check);
   };
@@ -322,6 +413,8 @@ export function watchCloud(userId: string): () => void {
 
 /** Signed out: stop syncing and leave the user's scope. */
 export function closeUserData(): void {
+  stopRetry();
+  retryDelay = RETRY_FIRST_MS;
   endCloudPull();
   setSyncHandler(null);
   setStorageScope('');
@@ -342,6 +435,9 @@ export async function deleteMyAccount(): Promise<boolean> {
     return false;
   }
   setSyncHandler(null); // the cloud copy is already gone – don't push the wipe
+  stopRetry();
+  endCloudPull(); // nothing noted here may survive the wipe
+  clearUnsynced();
   replaceLocalData({ heroes: [], stories: [], coloring: {} });
   clearProfile();
   await flushStorage();

@@ -77,7 +77,9 @@ src/
     cloud.ts             Pull the user's data on sign-in, push every change (RLS-protected tables). FAST OPEN: the lab opens with
                          this device's copy + the last config (settings `configCache`) + the last approval (settings
                          `approvedUser`, re-checked in the background); the cloud copy arrives in the background
-                         (storage startCloudPull: changes saved meanwhile are kept; subscribeLocalData → the screen re-reads).
+                         (storage startCloudPull: changes saved meanwhile are kept, and so is everything the cloud has not
+                         CONFIRMED – storage `unsynced`, sent again on open / back on screen / online / after 30 s and up (cloud.ts
+                         sendUnsynced); before Dec 23 2026 a failed upload was wiped by the next pull; subscribeLocalData → the screen re-reads).
                          Only a device that never had the account (or the config) waits for them.
                          BACK ON THE SCREEN (a phone app resumes without restarting): watchCloud → refreshFromCloud – a
                          light look (ids + updated_at, no pictures, at most every 20 s); the whole copy only when it changed.
@@ -183,7 +185,7 @@ src/
     (no intro movie)     The new-hero intro movie (heroIntro.ts / HeroCard/HeroIntro) was REMOVED (Dec 2026, the owner's decision):
                          when a hero is ready the card shows right away. In git history if ever wanted back.
     storyNudge.ts        First-book nudges for new users (never the owner / demo / no credits): ONE-TIME פרופסור ינשופי
-                         invite on the hero card (2+ heroes, no book, credits ≥ a 3-page book; settings `storyInviteSeen`,
+                         invite on the hero card (from the FIRST hero – most new users made one hero and no book, Dec 2026; no book, credits ≥ a 3-page book; settings `storyInviteSeen`,
                          "📖 בואו ננסה סיפור!" / "אולי אחר כך" + a ring on the 📖 tile); creator step 1's first tip warns when
                          one more hero leaves too little for a book; story form starts at 3 pages when 5 can't be paid for
     hall.ts              🏛️ HALL OF HEROES (Dec 2026, stage 1 of 4): a shared hall – every child may show ONE hero a week (a new one
@@ -468,7 +470,8 @@ Tests live next to the code they test as `*.test.ts(x)`.
   Creator is a step-by-step wizard (one question per screen, big "הבא" / "הקודם"), no live preview.
   Keep screens uncluttered: free-text / optional fields hide behind a "➕ משהו אחר" / "(לא חובה)" button.
 - Icon-only buttons need `aria-label` in Hebrew. Decorative icons get `aria-hidden`.
-- NAVIGATION (the owner's decision, Dec 2026): the header's 🧪 flask = the main page; the first time a child leaves it,
+- NAVIGATION (the owner's decision, Dec 2026): the header's 🧪 flask = the main page; the first time a child is on the
+  gallery / stories shelf / an activity / the hall (App HOME_HINT_VIEWS – never over the wizard, a new hero's card or a book),
   פרופסור ינשופי's one-time bubble under it says so (ui/HomeHint, settings `homeHintSeen` – closed by a tap or by using the
   flask). Tried and refused: a back arrow in the header (the credits live there), a 🏠 badge on the flask, a back / home row
   at the top of every screen. Screens keep their own back buttons; the hall has none at the top.

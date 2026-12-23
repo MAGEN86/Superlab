@@ -18,11 +18,11 @@ Pick two animals, mix them in the lab's magic flask, and watch a brand-new hero 
 • Choose two animals – one gives the head, the other the body
 • Pick up to three superpowers: flying, super speed, ice and snow, magic singing and more
 • Dress your hero: capes, masks, glowing gear and fun gadgets
-• Choose a personality and an art style – comic, 3D cartoon, anime, watercolor, clay, pixel or crayon
+• Choose a personality and an art style – comic, 3D cartoon, anime, plush toy, clay, pixel or crayon
 • Professor Owly guides you with friendly tips all the way
 
 🖼️ A COLLECTIBLE HERO CARD
-Every hero gets an AI-drawn picture and a shiny holographic card with power stars and a funny bio.
+Every hero gets an AI-drawn picture and a collectible card with power stars and a funny bio.
 
 📖 ILLUSTRATED STORYBOOKS
 Turn your hero into a picture book! Choose a place (space, under the sea, candy land…), a story kind (funny, adventure, bedtime, magic, mystery, friendship) and the length. Bring a friend hero along for a team adventure. Every page is illustrated, the book turns its pages like a real book, and "Read to me" reads it aloud.
@@ -39,7 +39,7 @@ Turn your hero into a picture book! Choose a place (space, under the sea, candy 
 • No ads
 • Report button on every picture and book; delete your account any time from the account menu
 
-Pictures and books are made with AI and use credits; new users get a welcome gift of credits.
+Pictures and books are made with AI and use credits; new users get a welcome gift of credits, and more can be bought in the app (behind a parent gate).
 
 Available in English and Hebrew.
 

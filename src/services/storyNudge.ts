@@ -27,10 +27,10 @@ export interface NudgeState {
   bookPrice: number;
 }
 
-/** Hero card invite: a second hero, no book yet, enough credits for a 3-page book, never shown before. */
+/** Hero card invite: from the first hero on (most new users made one hero and never saw a book, Dec 2026), no book yet, enough credits for a 3-page book, never shown before. */
 export function inviteDue(s: NudgeState): boolean {
   return !s.skip && s.storyOn && !s.seen && s.credits !== null && s.bookPrice > 0
-    && s.heroes >= 2 && s.stories === 0 && s.credits >= s.bookPrice;
+    && s.heroes >= 1 && s.stories === 0 && s.credits >= s.bookPrice;
 }
 
 /** Before another hero: exactly enough for the smallest book now, no book yet (one more hero would leave too little). */

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Hero } from '../types/hero';
+import type { Hero, Story } from '../types/hero';
 
 /* A tiny stand-in for the Supabase client: rows per table, and a log of what each read asked for. */
 const db = vi.hoisted(() => ({
@@ -11,6 +11,8 @@ const db = vi.hoisted(() => ({
   reads: [] as string[],
   /** Downloads of these ids fail (a database error). */
   failing: new Set<string>(),
+  /** No internet: nothing can be written. */
+  offline: false,
 }));
 vi.mock('./auth', async (original) => ({
   ...(await original<typeof import('./auth')>()),
@@ -38,14 +40,25 @@ vi.mock('./auth', async (original) => ({
           },
         });
       },
-      upsert: () => Promise.resolve({ error: null }),
-      delete: () => ({ eq: () => Promise.resolve({ error: null }) }),
+      upsert: (row: Record<string, unknown>) => {
+        if (db.offline) return Promise.resolve({ error: { message: 'Failed to fetch' } });
+        const same = (r: Record<string, unknown>) => (table === 'coloring_pages' ? r.hero_id === row.hero_id : r.id === row.id);
+        db.rows[table] = [{ ...row }, ...db.rows[table].filter((r) => !same(r))];
+        return Promise.resolve({ error: null });
+      },
+      delete: () => ({
+        eq: (column: string, value: string) => {
+          if (db.offline) return Promise.resolve({ error: { message: 'Failed to fetch' } });
+          db.rows[table] = db.rows[table].filter((r) => r[column] !== value);
+          return Promise.resolve({ error: null });
+        },
+      }),
     }),
   }),
 }));
 
-const { CLOUD_CHECK_GAP_MS, closeUserData, openUserData, refreshFromCloud, watchCloud } = await import('./cloud');
-const { loadHeroes, loadStories } = await import('./storage');
+const { CLOUD_CHECK_GAP_MS, RETRY_FIRST_MS, closeUserData, openUserData, refreshFromCloud, sendUnsynced, watchCloud } = await import('./cloud');
+const { deleteHero, loadAllColoring, loadHeroes, loadStories, loadUnsynced, saveColoring, saveHero, saveStory } = await import('./storage');
 
 const hero = (id: string) =>
   ({
@@ -162,5 +175,88 @@ describe('cloud copy – news when the app comes back to the screen', () => {
     window.dispatchEvent(new Event('focus')); // right after – not again
     expect(lightReads()).toBe(1);
     stop();
+  });
+});
+
+describe('a change that did not reach the cloud is never lost', () => {
+  const ids = (list: { id: string }[]) => list.map((x) => x.id);
+  const cloudIds = (table: keyof typeof db.rows) => db.rows[table].map((r) => r.id);
+  const open = async () => (await openUserData('kid')).cloud;
+  const book = { id: 'b1', heroId: 'new', title: 'b1', pages: [] } as unknown as Story;
+
+  beforeEach(async () => {
+    localStorage.clear();
+    db.rows = { heroes: [heroRow('lion', '2026-12-12T10:00:00Z')], stories: [], coloring_pages: [] };
+    db.failing.clear();
+    db.offline = false;
+    await open();
+  });
+  afterEach(() => {
+    closeUserData();
+    vi.useRealTimers();
+  });
+
+  it('a hero, book and coloring page saved offline stay on the device and are sent on the next start', async () => {
+    db.offline = true;
+    saveHero(hero('new'));
+    saveStory(book);
+    saveColoring('new', 1, 'data:image/png;base64,A');
+    await vi.waitFor(() => expect(Object.keys(loadUnsynced())).toEqual(['h:new', 's:b1', 'c:new']));
+    closeUserData();
+    await open(); // still offline for writing: the cloud copy without them arrives
+    expect(ids(loadHeroes())).toEqual(['new', 'lion']);
+    expect(ids(loadStories())).toEqual(['b1']);
+    expect(loadAllColoring()).toEqual({ 'new|1': 'data:image/png;base64,A' });
+    closeUserData();
+    db.offline = false;
+    await open();
+    await vi.waitFor(() => expect(loadUnsynced()).toEqual({}));
+    expect(cloudIds('heroes')).toEqual(['new', 'lion']);
+    expect(cloudIds('stories')).toEqual(['b1']);
+    expect(db.rows.coloring_pages).toHaveLength(1);
+  });
+
+  it('a hero deleted offline does not come back, and is deleted in the cloud later', async () => {
+    db.offline = true;
+    deleteHero('lion');
+    closeUserData();
+    await open();
+    expect(loadHeroes()).toEqual([]);
+    await new Promise((done) => setTimeout(done, 5)); // the start's own (failed) try is over
+    db.offline = false;
+    await sendUnsynced('kid');
+    expect(db.rows.heroes).toEqual([]);
+    expect(loadUnsynced()).toEqual({});
+  });
+
+  it('a hero the cloud has, deleted on another device, still goes away here', async () => {
+    saveHero(hero('new'));
+    await vi.waitFor(() => expect(loadUnsynced()).toEqual({}));
+    db.rows.heroes = db.rows.heroes.filter((r) => r.id !== 'new');
+    closeUserData();
+    await open();
+    expect(ids(loadHeroes())).toEqual(['lion']);
+  });
+
+  it('is sent again by itself while the app stays open', async () => {
+    vi.useFakeTimers();
+    db.offline = true;
+    saveHero(hero('new'));
+    await vi.advanceTimersByTimeAsync(10);
+    expect(cloudIds('heroes')).toEqual(['lion']);
+    db.offline = false;
+    await vi.advanceTimersByTimeAsync(RETRY_FIRST_MS);
+    expect(cloudIds('heroes')).toEqual(['new', 'lion']);
+    expect(loadUnsynced()).toEqual({});
+  });
+
+  it('one user’s unsent hero is never sent to another account', async () => {
+    db.offline = true;
+    saveHero(hero('new'));
+    closeUserData();
+    db.offline = false;
+    await (await openUserData('other')).cloud;
+    await sendUnsynced('other');
+    expect(cloudIds('heroes')).toEqual(['lion']);
   });
 });

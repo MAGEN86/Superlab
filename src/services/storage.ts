@@ -28,6 +28,8 @@ export const STORAGE_KEYS = {
   pending: 'superhero-lab:pending:v1',
   /** Which version (cloud updated_at) of each row this device already has: { "h:<id>" | "s:<id>" | "c:<hero>|<variant>": time }. */
   cloudMarks: 'superhero-lab:cloud-marks:v1',
+  /** What was saved / deleted here and is not confirmed in the cloud yet (see "Not in the cloud yet") – sent again later. */
+  unsynced: 'superhero-lab:unsynced:v1',
   /** "הפרופיל שלי" (types/profile.ts): nickname, picture, how to address the child, age – synced to the cloud. */
   profile: 'superhero-lab:profile:v1',
 } as const;
@@ -65,7 +67,7 @@ export function setStorageScope(userId: string): void {
 /** The signed-in user whose data storage holds now ('' = none / local development). */
 export const storageScope = (): string => scope;
 
-type DataKey = 'heroes' | 'stories' | 'coloring' | 'pending' | 'cloudMarks' | 'profile';
+type DataKey = 'heroes' | 'stories' | 'coloring' | 'pending' | 'cloudMarks' | 'profile' | 'unsynced';
 const dataKey = (name: DataKey) => (scope ? `${STORAGE_KEYS[name]}:${scope}` : STORAGE_KEYS[name]);
 
 export interface SyncHandler {
@@ -96,9 +98,68 @@ interface PullChanges {
 }
 let pullChanges: PullChanges | null = null;
 
-/** The cloud copy is being fetched: note this device's changes from now on (see replaceLocalData). */
+/**
+ * The cloud copy is being fetched: note this device's changes from now on (see replaceLocalData). It starts with every
+ * change the cloud has not confirmed yet – a hero or book whose upload failed must not vanish when the cloud copy
+ * (which does not have it) arrives.
+ */
 export function startCloudPull(): void {
-  pullChanges = { heroes: new Map(), stories: new Map(), coloring: new Map() };
+  const changes: PullChanges = { heroes: new Map(), stories: new Map(), coloring: new Map() };
+  for (const [key, { op }] of Object.entries(loadUnsynced())) {
+    const id = key.slice(2);
+    if (key.startsWith('h:')) {
+      const hero = op === 'delete' ? null : getHero(id);
+      if (hero !== undefined) changes.heroes.set(id, hero);
+      if (hero === null) changes.coloring.set(id, null);
+    } else if (key.startsWith('s:')) {
+      const story = op === 'delete' ? null : loadStories().find((s) => s.id === id);
+      if (story !== undefined) changes.stories.set(id, story);
+    } else {
+      const page = coloringOf(id);
+      if (page) changes.coloring.set(id, page);
+    }
+  }
+  pullChanges = changes;
+}
+
+/* ---------- Not in the cloud yet (survives closing the app; services/cloud.ts sends these again) ---------- */
+
+export interface UnsyncedChange {
+  op: 'save' | 'delete';
+  /** Which change this is: a newer change to the same item gets a new one, so an older upload never confirms it. */
+  token: string;
+}
+/** "h:<hero id>" | "s:<story id>" | "c:<hero id>" (its coloring page) → the change, oldest first. */
+export type Unsynced = Record<string, UnsyncedChange>;
+
+export function loadUnsynced(): Unsynced {
+  const value = readData<unknown>('unsynced', {});
+  return value && typeof value === 'object' && !Array.isArray(value) ? (value as Unsynced) : {};
+}
+
+let changeCount = 0;
+
+/** Notes a change before it is sent (only with accounts). `drop`: changes this one makes pointless. */
+function noteUnsynced(key: string, op: UnsyncedChange['op'], drop: string[] = []): void {
+  if (!sync) return;
+  const next = { ...loadUnsynced() };
+  for (const k of [key, ...drop]) delete next[k];
+  next[key] = { op, token: `${Date.now().toString(36)}-${++changeCount}` };
+  writeData('unsynced', next);
+}
+
+/** The cloud has this change (or there is nothing left to send). A newer change to the same item stays noted. */
+export function confirmSynced(key: string, token: string): void {
+  const current = loadUnsynced();
+  if (current[key]?.token !== token) return;
+  const next = { ...current };
+  delete next[key];
+  writeData('unsynced', next);
+}
+
+/** The account was deleted: nothing is left to send. */
+export function clearUnsynced(): void {
+  writeData('unsynced', {});
 }
 
 /** The cloud copy could not be read: stop noting changes (this device's copy stays as it is). */
@@ -172,7 +233,7 @@ export async function hydrateStorage(customBackend?: KvBackend | null): Promise<
   const db = backend;
   if (!db) return;
   await pending;
-  for (const name of ['heroes', 'stories', 'coloring', 'pending', 'cloudMarks', 'profile'] as const) {
+  for (const name of ['heroes', 'stories', 'coloring', 'pending', 'cloudMarks', 'profile', 'unsynced'] as const) {
     const key = dataKey(name);
     if (memory.has(key)) continue; // already loaded – memory is always the newest copy
     try {
@@ -300,6 +361,7 @@ export function loadHeroes(): Hero[] {
 export function saveHero(hero: Hero): boolean {
   const rest = loadHeroes().filter((h) => h.id !== hero.id);
   pullChanges?.heroes.set(hero.id, hero);
+  noteUnsynced(`h:${hero.id}`, 'save');
   sync?.heroSaved(hero);
   return writeData('heroes', [hero, ...rest]);
 }
@@ -310,6 +372,7 @@ export function getHero(id: string): Hero | undefined {
 
 /** Deletes the hero and all of its stories. */
 export function deleteHero(id: string): boolean {
+  const books = loadStories().filter((s) => s.heroId === id);
   const ok = writeData(
     'heroes',
     loadHeroes().filter((h) => h.id !== id),
@@ -321,6 +384,7 @@ export function deleteHero(id: string): boolean {
   deleteColoring(id);
   pullChanges?.heroes.set(id, null);
   pullChanges?.coloring.set(id, null);
+  noteUnsynced(`h:${id}`, 'delete', [`c:${id}`, ...books.map((s) => `s:${s.id}`)]);
   sync?.heroDeleted(id);
   return ok;
 }
@@ -342,8 +406,16 @@ export function saveColoring(heroId: string, variant: number, url: string): bool
   const next = Object.fromEntries(Object.entries(store ?? {}).filter(([k]) => !k.startsWith(`${heroId}|`)));
   next[coloringKey(heroId, variant)] = url;
   pullChanges?.coloring.set(heroId, { variant, url });
+  const ok = writeData('coloring', next);
+  noteUnsynced(`c:${heroId}`, 'save');
   sync?.coloringSaved(heroId, variant, url);
-  return writeData('coloring', next);
+  return ok;
+}
+
+/** The hero's saved coloring page (one per hero), or null. */
+export function coloringOf(heroId: string): { variant: number; url: string } | null {
+  const found = Object.entries(loadAllColoring()).find(([k]) => k.startsWith(`${heroId}|`));
+  return found ? { variant: Number(found[0].slice(heroId.length + 1)), url: found[1] } : null;
 }
 
 /** Every saved coloring page of this user: { "<heroId>|<variant>": url }. */
@@ -371,6 +443,7 @@ export function loadStories(heroId?: string): Story[] {
 export function saveStory(story: Story): boolean {
   const rest = loadStories().filter((s) => s.id !== story.id);
   pullChanges?.stories.set(story.id, story);
+  noteUnsynced(`s:${story.id}`, 'save');
   sync?.storySaved(story);
   return writeData('stories', [story, ...rest]);
 }
@@ -387,6 +460,7 @@ export function addStorySpeech(id: string, entries: Readonly<Record<string, stri
 
 export function deleteStory(id: string): boolean {
   pullChanges?.stories.set(id, null);
+  noteUnsynced(`s:${id}`, 'delete');
   sync?.storyDeleted(id);
   return writeData(
     'stories',

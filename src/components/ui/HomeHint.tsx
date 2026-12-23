@@ -9,7 +9,8 @@ interface HomeHintProps {
 
 /**
  * פרופסור ינשופי's ONE-TIME tip (the owner's decision, Dec 2026 – no back / home buttons added to the screens): the first
- * time the child leaves the home screen, a speech bubble hangs under the header's 🧪 flask and says that the flask leads
+ * time the child is on the gallery, the stories shelf, an activity or the hall (App HOME_HINT_VIEWS – never over the wizard
+ * or a new hero's card), a speech bubble hangs under the header's 🧪 flask and says that the flask leads
  * to the main page. A tap anywhere on it closes it for good (settings `homeHintSeen`); so does tapping the flask itself.
  */
 export function HomeHint({ onClose }: HomeHintProps) {

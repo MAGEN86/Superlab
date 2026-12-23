@@ -4,12 +4,13 @@ import { defaultPageCount, inviteDue, warnDue, type NudgeState } from './storyNu
 const base: NudgeState = { heroes: 2, stories: 0, credits: 3, seen: false, skip: false, storyOn: true, bookPrice: 3 };
 
 describe('story invite (hero card, once ever)', () => {
-  it('shows after the second hero with enough credits for a 3-page book and no book yet', () => {
+  it('shows from the first hero with enough credits for a 3-page book and no book yet', () => {
     expect(inviteDue(base)).toBe(true);
+    expect(inviteDue({ ...base, heroes: 1, credits: 4 })).toBe(true); // a new user right after the first hero
     expect(inviteDue({ ...base, heroes: 3, credits: 4 })).toBe(true);
   });
   it('stays away otherwise', () => {
-    expect(inviteDue({ ...base, heroes: 1 })).toBe(false);
+    expect(inviteDue({ ...base, heroes: 0 })).toBe(false);
     expect(inviteDue({ ...base, stories: 1 })).toBe(false);
     expect(inviteDue({ ...base, credits: 2 })).toBe(false);
     expect(inviteDue({ ...base, credits: null })).toBe(false);

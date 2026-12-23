@@ -70,6 +70,12 @@ type View =
   | { name: 'hall'; hero?: Hero }
   | { name: 'admin' };
 
+/**
+ * Where the "flask leads home" tip may show the first time: never over the wizard (it hid the professor's instructions on
+ * every step), the new hero's card (it hid the name) or the story form / book.
+ */
+const HOME_HINT_VIEWS: ReadonlySet<View['name']> = new Set<View['name']>(['gallery', 'stories', 'activity', 'hall']);
+
 interface AppProps {
   /** Signed-in Google user (published site); absent when accounts are off (local development). */
   account?: { user: LabUser; onSignOut: () => void };
@@ -322,8 +328,8 @@ export default function App({ account }: AppProps = {}) {
             }
           </div>
         </div>
-        {/* פרופסור ינשופי's one-time tip: the flask leads home (first time away from home). */}
-        {view.name !== 'home' && !settings.homeHintSeen && !loadingEmojis && <HomeHint onClose={() => updateSettings({ homeHintSeen: true })} />}
+        {/* פרופסור ינשופי's one-time tip: the flask leads home. */}
+        {HOME_HINT_VIEWS.has(view.name) && !settings.homeHintSeen && !loadingEmojis && <HomeHint onClose={() => updateSettings({ homeHintSeen: true })} />}
       </header>
 
       {announcement && (

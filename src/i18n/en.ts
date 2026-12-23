@@ -379,7 +379,7 @@ export const en: Record<MessageKey, string> = {
   'card.tile.mazeHint': 'Find the way out',
   'card.whatNow': 'What to do with the hero?',
   'card.whatNowTitle': '🎉 What will you do with {name} now?',
-  'card.storyInvite': 'Wow, two heroes already! 🎉 Did you know they can star in their own picture book, read aloud? A short 3-page book costs {price} credits – give it a try!',
+  'card.storyInvite': 'Your hero is ready! 🎉 Did you know it can star in its own picture book, read aloud? A short 3-page book costs {price} credits – give it a try!',
   'card.storyInviteYes': 'Let’s try a story!',
   'card.storyInviteLater': 'Maybe later',
   'card.share': 'Share',
