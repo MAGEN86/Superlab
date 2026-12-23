@@ -5,6 +5,7 @@ import type { PendingBook } from '../types/pending';
 import { generateHero } from './aiService';
 import { mockStoryPlan } from './mock/storyTexts';
 import { AiError, PictureFailedError, type LiveProvider } from './providers/types';
+import { plainWords } from './niqqud';
 import { containsHebrew } from './safety';
 import { bookSpeechTexts, endSpeech, generateStory, parseStoryPlan, STORY_INSTRUCTIONS, STORY_READER_RULE } from './storyService';
 
@@ -150,17 +151,17 @@ describe('generateStory – Live Mode', () => {
     expect(writes(generateJson)).toBe(1);
   });
 
-  it('Hebrew pages get niqqud (shown and read aloud); a page that comes back wrong keeps its plain text; the title stays plain', async () => {
+  it('Hebrew pages get niqqud (shown and read aloud); an added word is never taken; the title is saved plain', async () => {
     const generateJson = vi.fn<LiveProvider['generateJson']>(async (instructions, input) => {
       if (instructions === STORY_INSTRUCTIONS) return JSON.stringify({ title: 'קיקי בים', pages: [{ text: 'קיקי שט.' }, { text: 'דג קטן' }, { text: 'שלום ים' }] });
       if (input === 'דג קטן') return JSON.stringify({ text: 'דָּג קָטָן' });
-      if (input === 'שלום ים') return JSON.stringify({ text: 'שָׁלוֹם יָם גָּדוֹל' }); // a word added → not accepted
+      if (input === 'שלום ים') return JSON.stringify({ text: 'שָׁלוֹם יָם גָּדוֹל' }); // a word added → only the marks are taken
       return '{}';
     });
     const provider: LiveProvider = { name: 'gemini', canGenerateImages: false, generateJson, generateImage: vi.fn() };
     const onText = vi.fn();
     const story = await generateStory(await makeHero(), settings({ pageCount: 3 }), { provider, onText });
-    expect(story.pages.map((p) => p.text)).toEqual(['קיקי שט.', 'דָּג קָטָן', 'שלום ים']);
+    expect(story.pages.map((p) => p.text)).toEqual(['קיקי שט.', 'דָּג קָטָן', 'שָׁלוֹם יָם']);
     expect(story.title).toBe('קיקי בים');
     expect(onText.mock.calls[0][0].pages).toEqual(story.pages.map((p) => p.text)); // the voice records the pointed words
     expect(generateJson.mock.calls.find((c) => c[1] === 'דג קטן')?.[2]).toMatchObject({ quality: 'best', thinking: 'low' });
@@ -181,15 +182,32 @@ describe('generateStory – Live Mode', () => {
     expect(story.speech).toEqual({ 'קיקי בים': 'קִיקִי בַּיָּם', [end]: end.replace('הסוף', 'הַסּוֹף') });
   });
 
-  it('English books and demo texts get no niqqud call', async () => {
+  it('an English book gets no niqqud call; the demo texts of a live Hebrew book do', async () => {
     const generateJson = vi.fn<LiveProvider['generateJson']>().mockResolvedValue(JSON.stringify({ title: 'Kiki at sea', pages: [{ text: 'One.' }, { text: 'Two.' }, { text: 'Three.' }] }));
     const provider: LiveProvider = { name: 'gemini', canGenerateImages: false, generateJson, generateImage: vi.fn() };
     await generateStory(await makeHero(), settings({ pageCount: 3 }), { provider, lang: 'en' });
     expect(generateJson).toHaveBeenCalledTimes(1);
 
-    const broken = vi.fn<LiveProvider['generateJson']>().mockRejectedValue(new Error('down'));
-    await generateStory(await makeHero(), settings({ pageCount: 3 }), { provider: { ...provider, generateJson: broken } });
-    expect(broken).toHaveBeenCalledTimes(1); // the writer failed → demo text, no niqqud calls
+    // The writer failed → demo words, still shown with niqqud.
+    const writerDown = vi.fn<LiveProvider['generateJson']>(async (instructions, input) => {
+      if (instructions === STORY_INSTRUCTIONS) throw new Error('down');
+      return JSON.stringify({ text: input.replace(/[א-ת]{2,}/g, (w) => `${w[0]}ָ${w.slice(1)}`) });
+    });
+    const story = await generateStory(await makeHero(), settings({ pageCount: 3 }), { provider: { ...provider, generateJson: writerDown } });
+    expect(story.isMock).toBe(true);
+    story.pages.forEach((p) => expect(plainWords(p.text)).toEqual([]));
+  });
+
+  it("the end page is pointed first, and its niqqud of the hero's name goes with every other page", async () => {
+    const generateJson = vi.fn<LiveProvider['generateJson']>(async (instructions, input) => {
+      if (instructions === STORY_INSTRUCTIONS) return JSON.stringify({ title: 'קיקי בים', pages: [{ text: 'קיקי שט.' }, { text: 'קיקי צף.' }, { text: 'קיקי ישן.' }] });
+      return JSON.stringify({ text: input.replace('קיקי', 'קִיקִי').replace('הסוף. כל הכבוד', 'הַסּוֹף. כָּל הַכָּבוֹד') });
+    });
+    await generateStory(await makeHero(), settings({ pageCount: 3 }), { provider: { name: 'gemini', canGenerateImages: false, generateJson, generateImage: vi.fn() } });
+    const [first, ...rest] = generateJson.mock.calls.filter((c) => c[0] !== STORY_INSTRUCTIONS);
+    expect(first[1]).toBe('הסוף. כל הכבוד, קיקי!');
+    expect(rest.length).toBeGreaterThan(0);
+    rest.forEach((c) => expect(c[0]).toContain('קִיקִי'));
   });
 
   it('draws a busy page again after a pause', async () => {
@@ -272,6 +290,22 @@ describe('generateStory – two heroes (a friend joins)', () => {
 });
 
 describe('parseStoryPlan', () => {
+  it('takes the place of every page and the fixed look of the cast on it', async () => {
+    const fallback = mockStoryPlan(await makeHero(), settings({ pageCount: 3 }));
+    const cast = [{ id: 'robot', look: 'a small round blue robot with one big eye.' }, { id: 'bad', look: 'רובוט' }];
+    const page = (action: string, extra: object) => ({ text: 'טקסט', action, ...extra });
+    const plan = parseStoryPlan(
+      JSON.stringify({ title: 'שֵׁם', cast, pages: [page('waving', { setting: 'a sunny kitchen', with: ['robot', 'bad', 'nobody'] }), page('flying', { setting: 'במטבח', with: 'robot' }), null] }),
+      fallback,
+    );
+    expect(plan.title).toBe('שם'); // the writer's own niqqud is taken off (it is added later, to all the same way)
+    expect(plan.pages[0].scene).toMatchObject({ action: 'waving', setting: 'a sunny kitchen', others: 'a small round blue robot with one big eye' });
+    expect(plan.pages[1].scene.setting).toBe(fallback.pages[1].scene.setting);
+    expect(plan.pages[1].scene.others).toBeUndefined();
+    expect(plan.pages[2]).toEqual(fallback.pages[2]);
+  });
+
+
   it('keeps mock pages for missing / invalid entries and rejects Hebrew actions', async () => {
     const hero = await makeHero();
     const fallback = mockStoryPlan(hero, settings({ pageCount: 3 }));
@@ -349,13 +383,13 @@ describe('generateStory – a book cut off half way goes on (pendingWork)', () =
 });
 
 describe('generateStory – "הפרופיל שלי"', () => {
-  it('a reader adds the reading-level rule + reader to the writer; the nickname goes only on the book', async () => {
+  it('a reader adds the girl / boy rule + reader to the writer; the nickname goes only on the book', async () => {
     const generateJson = vi.fn<LiveProvider['generateJson']>().mockResolvedValue(JSON.stringify({ title: 'קיקי', pages: [{ text: 'א' }, { text: 'ב' }, { text: 'ג' }] }));
     const provider: LiveProvider = { name: 'gemini', canGenerateImages: false, generateJson, generateImage: vi.fn() };
-    const story = await generateStory(await makeHero(), settings({ pageCount: 3 }), { provider, author: 'נועה', reader: { age: '4-6', gender: 'girl' } });
+    const story = await generateStory(await makeHero(), settings({ pageCount: 3 }), { provider, author: 'נועה', reader: { gender: 'girl' } });
     const [instructions, input] = generateJson.mock.calls[0];
     expect(instructions).toBe(STORY_INSTRUCTIONS + STORY_READER_RULE);
-    expect(JSON.parse(input).reader).toEqual({ age: '4-6', gender: 'girl' });
+    expect(JSON.parse(input).reader).toEqual({ gender: 'girl' });
     expect(input).not.toContain('נועה');
     expect(story.author).toBe('נועה');
   });

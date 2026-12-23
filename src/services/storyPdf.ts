@@ -3,6 +3,7 @@ import type { Hero, Story, StoryPage } from '../types/hero';
 import { createPdf, type PdfImagePage } from './pdf';
 import { loadImage, wrap } from './share';
 import { createRng } from './random';
+import { endPageTexts, storyWithNiqqud } from './storyNiqqud';
 import { heroNames } from './storyService';
 
 /**
@@ -33,7 +34,9 @@ export type SheetRenderer = (sheet: BookSheet, book: BookContext) => Promise<Pdf
 /** Builds the PDF; `render` draws one sheet (the canvas one in the app, a fake one in tests). */
 export async function buildStoryPdf(book: BookContext, render: SheetRenderer = renderSheet): Promise<Blob> {
   const pages: PdfImagePage[] = [];
-  for (const sheet of bookSheets(book.story)) pages.push(await render(sheet, book));
+  // Every Hebrew book is printed with niqqud (the PDF's own title stays plain, like the file name).
+  const shown = { ...book, story: await storyWithNiqqud(book.story, book.hero) };
+  for (const sheet of bookSheets(shown.story)) pages.push(await render(sheet, shown));
   const lang = bookLang(book);
   return createPdf(pages, { title: book.story.title, lang, rtl: LANG_DIR[lang] === 'rtl' });
 }
@@ -371,10 +374,11 @@ async function drawEnd(book: BookContext): Promise<HTMLCanvasElement> {
   const [canvas, ctx] = newCanvas(lang);
   frame(ctx);
   const imgs = await heroPictures(book);
+  const texts = endPageTexts(book.story, book.hero);
 
   ctx.fillStyle = PURPLE;
   ctx.font = `${pt(80)}px ${DISPLAY}`;
-  centerText(ctx, translate(lang, 'book.end'), H * 0.3);
+  centerText(ctx, texts.end, H * 0.3);
   ctx.font = `${pt(60)}px ${BODY}`;
   centerText(ctx, '🎉', H * 0.3 + pt(95));
 
@@ -383,7 +387,7 @@ async function drawEnd(book: BookContext): Promise<HTMLCanvasElement> {
 
   ctx.fillStyle = INK;
   ctx.font = `700 ${pt(24)}px ${BODY}`;
-  wrap(ctx, translate(lang, 'book.wellDone', { names: heroNames(book.story, book.hero) }), W - mm(50))
+  wrap(ctx, texts.wellDone, W - mm(50))
     .slice(0, 2)
     .forEach((line, i) => centerText(ctx, line, H * 0.62 + r + mm(22) + i * pt(32)));
 

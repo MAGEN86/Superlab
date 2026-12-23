@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState, type ReactNode, type SyntheticEvent } from 'react';
 import { translate, type Lang } from '../../i18n';
 import { animalName } from '../../i18n/options';
+import { endPageTexts } from '../../services/storyNiqqud';
 import { heroNames } from '../../services/storyService';
 import type { Hero, Story, StoryPage } from '../../types/hero';
 
@@ -154,14 +155,15 @@ export function SinglePage({ page, total, lang = 'he' }: { page: StoryPage; tota
   );
 }
 
-export function EndPage({ names, side, lang = 'he' }: { names: string; side?: 'left' | 'right'; lang?: Lang }) {
+export function EndPage({ story, hero, side }: { story: Story; hero: Hero; side?: 'left' | 'right' }) {
+  const { end, wellDone } = endPageTexts(story, hero);
   return (
     <Paper side={side} className="items-center justify-center gap-4 p-6 text-center">
-      <p className="font-display text-[14cqw] font-black text-lab-purple">{translate(lang, 'book.end')}</p>
+      <p className="font-display text-[14cqw] font-black text-lab-purple">{end}</p>
       <p className="text-5xl" aria-hidden>
         🎉
       </p>
-      <p className="text-xl font-bold">{translate(lang, 'book.wellDone', { names })}</p>
+      <p className="text-xl font-bold">{wellDone}</p>
     </Paper>
   );
 }

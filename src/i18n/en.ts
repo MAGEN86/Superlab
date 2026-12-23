@@ -196,8 +196,6 @@ export const en: Record<MessageKey, string> = {
   'profile.girl': 'Girl',
   'profile.boy': 'Boy',
   'profile.either': 'Skip',
-  'profile.ageLabel': 'How old are you?',
-  'profile.ageHint': '📖 New books are written for your age: short and simple for little ones, richer for big kids.',
   'profile.save': '✅ Save',
 
   /* Shared pieces, gallery, books shelf, activities */

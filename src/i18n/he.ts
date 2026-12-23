@@ -198,8 +198,6 @@ export const he = {
   'profile.girl': 'בת',
   'profile.boy': 'בן',
   'profile.either': 'לא משנה',
-  'profile.ageLabel': 'בני כמה אתם?',
-  'profile.ageHint': '📖 הספרים החדשים ייכתבו לפי הגיל: קצרים ופשוטים לקטנים, עשירים יותר לגדולים.',
   'profile.save': '✅ לשמור',
 
   /* Shared pieces, gallery, books shelf, activities */

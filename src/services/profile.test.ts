@@ -31,7 +31,7 @@ describe('profile – nickname', () => {
 });
 
 describe('profile – stored data', () => {
-  it('drops unknown or bad fields', () => {
+  it('drops unknown or bad fields (and the age older versions asked for)', () => {
     expect(normalizeProfile(null)).toEqual({});
     expect(
       normalizeProfile({ name: 'נועה', gender: 'robot', age: '99', emoji: '💣', updatedAt: 'x', evil: 1 }),
@@ -39,7 +39,6 @@ describe('profile – stored data', () => {
     expect(normalizeProfile({ emoji: '🦄', gender: 'girl', age: '7-9', updatedAt: '2026-12-01T00:00:00.000Z' })).toEqual({
       emoji: '🦄',
       gender: 'girl',
-      age: '7-9',
       updatedAt: '2026-12-01T00:00:00.000Z',
     });
   });
@@ -52,8 +51,8 @@ describe('profile – stored data', () => {
     expect(newerProfile({}, old)).toBe(old);
   });
 
-  it('the book reader is only age / gender – never the nickname', () => {
+  it('the book reader is only girl / boy – never the nickname', () => {
     expect(storyReader({ name: 'נועה' })).toBeUndefined();
-    expect(storyReader({ name: 'נועה', age: '4-6', gender: 'girl' })).toEqual({ age: '4-6', gender: 'girl' });
+    expect(storyReader({ name: 'נועה', gender: 'girl' })).toEqual({ gender: 'girl' });
   });
 });

@@ -6,7 +6,7 @@ import {
   buildCharacterBible,
   buildHeroImagePrompt,
   buildScenePrompt,
-  buildVideoPrompt,
+  buildVideoPrompt, pageCamera,
   FALLBACK_ANIMAL,
   FALLBACK_POWER,
   PIXAR_STYLE_ANCHOR,
@@ -103,7 +103,7 @@ describe('buildCharacterBible (Hebrew input → English bible)', () => {
     const old = { ...bible, artStyle: 'cinematic semi-realistic superhero movie still, bright warm golden-hour lighting' };
     expect(styleLead(old)).toBe('');
     expect(styleLead({ artStyle: STYLE_ANCHORS.watercolor })).toBe('');
-    expect(buildScenePrompt(old, { action: 'flying', setting: 'a park' }).startsWith(old.visualSummary)).toBe(true);
+    expect(buildScenePrompt(old, { action: 'flying', setting: 'a park' })).not.toContain('Art style:');
   });
 
   it('renders a valid mock image for every style', () => {
@@ -137,9 +137,21 @@ describe('prompts reuse the bible verbatim (consistency)', () => {
 
   it('scene prompt adds only the new scene', () => {
     const prompt = buildScenePrompt(bible, scene);
-    expect(prompt.startsWith(`${styleLead(bible)}${bible.visualSummary} ${bible.costumeAndGear}`)).toBe(true);
+    expect(prompt.startsWith(styleLead(bible))).toBe(true);
+    expect(prompt).toContain(`${bible.visualSummary} ${bible.costumeAndGear}`);
+    // The moment leads, and the hero picture is only a character sheet (else its pose is copied to every page).
+    expect(prompt.indexOf('the hero is flying')).toBeLessThan(prompt.indexOf(bible.visualSummary));
+    expect(prompt).toContain('do not reuse its pose');
     expect(prompt).toContain('flying over the rooftops in a colorful futuristic city at sunset, joyful mood');
     expect(prompt).toContain(bible.artStyle);
+  });
+
+  it('a book page: the cast of the page, its camera, a natural place phrase', () => {
+    const prompt = buildScenePrompt(bible, { action: 'waving', setting: 'beside a tall tree', others: 'a tiny yellow snail', camera: pageCamera(0, 3) });
+    expect(prompt).toContain('waving beside a tall tree');
+    expect(prompt).toContain('Also in the picture: a tiny yellow snail.');
+    expect(prompt).toContain(`Camera: ${pageCamera(0, 3)}.`);
+    expect(new Set([0, 1, 2, 3, 4].map((i) => pageCamera(i, 5))).size).toBe(5);
   });
 
   it('video prompt is a 16:9 ~10s clip ending on a close-up', () => {

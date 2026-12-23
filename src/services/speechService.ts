@@ -2,6 +2,7 @@ import type { StoryTone } from '../types/hero';
 import { getSpeechProvider } from './aiService';
 import type { LiveProvider } from './providers/types';
 import { appConfig } from './appConfig';
+import { fillPlainWords, isPointed, mergeNiqqud, plainWords, sameLetters, stripNiqqud } from './niqqud';
 import { loadSpeech, saveSpeech, speechKey } from './storage';
 
 /**
@@ -12,8 +13,8 @@ import { loadSpeech, saveSpeech, speechKey } from './storage';
  * one small text call (`addNiqqud`). New Hebrew books already carry their niqqud (`addNiqqudToPages`, shown to the
  * child too) – such text goes to the voice as it is, with no second call. The title and the end page are pointed with
  * the book too (`Story.speech`, read-aloud only); an old book keeps what it was pointed on its
- * first reading (`onNiqqudAdded` → storage `addStorySpeech`) – so reading a book never asks for text twice. If the AI changed any letter, failed or was
- * slow, the plain text is read as before.
+ * first reading (`onNiqqudAdded` → storage `addStorySpeech`) – so reading a book never asks for text twice. Words the AI
+ * changed or could not point stay plain (niqqud.ts mergeNiqqud).
  */
 
 /**
@@ -40,70 +41,70 @@ const NIQQUD_INSTRUCTIONS = [
   'Return JSON only: {"text": "<the same text with full niqqud>"}',
 ].join('\n');
 
-/** Hebrew vowel points, cantillation and dots (U+0591–U+05C7). */
-const NIQQUD_MARKS = /[֑-ׇ]/g;
-const HAS_NIQQUD = /[֑-ׇ]/;
 /** The text's letters only – to check the AI added marks and changed nothing else. */
-const lettersOf = (text: string) => text.replace(NIQQUD_MARKS, '').replace(/[^\p{L}\p{N}]/gu, '');
+const lettersOf = (text: string) => stripNiqqud(text).replace(/[^\p{L}\p{N}]/gu, '');
 
-/**
- * Same text, with niqqud added? Pointed Hebrew is written in "ktiv haser": the reading letters ו / י of plain
- * spelling drop out (אייל → אַיִל, לייזר → לֵיזֶר, שמיים → שָׁמַיִם) – that is allowed, and only that. Any other changed,
- * added or missing letter = the AI touched the story → read the plain text.
- * (Measured Dec 2026: an exact-letters check threw away 14 of 15 real pages.)
- */
+/** Is `vocalized` the whole same text, with niqqud added (see niqqud.ts sameLetters)? */
 export function isSameTextWithNiqqud(original: string, vocalized: string): boolean {
-  if (vocalized === original || !HAS_NIQQUD.test(vocalized)) return false;
-  const from = lettersOf(original);
-  const to = lettersOf(vocalized);
-  let j = 0;
-  for (const letter of from) {
-    if (j < to.length && letter === to[j]) j++;
-    else if (letter !== 'ו' && letter !== 'י') return false;
-  }
-  return j === to.length;
+  return vocalized !== original && stripNiqqud(vocalized) !== vocalized && sameLetters(lettersOf(original), lettersOf(vocalized));
 }
 
+/** A page is asked again when words came back without niqqud / changed, or the call failed (a failure: once more only). */
+const NIQQUD_TRIES = 3;
+const NIQQUD_FAILURES = 2;
+
 /**
- * Adds niqqud with the provider's text model. Never throws: returns the original text on any problem
- * (no Hebrew, bad JSON, changed letters, too slow).
+ * Adds niqqud with the provider's text model. The marks are laid over the original word by word (mergeNiqqud), so the
+ * AI can never change the text; words still plain are asked for again. Never throws: on trouble the words it could not
+ * point stay plain. `names`: the heroes' names with niqqud, so a name is read the same way on every page.
  */
-export async function addNiqqud(text: string, provider: LiveProvider, timeoutMs = NIQQUD_TIMEOUT_MS): Promise<string> {
+export async function addNiqqud(text: string, provider: LiveProvider, timeoutMs = NIQQUD_TIMEOUT_MS, names = ''): Promise<string> {
   if (!/[א-ת]/.test(text)) return text;
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  try {
-    const raw = await Promise.race([
-      // The stronger text model: niqqud quality is the whole point. Low temperature = one exact reading. Low thinking:
-      // niqqud is mechanical – it keeps the quality and takes ~3 s instead of often more than the 12 s timeout.
-      provider.generateJson(NIQQUD_INSTRUCTIONS, text, { quality: 'best', temperature: 0.1, thinking: 'low' }),
-      new Promise<never>((_, reject) => {
-        timer = setTimeout(() => reject(new Error('niqqud timeout')), timeoutMs);
-      }),
-    ]);
-    const parsed = JSON.parse(raw) as { text?: unknown };
-    const vocalized = typeof parsed.text === 'string' ? parsed.text.trim() : '';
-    return isSameTextWithNiqqud(text, vocalized) ? vocalized : text;
-  } catch {
-    return text;
-  } finally {
-    clearTimeout(timer);
+  const instructions = names ? `${NIQQUD_INSTRUCTIONS}\nThe names in the story are always pointed exactly like this: ${names}` : NIQQUD_INSTRUCTIONS;
+  let best = text;
+  let failures = 0;
+  for (let attempt = 0; attempt < NIQQUD_TRIES && failures < NIQQUD_FAILURES; attempt++) {
+    // Last try: only the words still plain, on their own (inside its sentence the AI "corrects" a misspelled word).
+    const left = attempt === NIQQUD_TRIES - 1 ? plainWords(best) : null;
+    const ask = left ? left.join(' ') : text;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      const raw = await Promise.race([
+        // The stronger text model: niqqud quality is the whole point. Low temperature = one exact reading (a little
+        // higher on another try, for another answer). Low thinking: niqqud is mechanical – it keeps the quality and
+        // takes ~3 s instead of often more than the 12 s timeout.
+        provider.generateJson(instructions, ask, { quality: 'best', temperature: 0.1 + attempt * 0.2, thinking: 'low' }),
+        new Promise<never>((_, reject) => {
+          timer = setTimeout(() => reject(new Error('niqqud timeout')), timeoutMs);
+        }),
+      ]);
+      const parsed = JSON.parse(raw) as { text?: unknown };
+      if (typeof parsed.text !== 'string') throw new Error('no text');
+      best = left ? fillPlainWords(best, mergeNiqqud(ask, parsed.text).split(' ')) : mergeNiqqud(best, parsed.text);
+      if (plainWords(best).length === 0) break;
+    } catch {
+      failures++;
+    } finally {
+      clearTimeout(timer);
+    }
   }
+  return best;
 }
 
 /** How many pages get their niqqud at the same time (keeps well under the server's per-minute limit). */
-const NIQQUD_PARALLEL = 4;
+export const NIQQUD_PARALLEL = 4;
 
 /**
  * Niqqud for a whole book's pages, shown on the page and read by the voice. A few pages at a time; a page that
- * failed, was slow or came back with changed letters keeps its plain text (never throws).
+ * failed keeps its plain text (never throws) – it is asked for again when the book opens (storyNiqqud.ts).
  */
-export async function addNiqqudToPages(texts: readonly string[], provider: LiveProvider, timeoutMs = NIQQUD_TIMEOUT_MS): Promise<string[]> {
+export async function addNiqqudToPages(texts: readonly string[], provider: LiveProvider, timeoutMs = NIQQUD_TIMEOUT_MS, names = ''): Promise<string[]> {
   const out = [...texts];
   let next = 0;
   const worker = async () => {
     while (next < texts.length) {
       const i = next++;
-      out[i] = await addNiqqud(texts[i], provider, timeoutMs);
+      out[i] = await addNiqqud(texts[i], provider, timeoutMs, names);
       if (out[i] !== texts[i]) niqqudCache.set(texts[i], out[i]);
     }
   };
@@ -161,16 +162,27 @@ export async function synthesizeSpeech(text: string, options: SpeechOptions = {}
 /** Niqqud already added this session: a page retried after a busy voice does not pay for (or wait on) it again. */
 const niqqudCache = new Map<string, string>();
 
-async function niqqudOnce(text: string, provider: LiveProvider): Promise<string> {
-  if (HAS_NIQQUD.test(text)) return text; // a book page that already carries its niqqud
+/** Niqqud being asked for right now: the open book and its voice want the same pages – one call serves both. */
+const niqqudAsked = new Map<string, Promise<string>>();
+
+export async function niqqudOnce(text: string, provider: LiveProvider): Promise<string> {
+  if (isPointed(text)) return text; // a book page that already carries its niqqud
   const known = niqqudCache.get(text);
   if (known) return known;
-  const spoken = await addNiqqud(text, provider);
-  if (spoken !== text) {
-    niqqudCache.set(text, spoken); // the plain fallback is not kept – next time may work
-    niqqudListeners.forEach((listener) => listener(text, spoken));
+  let asked = niqqudAsked.get(text);
+  if (!asked) {
+    asked = addNiqqud(text, provider)
+      .then((spoken) => {
+        if (spoken !== text) {
+          niqqudCache.set(text, spoken); // the plain fallback is not kept – next time may work
+          niqqudListeners.forEach((listener) => listener(text, spoken));
+        }
+        return spoken;
+      })
+      .finally(() => niqqudAsked.delete(text));
+    niqqudAsked.set(text, asked);
   }
-  return spoken;
+  return asked;
 }
 
 /**

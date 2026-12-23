@@ -197,7 +197,7 @@ export function buildHeroImagePrompt(bible: CharacterBible, scene?: HeroScene): 
   const light = scene.light ? `, ${scene.light}` : '';
   const extra = scene.extra ? ` In the picture: ${scene.extra}.` : '';
   return sanitizePrompt(
-    `${styleLead(bible)}An action moment, not a standing pose: the hero is ${scene.pose}, ${scene.expression}. ${bible.visualSummary} ${bible.costumeAndGear} Personality: ${bible.personality}. Camera: ${scene.camera}, ${scene.framing}. Setting: ${scene.setting}${light}.${extra} The whole character is visible inside the frame. ${bible.artStyle}.`,
+    `${styleLead(bible)}An action moment, not a standing pose: the hero is ${scene.pose}, ${scene.expression}. ${bible.visualSummary} ${bible.costumeAndGear} Personality: ${bible.personality}. Camera: ${scene.camera}, ${scene.framing}. Setting: ${scene.setting}${light}.${extra} One single character in one single picture (no panels, no writing), and the whole character is visible inside the frame. ${bible.artStyle}.`,
   );
 }
 
@@ -221,13 +221,45 @@ export interface SceneSpec {
   setting: string;
   /** English mood, e.g. "joyful and exciting". */
   mood?: string;
+  /** The look of everyone else in the picture – the same words on every page they are in, so they never change. */
+  others?: string;
+  /** Camera / framing, e.g. "a low angle looking up" (a different one from page to page). */
+  camera?: string;
 }
 
-/** Story page / scene prompt: same hero description every time, only the scene changes. */
+/** Camera of every book page in turn: the pages of one book never all look the same. */
+const PAGE_CAMERAS = [
+  'a wide view: the hero inside a big, detailed world',
+  'a medium view from a three-quarter angle',
+  'a low angle looking up, full of energy',
+  'a close view: the hero fills most of the picture and the expression is very clear',
+  'a high view looking down on the whole scene',
+] as const;
+
+export const pageCamera = (index: number, total: number): string =>
+  index === total - 1 && total > 1 ? 'a warm medium view, everyone together' : PAGE_CAMERAS[index % PAGE_CAMERAS.length];
+
+/** What every book picture obeys. The phone shows the middle of the square – nothing important at the top / bottom edge. */
+const PAGE_RULES =
+  'Show a super-power only if the scene says so. One single picture that fills the whole square: no panels, no frame, no speech bubbles, no writing. Keep faces and the main action away from the top and bottom edges.';
+
+/** "in a cozy kitchen", but "beside a tall bookshelf" as it is. */
+const where = (setting: string): string =>
+  /^(in|inside|on|at|by|near|next to|beside|under|underneath|beneath|below|above|over|behind|between|among|outside|high|deep|along|around|in front of)\b/i.test(setting) ? setting : `in ${setting}`;
+
+const moodOf = (scene: SceneSpec): string => (scene.mood ? `, ${scene.mood} mood` : '');
+
+const sceneExtras = (scene: SceneSpec): string =>
+  `${scene.others ? ` Also in the picture: ${scene.others}.` : ''}${scene.camera ? ` Camera: ${scene.camera}.` : ''}`;
+
+/**
+ * Story page prompt: the same hero description every time, only the scene changes.
+ * The page's moment comes FIRST and the reference is called a character sheet: side by side (Dec 2026) the model otherwise
+ * pasted the hero picture itself on every page – same pose, same wings, same flames, only the background new.
+ */
 export function buildScenePrompt(bible: CharacterBible, scene: SceneSpec): string {
-  const mood = scene.mood ? `, ${scene.mood} mood` : '';
   return sanitizePrompt(
-    `${styleLead(bible)}${bible.visualSummary} ${bible.costumeAndGear} Scene: the hero is ${scene.action} in ${scene.setting}${mood}. Same character design as the reference image. ${bible.artStyle}.`,
+    `${styleLead(bible)}A brand-new picture. The attached picture is only a character sheet: it shows WHO the hero is (face, body, colors, costume). Do not edit it, and do not reuse its pose, camera angle, background or magic effects. The scene: the hero is ${scene.action} ${where(scene.setting)}${moodOf(scene)}. The hero's whole body does this action – arms, legs, wings and head are in different positions than in the attached picture.${sceneExtras(scene)} The hero: ${bible.visualSummary} ${bible.costumeAndGear} The hero appears only once. ${PAGE_RULES} ${bible.artStyle}.`,
   );
 }
 
@@ -236,15 +268,14 @@ export function buildScenePrompt(bible: CharacterBible, scene: SceneSpec): strin
  * wins so the whole book keeps one look. Sent with both hero pictures as references, in the same order.
  */
 export function buildDuoScenePrompt(bible: CharacterBible, friend: CharacterBible, scene: SceneSpec): string {
-  const mood = scene.mood ? `, ${scene.mood} mood` : '';
   return sanitizePrompt(
-    `${styleLead(bible)}Two different superhero characters together in one picture, both fully visible and clearly separate. Hero 1: ${bible.visualSummary} ${bible.costumeAndGear} Hero 2: ${friend.visualSummary} ${friend.costumeAndGear} Scene: the two heroes are best friends, ${scene.action} side by side in ${scene.setting}${mood}. Hero 1 looks exactly like the first reference image and Hero 2 exactly like the second one. ${bible.artStyle}.`,
+    `${styleLead(bible)}A brand-new picture of two different superhero characters, both fully visible and clearly separate. The attached pictures are only character sheets: the first shows WHO Hero 1 is and the second WHO Hero 2 is (face, body, colors, costume). Do not edit them, and do not reuse their poses, camera angles, backgrounds or magic effects. The scene: the two heroes, best friends, are ${scene.action} together ${where(scene.setting)}${moodOf(scene)}. Their whole bodies do this action, in different positions than in the attached pictures.${sceneExtras(scene)} Hero 1: ${bible.visualSummary} ${bible.costumeAndGear} Hero 2: ${friend.visualSummary} ${friend.costumeAndGear} Each hero appears only once, and both are drawn in the same art style. ${PAGE_RULES} ${bible.artStyle}.`,
   );
 }
 
 /** Image-to-video prompt (16:9, ~10s, action → close-up hero shot, like the Sample videos). */
 export function buildVideoPrompt(bible: CharacterBible, scene: SceneSpec): string {
   return sanitizePrompt(
-    `${buildScenePrompt(bible, scene)} Short 10-second 16:9 animated clip, smooth dynamic camera motion, playful cartoon action with sparkles, ending on a heroic close-up of the hero smiling.`,
+    `${styleLead(bible)}${bible.visualSummary} ${bible.costumeAndGear} Scene: the hero is ${scene.action} ${where(scene.setting)}${moodOf(scene)}. Same character design as the reference image. ${bible.artStyle}. Short 10-second 16:9 animated clip, smooth dynamic camera motion, playful cartoon action with sparkles, ending on a heroic close-up of the hero smiling.`,
   );
 }

@@ -101,6 +101,15 @@ src/
                          missing limbs). New owner-added animals: add them here
     heroEnhancer.ts      Live "Prompt Enhancer": one text call → translations + Hebrew bio + stats (validated)
     storyService.ts      Illustrated story: text plan + per-page SQUARE scenes (fill a book page; hero image as reference)
+                         THE WRITER'S PROMPT (rewritten Dec 23 2026, checked on real books): story craft (a want, a problem by page 2, a funny
+                         failed try, the power solves it, an ending that comes back to the start), read-aloud language, and for the pictures:
+                         EVERY BOOK IS RICH (the owner's decision): 3-4 sentences / 35-55 words a page, rich words, plenty of plot and humor –
+                         the same for every child, never by age. `cast` (≤ 3 side characters with a FIXED English look, laid into every page they are on), a `setting` per page
+                         and an `action` that never names the hero ("Barak and his snail friend" drew a second hero). Parsed by parseStoryPlan.
+                         THE PAGE PROMPT (promptBuilder buildScenePrompt / buildDuoScenePrompt): the page's moment FIRST, and the hero
+                         picture is called "only a character sheet … do not reuse its pose" – before, the model pasted the same hero
+                         picture on every page and changed only the background. pageCamera = another camera on every page; faces stay away
+                         from the top / bottom edge (phones crop the square to 4:3).
                          The book's words are written by the STRONGER text model (`quality: 'best'` → VITE_GEMINI_TEXT_FALLBACK_MODEL first,
                          the light one when busy / slow) – the owner's decision after a side-by-side test (Dec 2026). Hero texts (heroEnhancer:
                          bio + stats + translations) use the stronger model too, with LOW thinking (~3 s vs ~1 s light / ~5.6 s full
@@ -111,17 +120,19 @@ src/
     imageUtils.ts        Compresses AI images to small JPEG so heroes fit in localStorage
     download.ts          Download hero image (SVG → PNG) and whole story as .zip (built-in zip writer, UTF-8 names)
     speechService.ts     Gemini TTS for "הקרא לי" (PLAIN Hebrew text only – no "Say …:" style, it gets read aloud; cache, 1 retry, prefetch).
-                         Each page first gets full niqqud (addNiqqud: stronger text model, temperature 0.1, LOW thinking (~3 s a page;
-                         full thinking took 7–47 s and mostly missed the timeout), letters verified – only ו / י may drop out (pointed
-                         spelling: אייל → אַיִל), 12 s timeout → plain text).
-                         NEW HEBREW BOOKS SHOW THE NIQQUD: generateStory points every page (addNiqqudToPages, 4 at a time) after
-                         the words are written, before onText – the stored page text carries it (shown in the book + PDF, read
-                         as is: text that already has niqqud gets no second call). Title stays plain (lists, file names, shares).
-                         The title's and end page's niqqud is made in the same queue and kept for the voice only (`Story.speech`:
-                         plain read-aloud text → pointed; StoryBook primeNiqqud) – reading a new book makes NO text call. An old
-                         book's niqqud asked for on its first reading is kept on it (onNiqqudAdded → storage addStorySpeech, own
-                         books only). speakableText lives in services/speakable.ts.
-                         A page that fails / is slow keeps its plain text. Old books and demo / English books: no niqqud.
+                         EVERY HEBREW BOOK IS SHOWN WITH NIQQUD (the owner's decision, Dec 23 2026): addNiqqud = the stronger text model,
+                         LOW thinking (~3 s a page), 12 s timeout, up to 3 tries (the last one only for the words still plain). niqqud.ts
+                         mergeNiqqud lays the marks over the ORIGINAL text word by word (only ו / י may drop out – pointed spelling:
+                         אייל → אַיִל), so the AI can never change a word; a word it could not point stays plain.
+                         NEW BOOKS: generateStory points every page after the words are written, before onText (demo texts of a live book too).
+                         The end page goes first – its niqqud of the heroes' names is given to all the others (one reading of a name).
+                         The stored page text carries the niqqud; the title is SAVED plain (lists, file names, shares), its niqqud and the
+                         end page's are in `Story.speech` (plain read-aloud text → pointed).
+                         BOOKS WITHOUT IT (old, or a page that failed): services/storyNiqqud.ts – asked for when the book opens
+                         (loadStoryNiqqud; also with the voice off), shown as it arrives (pointedStory: cover, pages, end page) and kept in
+                         `Story.speech` (own books only); the PDF waits for it up to 15 s (storyWithNiqqud). The saved page text is
+                         not changed – it is the key of the page's recording. The voice and the book share one call (niqqudOnce).
+                         No AI at all (local demo mode) → demo books stay plain. English books: none. speakableText lives in services/speakable.ts.
                          Voice: the owner picks it on the admin page (config `voices.story`, default Erinome – chosen by ear;
                          data/ttsVoices.ts = api TTS_VOICES) + languageCode he-IL on every call
                          (without it the accent drifts to American from page to page).
@@ -155,11 +166,11 @@ src/
                          back button stays on the loader ("⏳ עוד רגע!") – a guard history entry, App asks handleGuardPop() first.
     profile.ts           "🧑‍🔬 הפרופיל שלי" (ui/ProfileDialog – from the account menu only; no greeting line on the home screen – the owner's decision): a NICKNAME (🎲
                          suggests one; cleanProfileName refuses rude / violent words), a PICTURE = a lab emoji only (PROFILE_EMOJIS –
-                         the owner's decision: no heroes, never an uploaded photo; Google's photo shows until one is picked), girl / boy / either, age
-                         4-6 / 7-9 / 10+. Stored per user (storage `profile`, types/profile.ts) + cloud table `lab_profiles` (newer
+                         the owner's decision: no heroes, never an uploaded photo; Google's photo shows until one is picked), girl / boy / either.
+                         NO AGE (removed Dec 23 2026, the owner's decision: every book is written richly for everyone). Stored per user (storage `profile`, types/profile.ts) + cloud table `lab_profiles` (newer
                          copy wins). Used by: the header picture + name, the book cover
-                         "✍️ מאת …" (`Story.author`, screen + PDF), and the book writer: `reader` {age, gender} + STORY_READER_RULE
-                         (reading level / Hebrew forms) – only when set, so no profile = the exact old instructions. The nickname is
+                         "✍️ מאת …" (`Story.author`, screen + PDF), and the book writer: `reader` {gender} + STORY_READER_RULE
+                         (Hebrew forms) – only when set. The nickname is
                          never sent to the AI.
     certificate.ts       🏅 "התעודה שלי" (account menu → ui/CertificateDialog): an A4 landscape lab certificate on a canvas – the
                          nickname + emoji, gendered Hebrew title / text (certificateText, pure + tested), heroes / books counts, the 3

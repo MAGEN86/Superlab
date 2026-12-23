@@ -2,6 +2,7 @@ import type { Lang } from '../i18n';
 import { animalName, heroItemName, personalityText } from '../i18n/options';
 import type { HeroDraft, PowerStats, StarRating } from '../types/hero';
 import type { HeroTranslations } from './promptBuilder';
+import { stripNiqqud } from './niqqud';
 import type { LiveProvider } from './providers/types';
 import { containsHebrew, softenText } from './safety';
 
@@ -27,9 +28,17 @@ You receive JSON with a child's choices in Hebrew. Return ONLY a JSON object wit
   "descriptionHe": string,            // 2-3 short, funny, warm Hebrew sentences about the hero; mention the hero's name and both animals
   "stats": { "strength": 1-5, "speed": 1-5, "wisdom": 1-5, "humor": 1-5 }  // integers that fit the hero
 }
+English phrases (they go to an illustrator): 3-10 words of what the eye sees – shape, color, material, glow
+("a hat that makes pancakes" -> "a tall red chef hat with a tiny steaming pancake on top"). Translate what the child
+wrote, also when it is silly or invented; never swap it for something else. No Hebrew in them.
+The description: one playful, surprising detail that joins the child's own choices together (a power used for something
+small and everyday, a personality that gets in the way of a power), not a list of the choices and not stock phrases.
+Natural, correct everyday language a child understands when it is read aloud. Choose the grammatical gender that fits
+the hero's name and keep it in every word; never write both forms with a slash. No emoji, no vowel points (niqqud).
+Stats: make them differ – what this hero is great at gets 5, what the personality makes harder gets 1 or 2.
 Rules: everything must be kid-safe and upbeat. Turn anything violent, scary or inappropriate into a playful,
 cartoonish, slapstick version (weapons -> glowing magic or silly foam gadgets, no blood, no death, no horror).
-Swords, clubs and magic are fine if glowing and cartoonish. English phrases must contain no Hebrew.`;
+Swords, clubs and magic are fine if glowing and cartoonish.`;
 
 /** The same engine for heroes made in the English app: the choices come in English and the bio is English. */
 export const ENHANCER_INSTRUCTIONS_EN = ENHANCER_INSTRUCTIONS.replace('of a Hebrew superhero app', 'of a superhero app')
@@ -64,7 +73,7 @@ export function parseEnhancement(raw: string, draft: HeroDraft, lang: Lang = 'he
 
   const animals = Array.isArray(data.animalsEn) ? data.animalsEn.map(englishOrUndefined) : [];
   const rawDescription = lang === 'en' ? data.descriptionEn : data.descriptionHe;
-  const description = typeof rawDescription === 'string' ? softenText(rawDescription.trim()) : '';
+  const description = typeof rawDescription === 'string' ? softenText(stripNiqqud(rawDescription).trim()) : '';
   // Hebrew bio = has Hebrew; English bio = has letters and no Hebrew at all.
   const descriptionOk = lang === 'en' ? /\p{L}/u.test(description) && !containsHebrew(description) : containsHebrew(description);
   const s = (data.stats ?? {}) as Record<string, unknown>;

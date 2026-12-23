@@ -88,7 +88,7 @@ describe('speechService', () => {
     expect(json).not.toHaveBeenCalled();
     expect(impl.mock.calls[0][0].text).toBe('הַסּוֹף. כׇּל הַכָּבוֹד, קִיקִי!');
     await synthesizeSpeech('קיקי בים', { provider, voice: 'Kore' }); // not the same letters → asked for
-    expect(json).toHaveBeenCalledTimes(1);
+    expect(json).toHaveBeenCalled();
   });
 
   it('niqqud the voice had to ask for is announced once (an old book keeps it)', async () => {
@@ -119,10 +119,20 @@ describe('speechService', () => {
     expect(most).toBe(4);
   });
 
-  it('falls back to the plain text when the AI changed words, broke the JSON, failed or was too slow', async () => {
+  it('a word the AI changed stays plain (the rest gets its niqqud); broken JSON, a failure or a slow answer → the plain text', async () => {
     const provider = providerWithSpeech().provider;
     provider.generateJson = vi.fn().mockResolvedValue(JSON.stringify({ text: 'הַסֵּפֶר שֶׁל יוֹסִי.' }));
-    await expect(addNiqqud('הספר של דני.', provider)).resolves.toBe('הספר של דני.');
+    await expect(addNiqqud('הספר של דני.', provider)).resolves.toBe('הַסֵּפֶר שֶׁל דני.');
+    // What is still plain is asked for again, and only the missing word is filled in.
+    provider.generateJson = vi
+      .fn()
+      .mockResolvedValueOnce(JSON.stringify({ text: 'הַסֵּפֶר שֶׁל יוֹסִי.' }))
+      .mockResolvedValueOnce(JSON.stringify({ text: 'הספר של דָּנִי.' }));
+    await expect(addNiqqud('הספר של דני.', provider)).resolves.toBe('הַסֵּפֶר שֶׁל דָּנִי.');
+    expect(provider.generateJson).toHaveBeenCalledTimes(2);
+    // Twice "corrected" inside the sentence → the last try asks for that word alone.
+    provider.generateJson = vi.fn<LiveProvider['generateJson']>(async (_i, asked) => JSON.stringify({ text: asked === 'וקפא' ? 'וְקָפָא' : 'הוּא הִקְפִּיא מַיִם' }));
+    await expect(addNiqqud('הוא וקפא מים', provider)).resolves.toBe('הוּא וְקָפָא מַיִם');
     provider.generateJson = vi.fn().mockResolvedValue('not json');
     await expect(addNiqqud('הספר של דני.', provider)).resolves.toBe('הספר של דני.');
     provider.generateJson = vi.fn().mockRejectedValue(new Error('429'));

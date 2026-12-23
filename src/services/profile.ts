@@ -1,11 +1,10 @@
 import type { Lang } from '../i18n';
-import type { KidProfile, ProfileAge, ProfileGender } from '../types/profile';
+import type { KidProfile, ProfileGender } from '../types/profile';
 import { softenText } from './safety';
 
 /** Longest nickname (fits the header, the greeting and a book cover). */
 export const MAX_PROFILE_NAME = 16;
 
-export const PROFILE_AGES: readonly ProfileAge[] = ['4-6', '7-9', '10+'];
 export const PROFILE_GENDERS: readonly ProfileGender[] = ['girl', 'boy'];
 
 /** Lab emoji the child can pick as a picture (no real photos – Google Play Families). */
@@ -54,7 +53,6 @@ export function normalizeProfile(value: unknown): KidProfile {
   if (name) profile.name = name;
   if (typeof v.emoji === 'string' && (PROFILE_EMOJIS as readonly string[]).includes(v.emoji)) profile.emoji = v.emoji;
   if (PROFILE_GENDERS.includes(v.gender as ProfileGender)) profile.gender = v.gender as ProfileGender;
-  if (PROFILE_AGES.includes(v.age as ProfileAge)) profile.age = v.age as ProfileAge;
   if (typeof v.updatedAt === 'string' && !Number.isNaN(Date.parse(v.updatedAt))) profile.updatedAt = v.updatedAt;
   return profile;
 }
@@ -66,8 +64,7 @@ export function newerProfile(a: KidProfile, b: KidProfile): KidProfile {
   return tb > ta ? b : a;
 }
 
-/** The book writer's reader (services/storyService.ts) – undefined when the child told nothing about themselves. */
-export function storyReader(profile: KidProfile): { age?: ProfileAge; gender?: ProfileGender } | undefined {
-  if (!profile.age && !profile.gender) return undefined;
-  return { ...(profile.age ? { age: profile.age } : {}), ...(profile.gender ? { gender: profile.gender } : {}) };
+/** The book writer's reader (services/storyService.ts) – undefined when the child did not pick girl / boy. */
+export function storyReader(profile: KidProfile): { gender: ProfileGender } | undefined {
+  return profile.gender ? { gender: profile.gender } : undefined;
 }

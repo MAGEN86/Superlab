@@ -3,16 +3,15 @@ import { describe, expect, it, vi } from 'vitest';
 import { ProfileDialog } from './ProfileDialog';
 
 describe('ProfileDialog', () => {
-  it('saves the nickname, picture, addressing and age the child picked', () => {
+  it('saves the nickname, picture, and addressing the child picked', () => {
     const onSave = vi.fn();
     const onClose = vi.fn();
     render(<ProfileDialog profile={{}} onSave={onSave} onClose={onClose} />);
     fireEvent.change(screen.getByLabelText(/איך יקראו לך/), { target: { value: '  נועה  ' } });
     fireEvent.click(screen.getByRole('button', { name: '🦄' }));
     fireEvent.click(screen.getByRole('button', { name: /בת/ }));
-    fireEvent.click(screen.getByRole('button', { name: '7-9' }));
     fireEvent.click(screen.getByRole('button', { name: /לשמור/ }));
-    expect(onSave).toHaveBeenCalledWith({ name: 'נועה', emoji: '🦄', gender: 'girl', age: '7-9' });
+    expect(onSave).toHaveBeenCalledWith({ name: 'נועה', emoji: '🦄', gender: 'girl' });
     expect(onClose).toHaveBeenCalled();
   });
 

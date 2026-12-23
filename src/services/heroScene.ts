@@ -51,7 +51,7 @@ const POWER_POSES: Record<string, readonly string[]> = {
   shield: ['holding up a glowing bubble force shield, confident smile', 'bouncing a giant ball off a glowing force shield'],
   'super-jump': ['in the middle of a giant jump high above the rooftops', 'springing off a trampoline-like cloud high into the air'],
   'laser-eyes': ['looking ahead with gently glowing laser-beam eyes, hands on hips', 'drawing a glowing smiley face in the sky with laser-beam eyes'],
-  invisible: ['half faded into sparkles, playfully turning invisible', 'peeking out from behind sparkles, only half visible, giggling'],
+  invisible: ['playfully turning see-through at the edges in a swirl of sparkles, the face still clear', 'stepping out of a cloud of sparkles with a finger on the lips, giggling'],
   'grow-shrink': ['growing giant-size next to tiny surprised birds, laughing', 'tiny-sized, standing on a huge flower next to a friendly ladybug'],
   'animal-talk': ['crouching to chat with a group of small cheerful animals', 'listening to a tiny bird whispering in its ear'],
   stretch: ['stretching super long rubbery arms to reach a high kite', 'tying its stretchy arms into a playful bow'],
@@ -118,7 +118,7 @@ const CAMERAS = [
   'high camera looking down from above',
   'dynamic diagonal composition, slightly tilted',
   'side view in profile, turning toward the viewer',
-  'seen from behind, the hero glancing back over the shoulder',
+  'from a little behind, the hero turning back so the whole face and chest are clear', // the picture is also the reference of the hero's books
   "worm's-eye view from the ground",
 ];
 

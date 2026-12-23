@@ -329,11 +329,11 @@ describe('"הפרופיל שלי"', () => {
     const sent: string[] = [];
     setSyncHandler({ heroSaved: vi.fn(), heroDeleted: vi.fn(), storySaved: vi.fn(), storyDeleted: vi.fn(), coloringSaved: vi.fn(), profileSaved: (p) => sent.push(p.name ?? '') });
     setStorageScope('noa');
-    saveProfile({ name: 'נועה', age: '7-9' }, new Date('2026-12-10T00:00:00Z'));
+    saveProfile({ name: 'נועה' }, new Date('2026-12-10T00:00:00Z'));
     setStorageScope('ben');
     expect(loadProfile()).toEqual({});
     setStorageScope('noa');
-    expect(loadProfile()).toMatchObject({ name: 'נועה', age: '7-9', updatedAt: '2026-12-10T00:00:00.000Z' });
+    expect(loadProfile()).toMatchObject({ name: 'נועה', updatedAt: '2026-12-10T00:00:00.000Z' });
     expect(sent).toEqual(['נועה']);
 
     expect(receiveCloudProfile({ name: 'ישן', updatedAt: '2026-12-01T00:00:00.000Z' })).toBe(false);

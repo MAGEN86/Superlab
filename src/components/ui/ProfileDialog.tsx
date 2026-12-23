@@ -1,9 +1,9 @@
 import { motion } from 'framer-motion';
 import { useEffect, useState } from 'react';
 import { useLang, useT } from '../../hooks/useLang';
-import { cleanProfileName, MAX_PROFILE_NAME, PROFILE_AGES, PROFILE_EMOJIS, suggestProfileName } from '../../services/profile';
+import { cleanProfileName, MAX_PROFILE_NAME, PROFILE_EMOJIS, suggestProfileName } from '../../services/profile';
 import { playSound } from '../../services/sound';
-import type { KidProfile, ProfileAge, ProfileGender } from '../../types/profile';
+import type { KidProfile, ProfileGender } from '../../types/profile';
 import { Button3D } from './Button3D';
 import { DIALOG_ATTR, toBody } from './dialogLayer';
 import { wearsCrown } from '../../services/appConfig';
@@ -19,7 +19,7 @@ interface ProfileDialogProps {
 
 /**
  * "🧑‍🔬 הפרופיל שלי": a nickname (🎲 suggests one), a picture (a lab emoji – never an
- * uploaded photo), how to speak to the child (girl / boy / either) and an age that sets the reading level of new books.
+ * uploaded photo) and how to speak to the child (girl / boy / either).
  */
 export function ProfileDialog({ profile, photoUrl, onSave, onClose }: ProfileDialogProps) {
   const t = useT();
@@ -27,7 +27,6 @@ export function ProfileDialog({ profile, photoUrl, onSave, onClose }: ProfileDia
   const [name, setName] = useState(profile.name ?? '');
   const [picked, setPicked] = useState<string | undefined>(profile.emoji);
   const [gender, setGender] = useState<ProfileGender | undefined>(profile.gender);
-  const [age, setAge] = useState<ProfileAge | undefined>(profile.age);
   const cleaned = cleanProfileName(name);
   const nameRefused = name.trim() !== '' && cleaned === '';
 
@@ -39,7 +38,7 @@ export function ProfileDialog({ profile, photoUrl, onSave, onClose }: ProfileDia
 
   const save = () => {
     playSound('fanfare');
-    onSave({ ...(cleaned ? { name: cleaned } : {}), ...(picked ? { emoji: picked } : {}), ...(gender ? { gender } : {}), ...(age ? { age } : {}) });
+    onSave({ ...(cleaned ? { name: cleaned } : {}), ...(picked ? { emoji: picked } : {}), ...(gender ? { gender } : {}) });
     onClose();
   };
 
@@ -152,19 +151,6 @@ export function ProfileDialog({ profile, photoUrl, onSave, onClose }: ProfileDia
               </button>
             ))}
           </div>
-        </section>
-
-        {/* 🎂 age → reading level of new books */}
-        <section className="flex flex-col gap-1.5 sm:gap-2">
-          <h3 className={heading}>🎂 {t('profile.ageLabel')}</h3>
-          <div className="grid grid-cols-3 gap-2" role="group" aria-label={t('profile.ageLabel')}>
-            {PROFILE_AGES.map((value) => (
-              <button key={value} type="button" aria-pressed={age === value} onClick={() => setAge(age === value ? undefined : value)} className={pick(age === value)}>
-                <span dir="ltr">{value}</span>
-              </button>
-            ))}
-          </div>
-          <p className="text-xs font-semibold text-lab-ink/60 sm:text-sm">{t('profile.ageHint')}</p>
         </section>
 
         <div className="flex gap-2">

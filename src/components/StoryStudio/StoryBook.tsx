@@ -8,13 +8,14 @@ import { speakableText, useSpeech } from '../../hooks/useSpeech';
 import { downloadImage, downloadStoryPdf } from '../../services/download';
 import { onNiqqudAdded, prefetchAllSpeech, prefetchSpeech, primeNiqqud } from '../../services/speechService';
 import { addStorySpeech } from '../../services/storage';
+import { loadStoryNiqqud, pointedStory } from '../../services/storyNiqqud';
 import type { Hero, Story } from '../../types/hero';
 import { Button3D } from '../ui/Button3D';
 import { DownloadButton } from '../ui/DownloadButton';
 import { ReportButton } from '../ui/ReportButton';
 import { ShareButton } from '../ui/ShareButton';
 import { storySharePack } from '../../services/share';
-import { endSpeech, heroNames } from '../../services/storyService';
+import { bookSpeechTexts, endSpeech, heroNames } from '../../services/storyService';
 import { BackPage, CoverPage, EndPage, ImagePage, SinglePage, TextPage, TitlePage } from './BookPages';
 import { BookCover, PageStack, TurnShade, TurningLeaf, type Side } from './BookFrame';
 import { playSound } from '../../services/sound';
@@ -105,66 +106,85 @@ export function StoryBook({ story, hero, friend, onNewStory, onBack }: StoryBook
   const reserved = fullscreen.active ? 120 : 200;
   const total = story.pages.length;
 
+  // Every Hebrew book is shown with niqqud: what the book lacks (an old book, a page whose niqqud failed) is asked for
+  // when it opens (below) and laid over the pages. The voice keeps reading the saved text – its recordings go by it.
+  const [found, setFound] = useState<Record<string, string>>({});
+  const shown = useMemo(() => pointedStory(story, found), [story, found]);
+
   const spreads: Spread[] = useMemo(() => {
     const names = heroNames(story, hero);
     const L = bookLang;
     const pageLabel = (n: number) => translate(L, 'book.pageOf', { page: n, total });
     if (wide) {
       return [
-        { first: <CoverPage story={story} hero={hero} friend={friend} />, second: <TitlePage hero={hero} lang={L} side={secondSide} />, speak: story.title, label: translate(L, 'book.cover') },
-        ...story.pages.map((p) => ({
+        { first: <CoverPage story={shown} hero={hero} friend={friend} />, second: <TitlePage hero={hero} lang={L} side={secondSide} />, speak: story.title, label: translate(L, 'book.cover') },
+        ...shown.pages.map((p, i) => ({
           first: <TextPage page={p} total={total} side={firstSide} />,
           second: <ImagePage page={p} side={secondSide} lang={L} />,
-          speak: p.text,
+          speak: story.pages[i].text,
           label: pageLabel(p.pageNumber),
           imageUrl: p.imageUrl,
           pageNumber: p.pageNumber,
         })),
-        { first: <EndPage names={names} side={firstSide} lang={L} />, second: <BackPage hero={hero} side={secondSide} />, speak: endSpeech(names, L), label: translate(L, 'book.end') },
+        { first: <EndPage story={shown} hero={hero} side={firstSide} />, second: <BackPage hero={hero} side={secondSide} />, speak: endSpeech(names, L), label: translate(L, 'book.end') },
       ];
     }
     // Phone: each "spread" is a single page (stored in `first`).
     return [
-      { first: <CoverPage story={story} hero={hero} friend={friend} />, second: null, speak: story.title, label: translate(L, 'book.cover') },
-      ...story.pages.map((p) => ({
+      { first: <CoverPage story={shown} hero={hero} friend={friend} />, second: null, speak: story.title, label: translate(L, 'book.cover') },
+      ...shown.pages.map((p, i) => ({
         first: <SinglePage page={p} total={total} lang={L} />,
         second: null,
-        speak: p.text,
+        speak: story.pages[i].text,
         label: pageLabel(p.pageNumber),
         imageUrl: p.imageUrl,
         pageNumber: p.pageNumber,
       })),
-      { first: <EndPage names={names} lang={L} />, second: null, speak: endSpeech(names, L), label: translate(L, 'book.end') },
+      { first: <EndPage story={shown} hero={hero} />, second: null, speak: endSpeech(names, L), label: translate(L, 'book.end') },
     ];
-  }, [wide, story, hero, friend, total, bookLang, firstSide, secondSide]);
+  }, [wide, story, shown, hero, friend, total, bookLang, firstSide, secondSide]);
 
   const last = spreads.length - 1;
 
   // Prepare the voice of the whole book as soon as it opens, so "הקרא לי" starts right away on every page.
-  const speakTexts = useMemo(() => spreads.map((s) => speakableText(s.speak)), [spreads]);
-  // The niqqud saved with the book is used as is; niqqud the voice still had to ask for (an old book) is kept on the
-  // book – only on a reader's own book (not the admin page) – so the next reading, on any device, asks no text again.
+  const speakTexts = useMemo(
+    () => bookSpeechTexts(story.title, story.pages.map((p) => p.text), heroNames(story, hero), bookLang).map(speakableText),
+    [story, hero, bookLang],
+  );
+  // Niqqud the book lacks is asked for once, shown as it arrives and kept on the book – only on a reader's own book
+  // (not the admin page) – so the next opening, on any device, asks no text again.
   const ownBook = Boolean(onNewStory);
+  useEffect(() => {
+    const wanted = new Set(speakTexts);
+    let unsaved: Record<string, string> = {};
+    const stopListening = onNiqqudAdded((plain, pointed) => {
+      if (!wanted.has(plain)) return;
+      unsaved[plain] = pointed;
+      setFound((all) => ({ ...all, [plain]: pointed }));
+    });
+    const keep = () => {
+      if (ownBook && Object.keys(unsaved).length) addStorySpeech(story.id, unsaved);
+      unsaved = {};
+    };
+    void loadStoryNiqqud(story, hero).then((all) => {
+      if (Object.keys(all).length) setFound((before) => ({ ...before, ...all }));
+      Object.assign(unsaved, all);
+      keep();
+    });
+    return () => {
+      stopListening();
+      keep();
+    };
+  }, [speakTexts, story, hero, ownBook]);
   useEffect(() => {
     if (!readAloud) return;
     primeNiqqud(story.speech);
     let cancelled = false;
-    const wanted = new Set(speakTexts);
-    let found: Record<string, string> = {};
-    const stopListening = onNiqqudAdded((plain, pointed) => {
-      if (wanted.has(plain)) found[plain] = pointed;
-    });
-    const keep = () => {
-      if (ownBook && Object.keys(found).length) addStorySpeech(story.id, found);
-      found = {};
-    };
-    void prefetchAllSpeech(speakTexts, { tone: story.settings.tone }, () => cancelled).then(keep);
+    void prefetchAllSpeech(speakTexts, { tone: story.settings.tone }, () => cancelled);
     return () => {
       cancelled = true;
-      stopListening();
-      keep();
     };
-  }, [readAloud, speakTexts, story.settings.tone, story.speech, story.id, ownBook]);
+  }, [readAloud, speakTexts, story.settings.tone, story.speech]);
   const current = spreads[Math.min(index, last)];
   useEffect(() => {
     indexRef.current = index;
