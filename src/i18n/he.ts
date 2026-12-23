@@ -482,6 +482,8 @@ export const he = {
   /* Story studio, book controls, sign-in */
   'common.back': 'חזרה',
   'story.voiceProgress': '🎙️ מכינים את ההקראה {done} מתוך {needed}',
+  'story.playPuzzle': '🧩 לשחק בפאזל בינתיים',
+  'story.bookReady': '📖 הספר מוכן! לפתוח אותו',
   'story.drawProgress': '🖍️ איור {done} מתוך {total}',
   'story.noRoom': '😬 אין מקום לשמור את הסיפור, אבל אפשר לקרוא אותו עכשיו.',
   'story.failed': '😅 אופס! הסיפור התבלבל. נסו שוב.',

@@ -278,7 +278,11 @@ src/
                          every admin credit change); ConfirmDialog = the full-screen version (redraw / edit)
                          LabLoader (hero wait: spinning animals + 🧪 + messages; `expectedMs` adds a neon tube filling BY TIME –
                          tubeProgress.ts eases toward 92%, never full before the hero is in; no "ready" text, the card follows;
-                         a book passes `steps` = write + every page + voice, each a real share of the tube, BOOK_STEP_MS per step)
+                         a book passes `steps` = write + every page + voice, each a real share of the tube, BOOK_STEP_MS per step).
+                         🧩 PUZZLE WHILE WAITING (Dec 2026, books only): `game` → "לשחק בפאזל בינתיים" opens PuzzleBoard `compact` in the
+                         loader, the tube above it. A finished book NEVER cuts the puzzle off: it is saved, "📖 הספר מוכן! לפתוח אותו"
+                         takes the tube's place (fixed height – the board must not move) and a tap / the phone's back button opens it.
+                         Not playing → the book opens by itself, as before
     Creator/             Powers, wear and gear: at most 3 each (MultiChipPicker `max`). "Secret lab" look (ui/SecretLab: dark neon backdrop + door sign). 6-step wizard (animals → powers → wear + colors → weapons & gadgets → personality (always
                          shown, own step) → name & style) with "פרופסור ינשופי" tips (ui/LabGuide); AnimalGrid: the two flasks float in a sticky
                          tray at the bottom (above "הבא") while scrolling the animals, with ⇄ (swap head / body) and

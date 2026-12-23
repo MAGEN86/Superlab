@@ -480,6 +480,8 @@ export const en: Record<MessageKey, string> = {
   /* Story studio, book controls, sign-in */
   'common.back': 'Back',
   'story.voiceProgress': '🎙️ Recording the reading {done} of {needed}',
+  'story.playPuzzle': '🧩 Play a puzzle meanwhile',
+  'story.bookReady': '📖 Your book is ready! Open it',
   'story.drawProgress': '🖍️ Picture {done} of {total}',
   'story.noRoom': '😬 There’s no room to save the story, but you can read it now.',
   'story.failed': '😅 Oops! The story got mixed up. Try again.',

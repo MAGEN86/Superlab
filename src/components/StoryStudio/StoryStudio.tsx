@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowRight, BookOpen, Check } from 'lucide-react';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ARENAS, CUSTOM_ARENA, PAGE_COUNTS, STORY_LOADING_MESSAGES, STORY_TONES, VILLAIN_IDEAS } from '../../data/adventureOptions';
 import { useAppConfig } from '../../hooks/useAppConfig';
 import { speakableText } from '../../hooks/useSpeech';
@@ -12,13 +12,15 @@ import { isOutOfCredits, pictureFailMessage, PictureFailedError } from '../../se
 import { liveSpeechAvailable, prefetchAllSpeech } from '../../services/speechService';
 import { loadHeroes, saveStory } from '../../services/storage';
 import { clearPendingBook, isRunning, markRunning, markStopped, pendingBook, savePendingBook, takeAutoResume } from '../../services/pendingWork';
-import { holdScreen } from '../../services/screenHold';
+import { holdScreen, subscribeBlockedBack } from '../../services/screenHold';
+import { playSound } from '../../services/sound';
 import type { PendingBook } from '../../types/pending';
 import { ConfirmBubble } from '../ui/ConfirmBubble';
 import { bookSpeechTexts, generateStory, twoNames } from '../../services/storyService';
 import type { Hero, Story, StoryArenaId, StorySettings, StoryTone } from '../../types/hero';
 import { useProfile } from '../../hooks/useProfile';
 import { storyReader } from '../../services/profile';
+import { PuzzleBoard } from '../Activities/PuzzleBoard';
 import { Button3D } from '../ui/Button3D';
 import { CreditCost, NoCreditsNotice } from '../ui/CreditCost';
 import { LabLoader } from '../ui/LabLoader';
@@ -127,6 +129,25 @@ export function StoryStudio({ hero, initialStory, onBack, onSaved, onOpenPending
   const [progress, setProgress] = useState<string | null>(null);
   /** Book steps done for the loader's tube: write the words (1), every page (1 each), the first voice pages (1). */
   const [bookSteps, setBookSteps] = useState(0);
+  /** 🧩 The hero's puzzle, played while the book is made. */
+  const [playing, setPlaying] = useState(false);
+  const playingRef = useRef(false); // read by create() long after it started
+  /** The book is made and saved, but the child still plays: it opens when they tap "ready". */
+  const [bookReady, setBookReady] = useState(false);
+  const openReadyBook = useRef<(() => void) | null>(null);
+  const play = (on: boolean) => {
+    playingRef.current = on;
+    setPlaying(on);
+  };
+  // The phone's back button opens a book that is ready; leaving the screen lets create() finish.
+  useEffect(() => {
+    const open = () => openReadyBook.current?.();
+    const off = subscribeBlockedBack(open);
+    return () => {
+      off();
+      open();
+    };
+  }, []);
   const [notice, setNotice] = useState<string | null>(null);
   /** Credits missing for the chosen book (shown with a "ask for more" button next to the create button). */
   const [missing, setMissing] = useState<number | null>(null);
@@ -147,6 +168,7 @@ export function StoryStudio({ hero, initialStory, onBack, onSaved, onOpenPending
     setMaking({ friend: bookFriend, pages: total });
     setProgress('');
     setBookSteps(0);
+    play(false);
     // The phone's back button can't leave the book half made (in the Play app it would close the app).
     const release = holdScreen();
     let jobId = resume?.jobId ?? '';
@@ -205,6 +227,12 @@ export function StoryStudio({ hero, initialStory, onBack, onSaved, onOpenPending
       notifyStoryCreated(result, hero.name); // the owner's Telegram (real books only)
       trackStep('story-made');
       onSaved?.(result);
+      if (playingRef.current) {
+        // Never cut the puzzle off: the child opens the book (its voice goes on being recorded meanwhile).
+        playSound('hoot');
+        setBookReady(true);
+        await new Promise<void>((resolve) => (openReadyBook.current = resolve));
+      }
       setStory(result);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (err) {
@@ -214,6 +242,9 @@ export function StoryStudio({ hero, initialStory, onBack, onSaved, onOpenPending
       else setNotice(err instanceof PictureFailedError ? pictureFailMessage(err) : t('story.failed'));
       setPending(pendingBook());
     } finally {
+      openReadyBook.current = null;
+      setBookReady(false);
+      play(false);
       if (jobId) markStopped(jobId);
       release();
       bookOpen = true;
@@ -264,6 +295,18 @@ export function StoryStudio({ hero, initialStory, onBack, onSaved, onOpenPending
           note={progress || undefined}
           expectedMs={BOOK_STEP_MS}
           steps={{ done: bookSteps, total: (making?.pages ?? pageCount) + 2 }}
+          game={{
+            playLabel: t('story.playPuzzle'),
+            playing,
+            onPlay: () => {
+              playSound('pop');
+              play(true);
+            },
+            board: <PuzzleBoard hero={hero} compact />,
+            ready: bookReady,
+            readyLabel: t('story.bookReady'),
+            onOpen: () => openReadyBook.current?.(),
+          }}
         />
       )}
     </AnimatePresence>

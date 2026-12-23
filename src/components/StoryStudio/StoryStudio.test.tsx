@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { generateHero } from '../../services/aiService';
+import { handleGuardPop, resetScreenHoldForTests } from '../../services/screenHold';
 import { saveHero } from '../../services/storage';
 import { animal, kikiDraft } from '../../test/fixtures';
 
@@ -121,6 +122,7 @@ describe('StoryStudio – bring a friend', () => {
 describe('StoryStudio – read-aloud ready with the book', () => {
   beforeEach(() => {
     vi.spyOn(window, 'scrollTo').mockImplementation(() => {}); // jsdom has no scrolling
+    resetScreenHoldForTests(); // no App here to take the previous test's history guard away
   });
 
   it('opens the book once the cover + first two pages are recorded; the rest goes on in the book', async () => {
@@ -157,5 +159,48 @@ describe('StoryStudio – read-aloud ready with the book', () => {
     await screen.findByText(/מכינים את ההקראה 0 מתוך 3/);
     act(() => voiceQueues[0].pace.onPage?.(1, 7, false));
     await waitFor(() => expect(screen.queryByRole('button', { name: /צרו את הספר/ })).not.toBeInTheDocument());
+  });
+
+  it('🧩 a puzzle while waiting: the ready book never cuts it off – it opens by a tap', async () => {
+    const hero = await generateHero(kikiDraft(), { mockDelayMs: 0, provider: null });
+    saveHero(hero);
+    voiceQueues.length = 0;
+    const onSaved = vi.fn();
+    render(<StoryStudio hero={hero} onBack={() => {}} onSaved={onSaved} />);
+    fireEvent.click(buttonNamed(/צרו את הספר/));
+    await waitFor(() => expect(voiceQueues).toHaveLength(1));
+    fireEvent.click(buttonNamed(/לשחק בפאזל בינתיים/));
+    const board = () => screen.queryByRole('group', { name: /פאזל של/ });
+    expect(board()).toBeInTheDocument();
+    expect(screen.queryByText(/הספר מוכן/)).not.toBeInTheDocument();
+
+    await screen.findByText(/מכינים את ההקראה 0 מתוך 3/);
+    act(() => voiceQueues[0].pace.onPage?.(3, 7, true));
+    await screen.findByText(/הספר מוכן/);
+    expect(onSaved).toHaveBeenCalledTimes(1); // already saved, whatever happens next
+    expect(board()).toBeInTheDocument();
+    expect(voiceQueues[0].isCancelled()).toBe(false); // the voice goes on being recorded
+
+    fireEvent.click(buttonNamed(/הספר מוכן/));
+    await waitFor(() => expect(board()).not.toBeInTheDocument());
+    expect(document.querySelector('.input-kid')).toBeNull();
+    expect(screen.queryByText(/הספר מוכן/)).not.toBeInTheDocument();
+    expect(voiceQueues[0].isCancelled()).toBe(true);
+  });
+
+  it('🧩 the back button opens a ready book', async () => {
+    const hero = await generateHero(kikiDraft(), { mockDelayMs: 0, provider: null });
+    saveHero(hero);
+    voiceQueues.length = 0;
+    render(<StoryStudio hero={hero} onBack={() => {}} />);
+    fireEvent.click(buttonNamed(/צרו את הספר/));
+    await waitFor(() => expect(voiceQueues).toHaveLength(1));
+    fireEvent.click(buttonNamed(/לשחק בפאזל בינתיים/));
+    await screen.findByText(/מכינים את ההקראה 0 מתוך 3/);
+    act(() => voiceQueues[0].pace.onPage?.(3, 7, true));
+    await screen.findByText(/הספר מוכן/);
+    act(() => void handleGuardPop());
+    await waitFor(() => expect(screen.queryByText(/הספר מוכן/)).not.toBeInTheDocument());
+    expect(screen.queryByRole('group', { name: /פאזל של/ })).not.toBeInTheDocument();
   });
 });

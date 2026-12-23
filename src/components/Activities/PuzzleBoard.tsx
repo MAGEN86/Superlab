@@ -33,8 +33,9 @@ const newGame = (level: PuzzleLevel): Game => {
 /**
  * Hero puzzle: the hero picture cut into pieces and shuffled. Tap two pieces to swap them, or drag one onto another.
  * A piece in its right place locks (and sparkles). Free – no AI, no credits.
+ * `compact` = the small version played on the dark loading screen while a book is made (no level / shuffle buttons).
  */
-export function PuzzleBoard({ hero }: { hero: Hero }) {
+export function PuzzleBoard({ hero, compact = false }: { hero: Hero; compact?: boolean }) {
   const t = useT();
   const reduceMotion = useReducedMotion();
   const [game, setGame] = useState<Game>(() => newGame('easy'));
@@ -128,21 +129,25 @@ export function PuzzleBoard({ hero }: { hero: Hero }) {
   return (
     <div className="flex flex-col items-center gap-4">
       {/* Level */}
-      <div className="grid w-full max-w-xl grid-cols-3 gap-2" role="group" aria-label={t('puzzle.levelGroup')}>
-        {PUZZLE_LEVELS.map((l) => (
-          <Chip
-            key={l.id}
-            emoji={l.emoji}
-            label={`${t(l.label)} ${l.size}×${l.size}`}
-            selected={game.level === l.id}
-            onToggle={() => game.level !== l.id && start(l.id)}
-          />
-        ))}
-      </div>
+      {!compact && (
+        <div className="grid w-full max-w-xl grid-cols-3 gap-2" role="group" aria-label={t('puzzle.levelGroup')}>
+          {PUZZLE_LEVELS.map((l) => (
+            <Chip
+              key={l.id}
+              emoji={l.emoji}
+              label={`${t(l.label)} ${l.size}×${l.size}`}
+              selected={game.level === l.id}
+              onToggle={() => game.level !== l.id && start(l.id)}
+            />
+          ))}
+        </div>
+      )}
 
-      <p className="text-center text-base font-bold text-lab-ink/70 sm:text-lg">
-        <span aria-hidden>👆</span> {t('puzzle.howTo')}
-      </p>
+      {!(compact && solved) && (
+        <p className={`text-center text-base font-bold sm:text-lg ${compact ? 'text-white' : 'text-lab-ink/70'}`}>
+          <span aria-hidden>👆</span> {t('puzzle.howTo')}
+        </p>
+      )}
 
       {/* Board – always left-to-right, like the picture itself */}
       <div className="relative" style={{ width: 'min(100%, calc(100svh - 320px), 620px)', minWidth: 'min(100%, 280px)' }}>
@@ -213,7 +218,7 @@ export function PuzzleBoard({ hero }: { hero: Hero }) {
           initial={{ scale: 0.7, opacity: 0 }}
           animate={{ scale: 1, opacity: 1 }}
           transition={{ type: 'spring', stiffness: 260, damping: 16 }}
-          className="card-comic flex flex-col items-center gap-3 bg-lab-yellow/40 px-6 py-4 text-center"
+          className={`card-comic flex flex-col items-center gap-3 px-6 py-4 text-center ${compact ? 'bg-lab-yellow' : 'bg-lab-yellow/40'}`}
           role="status"
         >
           <p className="font-display text-2xl font-black sm:text-3xl">{t('puzzle.solved', { name: hero.name })}</p>
@@ -255,13 +260,17 @@ export function PuzzleBoard({ hero }: { hero: Hero }) {
           <span className="rounded-2xl border-[3px] border-lab-ink bg-white px-3 py-2 text-base font-bold sm:text-lg">
             <span aria-hidden>⭐</span> {t('puzzle.placed', { placed, total })}
           </span>
-          <span className="rounded-2xl border-[3px] border-lab-ink bg-white px-3 py-2 text-base font-bold sm:text-lg">
-            <span aria-hidden>🔄</span> {t('puzzle.moves', { moves: game.moves })}
-          </span>
-          <Button3D variant="white" onClick={() => start(game.level)}>
-            <Shuffle className="size-6" aria-hidden />
-            {t('puzzle.shuffle')}
-          </Button3D>
+          {!compact && (
+            <>
+              <span className="rounded-2xl border-[3px] border-lab-ink bg-white px-3 py-2 text-base font-bold sm:text-lg">
+                <span aria-hidden>🔄</span> {t('puzzle.moves', { moves: game.moves })}
+              </span>
+              <Button3D variant="white" onClick={() => start(game.level)}>
+                <Shuffle className="size-6" aria-hidden />
+                {t('puzzle.shuffle')}
+              </Button3D>
+            </>
+          )}
         </div>
       )}
     </div>
