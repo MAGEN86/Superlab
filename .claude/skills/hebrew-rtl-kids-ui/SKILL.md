@@ -22,6 +22,6 @@ description: Design and build colorful, accessible Hebrew RTL (right-to-left) Re
 * **Delightful feedback:** Use Framer Motion for gentle spring transitions (`type: "spring", stiffness: 300, damping: 20`), playful hover/tap scales (`whileTap={{ scale: 0.95 }}`), and fun Hebrew loading states instead of generic spinners.
 
 ## 3. Responsive Layout (Desktop + iPad/Tablet)
-* On wide screens (`lg:`): split-screen layout (controls on the start/right side, live hero preview on the end/left side).
-* On tablets/mobile: stack cleanly with the preview visible or easily reachable without endless scrolling.
+* The creator is a step-by-step wizard on every screen size: one question per screen, with big "הבא" / "הקודם" buttons.
+* **No live hero preview** while choosing (the owner's decision – emoji sketches looked bad). The hero is shown only when it is ready.
 * Avoid tiny dropdowns (`<select>`); prefer large visual chip grids or horizontal scrollable carousels with clear visual selection states (ring + scale + checkmark).
