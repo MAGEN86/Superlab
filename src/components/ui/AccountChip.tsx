@@ -21,7 +21,7 @@ interface AccountChipProps {
   onProfile?: () => void;
   /** 🏅 "התעודה שלי" (a printable lab certificate). */
   onCertificate?: () => void;
-  /** Phones: sound and the admin page live in this menu, so the header stays one row on narrow screens. */
+  /** Sound and the admin page (owner only) live in this menu on every screen size – the header has no buttons for them. */
   sounds: boolean;
   onToggleSounds: () => void;
   onAdmin?: () => void;
@@ -32,7 +32,7 @@ interface AccountChipProps {
 /**
  * The signed-in user in the header: the picture (and the name on wide screens) opens the account menu on every
  * screen – privacy policy, account deletion and sign-out live here (grown-up things, out of the kids' way).
- * Phones also get sound, the language and the admin page in the menu (bigger screens have their own header buttons for those).
+ * Sound, the language and (for the owner) the admin page are here too, on phones and computers alike.
  */
 export function AccountChip({ user, onSignOut, profile = {}, onProfile, onCertificate, sounds, onToggleSounds, onAdmin, canDelete = true }: AccountChipProps) {
   const [menu, setMenu] = useState(false);
@@ -123,8 +123,8 @@ export function AccountChip({ user, onSignOut, profile = {}, onProfile, onCertif
                   {t('account.certificate')}
                 </button>
               )}
-              {/* Phones only – bigger screens have header buttons for sound and the admin page. */}
-              <button type="button" role="menuitemcheckbox" aria-checked={sounds} onClick={onToggleSounds} className={`${item} sm:hidden`}>
+              {/* On every screen size: the header has no buttons of its own for sound and the admin page. */}
+              <button type="button" role="menuitemcheckbox" aria-checked={sounds} onClick={onToggleSounds} className={item}>
                 {sounds ? <Volume2 className="size-6" aria-hidden /> : <VolumeX className="size-6 text-lab-ink/50" aria-hidden />}
                 {sounds ? t('sound.on') : t('sound.off')}
               </button>
@@ -136,7 +136,7 @@ export function AccountChip({ user, onSignOut, profile = {}, onProfile, onCertif
                     setMenu(false);
                     onAdmin();
                   }}
-                  className={`${item} sm:hidden`}
+                  className={item}
                 >
                   <ShieldCheck className="size-6" aria-hidden />
                   {t('nav.admin')}

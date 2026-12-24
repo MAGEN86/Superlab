@@ -41,6 +41,24 @@ describe('account menu – parent gate', () => {
   });
 });
 
+describe('account menu – sound and the admin page', () => {
+  it('are there on every screen size (the header has no buttons for them)', () => {
+    const onAdmin = vi.fn();
+    render(<AccountChip user={user} sounds onToggleSounds={() => {}} onAdmin={onAdmin} />);
+    openMenu();
+    const admin = screen.getByRole('menuitem', { name: /ניהול/ });
+    [admin, screen.getByRole('menuitemcheckbox')].forEach((row) => expect(row.className).not.toMatch(/hidden/));
+    fireEvent.click(admin);
+    expect(onAdmin).toHaveBeenCalledTimes(1);
+  });
+
+  it('only the owner gets the admin page', () => {
+    chip();
+    openMenu();
+    expect(screen.queryByRole('menuitem', { name: /ניהול/ })).not.toBeInTheDocument();
+  });
+});
+
 describe('account menu – privacy policy and account deletion', () => {
   it('the menu holds the privacy policy link', () => {
     chip();

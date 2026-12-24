@@ -264,7 +264,7 @@ src/
                          sharing → download + WhatsApp Web with the message
     print.ts             Print one image on an A4 page via a hidden iframe (landscape / portrait follows the picture)
     sound.ts             Lab sound effects synthesized with Web Audio (pop, whoosh, page, splash, hoot, fanfare);
-                         obeys the `sounds` setting (🔊 button in the header)
+                         obeys the `sounds` setting (🔊 in the account menu, every screen size)
     random.ts            Seeded RNG / ids (mock output is deterministic per draft + variant)
     providers/           Transport only: gemini.ts, openai.ts, types.ts (LiveProvider, fetchJson, AiError)
     mock/                Mock engine: SVG hero images, funny Hebrew texts, sample stories
@@ -394,7 +394,7 @@ Tests live next to the code they test as `*.test.ts(x)`.
   never let in again automatically; the admin page can undo it) → `AuthGate` lets the user in. Each user's heroes/books/coloring are scoped locally (`setStorageScope`) and synced to the
   cloud (`services/cloud.ts`). Gemini calls go to `/api/lab?action=generate` with the session token. No settings panel.
   Without `VITE_SUPABASE_URL` (local dev) there is no sign-in and the app opens directly. Video is never proxied.
-- Admin page: only for `ADMIN_EMAIL`. The header button is just a hint (`isAdmin()` from the config call) – every
+- Admin page: only for `ADMIN_EMAIL`. Its row in the account menu (every screen size) is just a hint (`isAdmin()` from the config call) – every
   `admin-*` action re-checks the session email on the server. Config is validated by `sanitizeConfig` (server) and
   `normalizeConfig` (client); keep `src/types/appConfig.ts` and the server's `AppConfig` in sync. The daily picture
   cap is per user (activity log), set on the admin page.
