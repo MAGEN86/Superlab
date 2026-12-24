@@ -384,6 +384,9 @@ Tests live next to the code they test as `*.test.ts(x)`.
 - Exception: coloring-page prompts (`buildColoringPrompt`) end with `COLORING_PAGE_ANCHOR` (black & white
   line art) instead of the color style anchor.
 - Empty hero name → plain `defaultHeroName` ("תוכי-צבי"), never a blended made-up word. "הצע לי שם" uses whole animal names.
+  Word lists, no AI (mock/heroTexts suggestName): titles / nicknames / roles agree with the animal's Hebrew gender and "the" is said
+  right for names of several words (mock/hebrewNames.ts – a new feminine built-in animal or a new nickname goes there too); no name
+  comes back, the two animals take turns and no pattern comes twice in a row.
 - Safety: violent / scary input is softened to a comic, friendly version before it reaches any model.
 - API keys come only from `.env.local` (`VITE_*`, see `.env.example`); never commit keys.
 - Published site = `VITE_AI_PROVIDER=proxy` + accounts: Google sign-in (Supabase) → new users get in automatically and the

@@ -220,5 +220,5 @@ export async function generateHero(rawDraft: HeroDraft, options: GenerateHeroOpt
 }
 
 export function suggestHeroName(draft: HeroDraft, attempt: number, lang: Lang = getLang()): string {
-  return suggestName(draft.animals, hashString(`${draft.animals[0].nameHe}|${draft.animals[1].nameHe}|${attempt}`), lang, draft.powers);
+  return suggestName(draft.animals, hashString(`${draft.animals[0].nameHe}|${draft.animals[1].nameHe}`), attempt, lang, draft.powers);
 }

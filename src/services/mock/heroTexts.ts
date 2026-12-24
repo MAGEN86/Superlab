@@ -2,6 +2,7 @@ import type { Lang } from '../../i18n';
 import { animalName, heroItemName, personalityText } from '../../i18n/options';
 import type { AnimalChoice, HeroDraft, PowerStats, StarRating } from '../../types/hero';
 import { createRng, pick, randomInt } from '../random';
+import { definiteAnimal, inGender, isFeminineAnimal } from './hebrewNames';
 
 /** Funny, warm Hebrew texts for Mock Mode (ages 4–9). */
 
@@ -141,6 +142,8 @@ export function blendNames(a: string, b: string): string {
  * "הצע לי שם": readable, varied hero names – always with a WHOLE animal name (blended syllables looked like
  * gibberish), plus a title, a cool element word, a grand nickname, a "keeper of …" role or a gadget-style suffix.
  * The chosen powers flavor most names (flying → "שמיים", ice → "הקפוא"…). Seeded, so each tap gives a new idea.
+ * Hebrew words agree with the animal's gender (hebrewNames.ts: "הדבורה האדירה"), and tap after tap the leading animal
+ * and the pattern change.
  */
 interface NameWords {
   title: string;
@@ -149,7 +152,18 @@ interface NameWords {
   role: string;
   suffix: string;
 }
-type NamePattern = (a: string, b: string, w: NameWords) => string;
+/** x = the leading animal, pair = "אריה-נשר". Words already agree with the noun they describe. */
+interface NameParts extends NameWords {
+  x: string;
+  /** "האריה" / "דוב הקוטב" */
+  theX: string;
+  pair: string;
+}
+interface NamePattern {
+  /** hyphen = glues a word to x (not for "דוב קוטב"), pair = both animals, the = needs "the x". */
+  needs?: 'hyphen' | 'pair' | 'the';
+  make: (p: NameParts) => string;
+}
 
 const TITLES = [
   'קפטן', 'סופר', 'דוקטור', 'פרופסור', 'סוכן', 'מאסטר', 'אלוף', 'גנרל', 'נינג׳ה', 'לורד', 'מגה', 'טורבו',
@@ -168,22 +182,17 @@ const ROLES = ['שומר', 'אדון', 'רוכב', 'אביר', 'מלך', 'נסי
 const SUFFIXES = ['3000', 'X', 'מקס', 'פרו', '2.0', 'טורבו'];
 
 const NAME_PATTERNS: NamePattern[] = [
-  (a, _b, w) => `${w.title} ${a}`,
-  (_a, b, w) => `${w.title} ${b}`,
-  (a, _b, w) => `ה${a} ${w.nick}`,
-  (_a, b, w) => `ה${b} ${w.nick}`,
-  (a, _b, w) => `${a} ה${w.el}`,
-  (_a, b, w) => `${b} ה${w.el}`,
-  (a, b, w) => `${a}-${b} ${w.nick}`,
-  (a, _b, w) => `${w.title} ${a} ה${w.el}`,
-  (_a, b, w) => `${w.title} ${b} ה${w.el}`,
-  (a, _b, w) => `${a}-${w.el}`,
-  (a, _b, w) => `${a}, ${w.role} ה${w.el}`,
-  (_a, b, w) => `${b}, ${w.role} ה${w.el}`,
-  (a, _b, w) => `${w.title} ${a} ${w.suffix}`,
-  (a, b, w) => `${w.title} ${a}-${b}`,
-  (_a, b, w) => `${b}-${w.el} ${w.nick}`,
-  (a, _b, w) => `${a}-${w.el} ${w.suffix}`,
+  { make: (p) => `${p.title} ${p.x}` },
+  { needs: 'the', make: (p) => `${p.theX} ${p.nick}` },
+  { make: (p) => `${p.x}, ${p.role} ה${p.el}` },
+  { make: (p) => `${p.x} מארץ ה${p.el}` },
+  { make: (p) => `${p.title} ${p.x} ${p.suffix}` },
+  { needs: 'hyphen', make: (p) => `${p.x}-${p.el}` },
+  { needs: 'hyphen', make: (p) => `${p.title} ${p.x}-${p.el}` },
+  { needs: 'hyphen', make: (p) => `${p.x}-${p.el} ${p.nick}` },
+  { needs: 'hyphen', make: (p) => `${p.x}-${p.el} ${p.suffix}` },
+  { needs: 'pair', make: (p) => `${p.pair} ${p.nick}` },
+  { needs: 'pair', make: (p) => `${p.title} ${p.pair}` },
 ];
 
 const TITLES_EN = [
@@ -204,22 +213,17 @@ const ROLES_EN = ['Guardian', 'Lord', 'Rider', 'Knight', 'King', 'Prince', 'Prot
 const SUFFIXES_EN = ['3000', 'X', 'Max', 'Pro', '2.0', 'Turbo'];
 
 const NAME_PATTERNS_EN: NamePattern[] = [
-  (a, _b, w) => `${w.title} ${a}`,
-  (_a, b, w) => `${w.title} ${b}`,
-  (a, _b, w) => `${a} ${w.nick}`,
-  (_a, b, w) => `${b} ${w.nick}`,
-  (a, _b, w) => `${w.el} ${a}`,
-  (_a, b, w) => `${w.el} ${b}`,
-  (a, b, w) => `${a}-${b} ${w.nick}`,
-  (a, _b, w) => `${w.title} ${w.el} ${a}`,
-  (_a, b, w) => `${w.title} ${w.el} ${b}`,
-  (a, _b, w) => `${a}-${w.el}`,
-  (a, _b, w) => `${a}, ${w.role} of the ${w.el}`,
-  (_a, b, w) => `${b}, ${w.role} of the ${w.el}`,
-  (a, _b, w) => `${w.title} ${a} ${w.suffix}`,
-  (a, b, w) => `${w.title} ${a}-${b}`,
-  (_a, b, w) => `${w.el} ${b} ${w.nick}`,
-  (a, _b, w) => `${w.el}-${a} ${w.suffix}`,
+  { make: (p) => `${p.title} ${p.x}` },
+  { make: (p) => `${p.x} ${p.nick}` },
+  { make: (p) => `${p.x}, ${p.role} of the ${p.el}` },
+  { make: (p) => `${p.el} ${p.x}` },
+  { make: (p) => `${p.title} ${p.x} ${p.suffix}` },
+  { needs: 'hyphen', make: (p) => `${p.x}-${p.el}` },
+  { make: (p) => `${p.title} ${p.el} ${p.x}` },
+  { make: (p) => `${p.el} ${p.x} ${p.nick}` },
+  { needs: 'hyphen', make: (p) => `${p.el}-${p.x} ${p.suffix}` },
+  { needs: 'pair', make: (p) => `${p.pair} ${p.nick}` },
+  { needs: 'pair', make: (p) => `${p.title} ${p.pair}` },
 ];
 
 /** Words that fit a chosen power (keyed by the power's Hebrew label, as the draft stores it): element words + nicknames. */
@@ -260,35 +264,93 @@ const animalNames = (animals: [AnimalChoice, AnimalChoice], lang: Lang) =>
 /** The longest hero name the name box takes – suggestions stay within it too, so they can still be edited. */
 export const MAX_HERO_NAME = 24;
 
-export function suggestName(animals: [AnimalChoice, AnimalChoice], seed: number, lang: Lang = 'he', powers: readonly string[] = []): string {
-  // Tap after tap the seeds are close together: warm the generator up so every word is a fresh, even pick.
+/** "טורבו דוב טורבו", "ענק הענק" – the same word twice in one name. */
+function repeatsWord(name: string, lang: Lang): boolean {
+  const words = name.toLowerCase().split(/[\s,-]+/).map((w) => (lang === 'he' && w.length > 3 ? w.replace(/^ה/, '') : w));
+  return new Set(words).size < words.length;
+}
+
+/**
+ * The name of tap number `attempt` (0 = the first). The taps before it are walked through again, so a name never
+ * comes back, the two animals take turns leading and a pattern never comes twice in a row.
+ */
+export function suggestName(
+  animals: [AnimalChoice, AnimalChoice],
+  seed: number,
+  attempt: number,
+  lang: Lang = 'he',
+  powers: readonly string[] = [],
+): string {
   const rng = createRng(seed);
   for (let i = 0; i < 4; i++) rng();
-  const [a, b] = animalNames(animals, lang);
+  const names = animalNames(animals, lang);
   const en = lang === 'en';
+  const feminine = animals.map((x) => !en && isFeminineAnimal(x));
+  const patterns = en ? NAME_PATTERNS_EN : NAME_PATTERNS;
   const themes = powers.map((p) => POWER_NAME_THEMES[p]).filter((theme): theme is PowerTheme => Boolean(theme));
-  const oneName = () => {
-    const words: NameWords = {
-      title: pick(rng, en ? TITLES_EN : TITLES),
-      nick: pick(rng, en ? NICKNAMES_EN : NICKNAMES),
-      el: pick(rng, en ? ELEMENTS_EN : ELEMENTS),
-      role: pick(rng, en ? ROLES_EN : ROLES),
-      suffix: pick(rng, en ? SUFFIXES_EN : SUFFIXES),
-    };
+
+  const pairFits = !names.some((name) => /\s/.test(name));
+  const fits = (pattern: NamePattern, x: string) => {
+    if (pattern.needs === 'hyphen') return !/\s/.test(x);
+    if (pattern.needs === 'pair') return pairFits;
+    return pattern.needs !== 'the' || definiteAnimal(x) !== null;
+  };
+
+  const oneName = (pattern: NamePattern, lead: number) => {
+    let el = pick(rng, en ? ELEMENTS_EN : ELEMENTS);
+    let nick = pick(rng, en ? NICKNAMES_EN : NICKNAMES);
     if (themes.length > 0) {
       const theme = pick(rng, themes);
-      if (rng() < POWER_THEME_SHARE) words.el = pick(rng, en ? theme.elEn : theme.el);
-      if (rng() < POWER_THEME_SHARE) words.nick = pick(rng, en ? theme.nickEn : theme.nick);
+      if (rng() < POWER_THEME_SHARE) el = pick(rng, en ? theme.elEn : theme.el);
+      if (rng() < POWER_THEME_SHARE) nick = pick(rng, en ? theme.nickEn : theme.nick);
     }
-    return pick(rng, en ? NAME_PATTERNS_EN : NAME_PATTERNS)(a, b, words);
+    // "דבורה-אריה המופלאה": in a pair the words follow the first animal.
+    const fem = feminine[pattern.needs === 'pair' ? 0 : lead];
+    return pattern.make({
+      x: names[lead],
+      theX: definiteAnimal(names[lead]) ?? names[lead],
+      pair: names.join('-'),
+      title: inGender(pick(rng, en ? TITLES_EN : TITLES), fem),
+      nick: inGender(nick, fem),
+      el,
+      role: inGender(pick(rng, en ? ROLES_EN : ROLES), fem),
+      suffix: pick(rng, en ? SUFFIXES_EN : SUFFIXES),
+    });
   };
-  // Long animal names (קרנף-ים, Crocodile) can make a long hero name: try again, keep the shortest at worst.
-  let best = oneName();
-  for (let tries = 0; best.length > MAX_HERO_NAME && tries < 12; tries++) {
-    const next = oneName();
-    if (next.length < best.length) best = next;
+
+  const seen = new Set<string>();
+  const used = patterns.map(() => 0);
+  const firstLead = rng() < 0.5 ? 0 : 1;
+  let last = -1;
+
+  const nextName = (lead: number): string => {
+    // The least used patterns first, in a random order.
+    const order = patterns
+      .map((pattern, i) => ({ pattern, i, rank: used[i] + rng() }))
+      .filter(({ pattern, i }) => i !== last && fits(pattern, names[lead]))
+      .sort((p, q) => p.rank - q.rank);
+    let shortest = '';
+    for (const { pattern, i } of order) {
+      // Long animal names (Crocodile) can make a long hero name: other words, then another pattern.
+      for (let tries = 0; tries < 12; tries++) {
+        const name = oneName(pattern, lead);
+        if (name.length <= MAX_HERO_NAME && !seen.has(name) && !repeatsWord(name, lang)) {
+          used[i]++;
+          last = i;
+          return name;
+        }
+        if (!shortest || name.length < shortest.length) shortest = name;
+      }
+    }
+    return shortest;
+  };
+
+  let name = '';
+  for (let tap = 0; tap <= attempt; tap++) {
+    name = nextName((firstLead + tap) % 2);
+    seen.add(name);
   }
-  return best;
+  return name;
 }
 
 /** Used when the child left the name empty: plain and clear, e.g. "תוכי-צבי" / "Parrot-Deer". */
