@@ -1,6 +1,7 @@
 import { loadScreen } from './appUpdate';
 import { t } from '../i18n';
 import type { Hero, Story } from '../types/hero';
+import { asJpeg } from './imageUtils';
 
 /**
  * Download helpers: hero image → PNG/JPEG file, whole story → a printable PDF book (storyPdf.ts).
@@ -50,6 +51,9 @@ export async function imageToBlob(url: string): Promise<Blob> {
   return res.blob();
 }
 
+/** A picture as a file to download or share: JPEG / PNG, never WebP (WhatsApp takes it for a sticker). */
+export const pictureFile = async (url: string): Promise<Blob> => imageToBlob(await asJpeg(url));
+
 export function downloadBlob(blob: Blob, fileName: string): void {
   const href = URL.createObjectURL(blob);
   const a = document.createElement('a');
@@ -62,7 +66,7 @@ export function downloadBlob(blob: Blob, fileName: string): void {
 }
 
 export async function downloadImage(url: string, baseName: string): Promise<void> {
-  const blob = await imageToBlob(url);
+  const blob = await pictureFile(url);
   downloadBlob(blob, `${safeFileName(baseName)}.${extensionFor(blob.type)}`);
 }
 

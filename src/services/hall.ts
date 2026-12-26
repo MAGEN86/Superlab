@@ -4,7 +4,7 @@ import { HALL_QUESTIONS } from '../data/hallQuestions';
 import type { Hero } from '../types/hero';
 import type { KidProfile } from '../types/profile';
 import { accountsEnabled, currentAccessToken, LAB_API } from './auth';
-import { compressImage } from './imageUtils';
+import { asJpeg, compressImage } from './imageUtils';
 import { loadHeroes } from './storage';
 
 /**
@@ -41,9 +41,9 @@ const MAX_PICTURE = 1_900_000;
 export const inventorOf = (e: { emoji: string; nickname: string; house?: boolean }, t: (key: 'hall.labWho') => string): string =>
   e.house && !e.nickname ? t('hall.labWho') : `${e.emoji} ${e.nickname}`;
 
-/** The hero's picture as the server takes it (shrunk first when too big). */
+/** The hero's picture as the server takes it: JPEG (it goes to Telegram too), shrunk first when too big. */
 export async function hallImage(hero: Hero): Promise<string> {
-  return hero.imageUrl.length > MAX_PICTURE ? compressImage(hero.imageUrl, 1280, 0.88).catch(() => hero.imageUrl) : hero.imageUrl;
+  return hero.imageUrl.length > MAX_PICTURE ? compressImage(hero.imageUrl, 1280, 0.88).catch(() => hero.imageUrl) : asJpeg(hero.imageUrl);
 }
 
 /** Can this hero go to the hall? Only real AI pictures (a demo drawing can't). */

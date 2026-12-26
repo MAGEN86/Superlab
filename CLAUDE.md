@@ -117,7 +117,9 @@ src/
     videoService.ts      Image-to-Video (Veo) or `isFallback` → client-side FallbackMovie + Hebrew captions
     safety.ts            Kid-safety softening (Hebrew + English) and sanitizePrompt (no Hebrew to models)
     translate.ts         Offline Hebrew→English dictionary for free-text items in Mock Mode
-    imageUtils.ts        Compresses AI images to small JPEG so heroes fit in localStorage
+    imageUtils.ts        storedImage: AI pictures are KEPT as small WebP (~⅓ smaller than JPEG, Dec 2026 – Supabase space; Safari can't write
+                         WebP → JPEG; older pictures stay JPEG). asJpeg: every picture that LEAVES the app (download, share, Telegram,
+                         hall) is JPEG – WhatsApp takes a WebP file for a sticker
     download.ts          Download hero image (SVG → PNG) and whole story as .zip (built-in zip writer, UTF-8 names)
     speechService.ts     Gemini TTS for "הקרא לי" (PLAIN Hebrew text only – no "Say …:" style, it gets read aloud; cache, 1 retry, prefetch).
                          EVERY HEBREW BOOK IS SHOWN WITH NIQQUD (the owner's decision, Dec 23 2026): addNiqqud = the stronger text model,

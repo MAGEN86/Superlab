@@ -1,7 +1,7 @@
 import { getLang, type Lang } from '../i18n';
 import type { Hero, HeroDraft, HeroScene } from '../types/hero';
 import { enhanceHero, type HeroEnhancement } from './heroEnhancer';
-import { compressImage } from './imageUtils';
+import { storedImage } from './imageUtils';
 import { heroArtInput } from './mock/heroArt';
 import { renderHeroImage } from './mock/heroImage';
 import { defaultHeroName, mockDescription, mockStats, suggestName } from './mock/heroTexts';
@@ -195,7 +195,7 @@ export async function generateHero(rawDraft: HeroDraft, options: GenerateHeroOpt
         await wait(1500);
         raw = await provider.generateImage(request);
       }
-      imageUrl = await compressImage(raw);
+      imageUrl = await storedImage(raw);
     } catch (err) {
       if (isOutOfCredits(err)) throw err;
       throw new PictureFailedError(pictureFailReason(err), err);

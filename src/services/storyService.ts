@@ -3,7 +3,7 @@ import { animalName, heroItemName, personalityText, villainName } from '../i18n/
 import type { Hero, Story, StoryPage, StorySettings } from '../types/hero';
 import type { PendingBook } from '../types/pending';
 import { getLiveProvider } from './aiService';
-import { compressImage } from './imageUtils';
+import { storedImage } from './imageUtils';
 import { heroArtInput } from './mock/heroArt';
 import { renderSceneImage } from './mock/sceneImage';
 import { mockStoryPlan, type StoryPlan } from './mock/storyTexts';
@@ -361,7 +361,7 @@ export async function generateStory(hero: Hero, rawSettings: StorySettings, opti
             extraReferenceImages: heroRef && friendRef ? [friendRef] : undefined,
             key: `${jobId}-${i}`, // drawn and paid for once, even if the app closes before the picture arrives
           });
-          imageUrl = await compressImage(raw, 900);
+          imageUrl = await storedImage(raw, 900);
         } catch (err) {
           if (isOutOfCredits(err)) throw err;
           if (attempt >= retryDelays.length || !pictureRetryable(err)) throw new PictureFailedError(pictureFailReason(err), err);

@@ -3,7 +3,7 @@ import { getLang, t } from '../i18n';
 import { animalName } from '../i18n/options';
 import type { Hero, Story } from '../types/hero';
 import { coloringPage } from './activityPages';
-import { downloadBlob, extensionFor, imageToBlob, safeFileName } from './download';
+import { downloadBlob, extensionFor, imageToBlob, pictureFile, safeFileName } from './download';
 import { shareLink } from './source';
 import { twoNames } from './storyService';
 
@@ -52,7 +52,7 @@ export function storyShareText(story: Story, hero: Hero, link = shareLink()): st
 const named = (blob: Blob, base: string): ShareFile => ({ blob, name: `${safeFileName(base)}.${extensionFor(blob.type)}` });
 
 export async function heroSharePack(hero: Hero): Promise<SharePack> {
-  return { files: [named(await imageToBlob(hero.imageUrl), hero.name)], title: hero.name, text: heroShareText(hero) };
+  return { files: [named(await pictureFile(hero.imageUrl), hero.name)], title: hero.name, text: heroShareText(hero) };
 }
 
 export async function coloringSharePack(hero: Hero): Promise<SharePack> {

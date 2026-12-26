@@ -1,7 +1,7 @@
 import type { Hero, Story } from '../types/hero';
 import { accountsEnabled, currentAccessToken, LAB_API } from './auth';
 import { imageToBlob } from './download';
-import { compressImage } from './imageUtils';
+import { asJpeg, compressImage } from './imageUtils';
 
 /**
  * Tells the lab server about a new hero picture, so the owner gets it on Telegram (with the picture).
@@ -11,19 +11,24 @@ export function notifyHeroCreated(hero: Hero, redraw: boolean): void {
   const token = currentAccessToken();
   if (!accountsEnabled() || !token) return;
   const [a, b] = hero.animals;
-  const body = JSON.stringify({
-    name: hero.name,
-    animals: `${a.emoji} ${a.nameHe} + ${b.emoji} ${b.nameHe}`,
-    // Only real pictures (the compressed JPEG); a demo SVG goes as text only.
-    image: /^data:image\/(jpeg|png|webp);base64,/.test(hero.imageUrl) ? hero.imageUrl : undefined,
-    redraw,
-  });
-  void fetch(`${LAB_API}?action=hero-created`, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-    body,
-    keepalive: body.length < 60_000, // small notices survive a closing tab
-  }).catch(() => {});
+  // Only real pictures; a demo SVG goes as text only.
+  const image = RASTER.test(hero.imageUrl) ? hero.imageUrl : undefined;
+  void sendNotice('hero-created', token, { name: hero.name, animals: `${a.emoji} ${a.nameHe} + ${b.emoji} ${b.nameHe}`, redraw }, image);
+}
+
+/** Sends a notice with its picture as JPEG (Telegram). Never throws. */
+async function sendNotice(action: string, token: string, about: object, image: string | undefined): Promise<void> {
+  try {
+    const body = JSON.stringify({ ...about, image: image && (await asJpeg(image)) });
+    await fetch(`${LAB_API}?action=${action}`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body,
+      keepalive: body.length < 60_000, // small notices survive a closing tab
+    });
+  } catch {
+    // only a notice
+  }
 }
 
 /**
@@ -34,15 +39,9 @@ export function notifyStoryCreated(story: Story, heroName: string): void {
   const token = currentAccessToken();
   if (!accountsEnabled() || !token) return;
   // Only books with at least one real AI picture (a demo book has none; a page that fell back to demo is fine).
-  const image = story.pages.map((p) => p.imageUrl).find((url) => /^data:image\/(jpeg|png|webp);base64,/.test(url));
+  const image = story.pages.map((p) => p.imageUrl).find((url) => RASTER.test(url));
   if (!image) return;
-  const body = JSON.stringify({ title: story.title, hero: heroName, friend: story.friend?.name, pages: story.pages.length, image });
-  void fetch(`${LAB_API}?action=story-created`, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-    body,
-    keepalive: body.length < 60_000,
-  }).catch(() => {});
+  void sendNotice('story-created', token, { title: story.title, hero: heroName, friend: story.friend?.name, pages: story.pages.length }, image);
 }
 
 /**
@@ -92,7 +91,7 @@ const blobToDataUrl = (blob: Blob): Promise<string> =>
 export async function reportPicture(url: string | undefined): Promise<string | undefined> {
   if (!url) return undefined;
   try {
-    let picture = url.startsWith('data:image/svg') ? await blobToDataUrl(await imageToBlob(url)) : url;
+    let picture = url.startsWith('data:image/svg') ? await blobToDataUrl(await imageToBlob(url)) : await asJpeg(url);
     if (picture.length > MAX_REPORT_PICTURE) picture = await compressImage(picture, 1280, 0.9);
     return RASTER.test(picture) && picture.length <= MAX_REPORT_PICTURE ? picture : undefined;
   } catch {

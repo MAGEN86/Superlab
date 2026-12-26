@@ -22,11 +22,11 @@ const story = (pages: StoryPage[]): Story => ({
 afterEach(() => vi.unstubAllGlobals());
 
 describe('notifyStoryCreated – the owner hears about new books', () => {
-  it('sends the title, both heroes, the length and the first REAL picture', () => {
+  it('sends the title, both heroes, the length and the first REAL picture', async () => {
     const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(Response.json({ sent: true }));
     vi.stubGlobal('fetch', fetchMock);
     notifyStoryCreated(story([page(1, SVG), page(2, JPEG), page(3, JPEG)]), 'קיקי');
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe('/api/lab?action=story-created');
     expect((init?.headers as Record<string, string>).Authorization).toBe('Bearer token-1');
